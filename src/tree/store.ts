@@ -1,4 +1,4 @@
-import { NONE } from './encode.js';
+import { NONE, encodeMove } from './encode.js';
 
 export type ByteRange = readonly [number, number];
 
@@ -47,5 +47,48 @@ export class GameTree {
     this.ply = grow(this.ply, (l) => new Uint16Array(l));
     this.flags = grow(this.flags, (l) => new Uint8Array(l));
     this.cap = n;
+  }
+
+  addChild(parent: number, from: number, to: number, promo: number): number {
+    if (this.size === this.cap) this.reserve(this.cap * 2);
+    const n = this.size++;
+    this.parent[n] = parent;
+    this.firstChild[n] = NONE;
+    this.nextSibling[n] = NONE;
+    this.move[n] = encodeMove(from, to, promo);
+    this.ply[n] = this.ply[parent] + 1;
+    this.flags[n] = 0;
+
+    const first = this.firstChild[parent];
+    if (first === NONE) {
+      this.firstChild[parent] = n;
+    } else {
+      let s = first;
+      while (this.nextSibling[s] !== NONE) s = this.nextSibling[s];
+      this.nextSibling[s] = n;
+    }
+    return n;
+  }
+
+  childrenOf(n: number): number[] {
+    const out: number[] = [];
+    for (let c = this.firstChild[n]; c !== NONE; c = this.nextSibling[c]) out.push(c);
+    return out;
+  }
+
+  childCount(n: number): number {
+    let k = 0;
+    for (let c = this.firstChild[n]; c !== NONE; c = this.nextSibling[c]) k++;
+    return k;
+  }
+
+  pathTo(n: number): number[] {
+    const out: number[] = [];
+    for (let c = n; c !== NONE; c = this.parent[c]) out.push(c);
+    return out.reverse();
+  }
+
+  get byteLength(): number {
+    return this.size * 17;
   }
 }
