@@ -48,6 +48,7 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
 
   const line: Chess[] = [root];
   let cur = 0;
+  const stack: { node: number; savedPos: Chess }[] = [];
 
   let i = entry.start;
   const end = entry.end;
@@ -81,6 +82,25 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
       const from = ++i;
       while (i < end && bytes[i] !== LF) i++;
       addComment(cur, from, i);
+      continue;
+    }
+
+    if (c === LPAREN) {
+      i++;
+      const parent = tree.parent[cur];
+      if (parent < 0) continue;
+      stack.push({ node: cur, savedPos: line[tree.ply[cur]] });
+      cur = parent;
+      continue;
+    }
+
+    if (c === RPAREN) {
+      i++;
+      const frame = stack.pop();
+      if (frame) {
+        cur = frame.node;
+        line[tree.ply[cur]] = frame.savedPos;
+      }
       continue;
     }
 
