@@ -4,7 +4,7 @@ import { makeSan } from 'chessops/san';
 import { opposite } from 'chessops/util';
 import type { NormalMove } from 'chessops/types';
 import { GameTree } from '../tree/store.js';
-import { PROMO_ROLES, moveFrom, moveTo, movePromo } from '../tree/encode.js';
+import { NONE, PROMO_ROLES, moveFrom, moveTo, movePromo } from '../tree/encode.js';
 import { FLAG_NULL } from '../parse/tokenizer.js';
 
 export const rootPosition = (fen: string | undefined): Chess => {
@@ -38,3 +38,56 @@ export function applyNode(tree: GameTree, node: number, before: Chess): Chess {
 
 export const sanOf = (tree: GameTree, node: number, before: Chess): string =>
   isNullMove(tree, node) ? '--' : makeSan(before, nodeMove(tree, node));
+
+export class Navigator {
+  path: number[] = [0];
+  positions: Chess[];
+  readonly preferred = new Map<number, number>();
+
+  constructor(readonly tree: GameTree, readonly root: Chess) {
+    this.positions = [root];
+  }
+
+  get node(): number { return this.path[this.path.length - 1]; }
+  get position(): Chess { return this.positions[this.positions.length - 1]; }
+  get positionBefore(): Chess | undefined { return this.positions[this.positions.length - 2]; }
+
+  goTo(node: number): void {
+    const path = this.tree.pathTo(node);
+    const positions: Chess[] = [this.root];
+    for (let i = 1; i < path.length; i++) {
+      positions.push(applyNode(this.tree, path[i], positions[i - 1]));
+    }
+    for (let i = 1; i < path.length; i++) this.preferred.set(path[i - 1], path[i]);
+    this.path = path;
+    this.positions = positions;
+  }
+
+  forward(): boolean {
+    const n = this.node;
+    const first = this.tree.firstChild[n];
+    if (first === NONE) return false;
+    const next = this.choiceAt(n);
+    this.path.push(next);
+    this.positions.push(applyNode(this.tree, next, this.position));
+    return true;
+  }
+
+  back(): boolean {
+    if (this.path.length <= 1) return false;
+    this.path.pop();
+    this.positions.pop();
+    return true;
+  }
+
+  choiceAt(node: number): number {
+    const first = this.tree.firstChild[node];
+    if (first === NONE) return NONE;
+    const want = this.preferred.get(node);
+    return want !== undefined && this.tree.parent[want] === node ? want : first;
+  }
+
+  toStart(): void { this.path = [0]; this.positions = [this.root]; }
+
+  toEnd(): void { while (this.forward()); }
+}
