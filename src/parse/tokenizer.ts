@@ -2,6 +2,7 @@ import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
 import { isNormal } from 'chessops/types';
+import { opposite } from 'chessops/util';
 import { GameTree } from '../tree/store.js';
 import { promoCode } from '../tree/encode.js';
 import type { GameIndexEntry } from './scan.js';
@@ -9,6 +10,9 @@ import type { GameIndexEntry } from './scan.js';
 const SP = 0x20, TAB = 0x09, CR = 0x0d, LF = 0x0a;
 const LBRACE = 0x7b, RBRACE = 0x7d, LPAREN = 0x28, RPAREN = 0x29;
 const SEMI = 0x3b, DOLLAR = 0x24, STAR = 0x2a, DOT = 0x2e, LBRACKET = 0x5b;
+
+export const FLAG_NULL = 1;
+
 const isSpace = (c: number) => c === SP || c === TAB || c === CR || c === LF;
 const isDigit = (c: number) => c >= 0x30 && c <= 0x39;
 
@@ -128,6 +132,18 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
       const from = i;
       while (i < end && isSanChar(bytes[i])) i++;
       const raw = String.fromCharCode(...bytes.subarray(from, i));
+
+      if (raw === 'Z0' || raw === '--') {
+        const pos0 = line[tree.ply[cur]];
+        const skipped = pos0.clone();
+        skipped.turn = opposite(skipped.turn);
+        skipped.epSquare = undefined;
+        const nullNode = tree.addChild(cur, 0, 0, 0);
+        tree.flags[nullNode] |= FLAG_NULL;
+        line[tree.ply[nullNode]] = skipped;
+        cur = nullNode;
+        continue;
+      }
 
       const pos = line[tree.ply[cur]];
       const san = cleanSan(raw);
