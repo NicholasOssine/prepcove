@@ -1,6 +1,15 @@
+import 'chessground/assets/chessground.base.css';
+import 'chessground/assets/chessground.brown.css';
+import 'chessground/assets/chessground.cburnett.css';
 import './styles.css';
 
+import type { Api } from 'chessground/api';
+
 import type { GameIndexEntry } from './parse/scan.js';
+import { parseGame } from './parse/tokenizer.js';
+import { GameTree } from './tree/store.js';
+import { Navigator, rootPosition, nodeMove, isNullMove } from './engine/position.js';
+import { createBoard, syncBoard } from './view/board.js';
 import { ChapterList } from './view/chapters.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -10,6 +19,8 @@ const els = {
   fileLabel: $('file-label'),
   chaptersScroll: $('chapters-scroll'),
   chaptersContent: $('chapters-content'),
+  board: $('board'),
+  gameTitle: $('game-title'),
   stats: $('corpus-stats'),
   overlay: $('overlay'),
   overlayMsg: $('overlay-msg'),
@@ -17,6 +28,10 @@ const els = {
 
 let bytes: Uint8Array | null = null;
 let games: GameIndexEntry[] = [];
+let tree: GameTree | null = null;
+let nav: Navigator | null = null;
+
+const board: Api = createBoard(els.board, () => render());
 const chapterList = new ChapterList(els.chaptersScroll, els.chaptersContent);
 
 const busy = (msg: string | null): void => {
@@ -43,6 +58,7 @@ async function loadBuffer(name: string, buffer: ArrayBuffer): Promise<void> {
   els.stats.textContent =
     `${games.length.toLocaleString()} chapters · ${(bytes.length / 1048576).toFixed(1)} MB · scanned in ${result.ms.toFixed(0)} ms (${total.toFixed(0)} ms total)`;
   busy(null);
+  if (games.length) openChapter(games[0]);
 }
 
 els.fileInput.addEventListener('change', async () => {
@@ -53,3 +69,23 @@ els.fileInput.addEventListener('change', async () => {
 els.fileLabel.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); }
 });
+
+function openChapter(entry: GameIndexEntry): void {
+  if (!bytes) return;
+  const { tree: t } = parseGame(bytes, entry);
+  tree = t;
+  const root = rootPosition(t.startFen);
+  nav = new Navigator(t, root);
+  els.gameTitle.textContent = entry.subtitle ? `${entry.title} — ${entry.subtitle}` : entry.title;
+  board.set({ orientation: root.turn });
+  render();
+}
+
+chapterList.onSelect = openChapter;
+
+function render(): void {
+  if (!nav || !tree) return;
+  const node = nav.node;
+  const last = node === 0 || isNullMove(tree, node) ? undefined : nodeMove(tree, node);
+  syncBoard(board, nav.position, last);
+}

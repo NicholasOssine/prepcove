@@ -54,6 +54,11 @@ aside, main { min-width: 0; display: flex; flex-direction: column; overflow: hid
 .ctitle { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .csub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+#board-pane { padding: 16px; gap: 12px; overflow-y: auto; }
+#board-wrap { display: flex; justify-content: center; }
+#board { width: min(52vh, 100%); aspect-ratio: 1; }
+.cg-wrap { width: 100%; height: 100%; }
+
 #overlay {
   position: fixed; inset: 0; display: grid; place-items: center;
   background: color-mix(in srgb, var(--ground) 88%, transparent);
