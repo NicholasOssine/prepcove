@@ -9,8 +9,11 @@
   <div id="app">
     <aside id="chapters-pane">
       <div class="pane-head">
+        <label id="file-label" for="file-input" tabindex="0" role="button">Open PGN…</label>
+        <input id="file-input" type="file" accept=".pgn,text/plain" hidden>
       </div>
       <div id="chapters-scroll" class="vscroll"><div id="chapters-content"></div></div>
+      <div id="corpus-stats" class="stats"></div>
     </aside>
 
     <main id="board-pane">
