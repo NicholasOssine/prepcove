@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PGN Reader</title>
+</head>
+<body>
+  <div id="app">
+    <aside id="chapters-pane">
+      <div class="pane-head">
+      </div>
+      <div id="chapters-scroll" class="vscroll"><div id="chapters-content"></div></div>
+    </aside>
+
+    <main id="board-pane">
+      <div id="board-wrap"><div id="board"></div></div>
+    </main>
+
+    <aside id="moves-pane">
+      <div class="pane-head"><span id="game-title">No file loaded</span></div>
+      <div id="moves-scroll" class="vscroll"><div id="moves-content"></div></div>
+    </aside>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
