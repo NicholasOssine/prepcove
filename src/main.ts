@@ -139,3 +139,22 @@ function onBoardMove(from: Key, to: Key): void {
   }
   render();
 }
+
+document.addEventListener('keydown', (e) => {
+  if (!nav) return;
+  const target = e.target as HTMLElement;
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+
+  let handled = true;
+  switch (e.key) {
+    case 'ArrowRight': case 'l': nav.forward(); break;
+    case 'ArrowLeft':  case 'h': nav.back(); break;
+    case 'ArrowDown':  nav.cycle(1); break;
+    case 'ArrowUp':    nav.cycle(-1); break;
+    case 'Home':       nav.toStart(); break;
+    case 'End':        nav.toEnd(); break;
+    case 'f':          board.toggleOrientation(); handled = true; break;
+    default:           handled = false;
+  }
+  if (handled) { e.preventDefault(); render(); }
+});
