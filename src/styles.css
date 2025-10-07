@@ -71,6 +71,18 @@ aside, main { min-width: 0; display: flex; flex-direction: column; overflow: hid
 
 #comment { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .cmt { padding: 10px 0; border-top: 1px solid var(--rule); }
+.cmt blockquote {
+  margin: 8px 0; padding: 6px 12px;
+  border-left: 3px solid var(--accent); color: var(--muted); font-style: italic;
+}
+.ch-bracket { color: var(--muted); }
+.ch-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.ch-header {
+  margin: 16px 0 6px; font-size: 13px; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--accent);
+}
+.ch-square { font-family: var(--mono); font-weight: 600; }
+
 .mrow {
   display: flex; align-items: center; gap: 6px; cursor: pointer;
   font: 14px/1 var(--mono); white-space: nowrap; padding-right: 8px;

@@ -16,6 +16,7 @@ import { Navigator, rootPosition, nodeMove, isNullMove, sanOf } from './engine/p
 import { createBoard, syncBoard } from './view/board.js';
 import { MoveList } from './view/movelist.js';
 import { ChapterList } from './view/chapters.js';
+import { renderComment } from './markup/chessable.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -138,7 +139,7 @@ function renderCommentPane(): void {
   for (const [from, to] of ranges) {
     const p = document.createElement('div');
     p.className = 'cmt';
-    p.textContent = decoder.decode(bytes.subarray(from, to));
+    p.appendChild(renderComment(decoder.decode(bytes.subarray(from, to))));
     els.comment.appendChild(p);
   }
 }
