@@ -7,9 +7,11 @@ import type { Api } from 'chessground/api';
 
 import type { GameIndexEntry } from './parse/scan.js';
 import { parseGame } from './parse/tokenizer.js';
+import { buildRows, type Row } from './tree/walk.js';
 import { GameTree } from './tree/store.js';
 import { Navigator, rootPosition, nodeMove, isNullMove } from './engine/position.js';
 import { createBoard, syncBoard } from './view/board.js';
+import { MoveList } from './view/movelist.js';
 import { ChapterList } from './view/chapters.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -19,6 +21,8 @@ const els = {
   fileLabel: $('file-label'),
   chaptersScroll: $('chapters-scroll'),
   chaptersContent: $('chapters-content'),
+  movesScroll: $('moves-scroll'),
+  movesContent: $('moves-content'),
   board: $('board'),
   gameTitle: $('game-title'),
   stats: $('corpus-stats'),
@@ -30,8 +34,10 @@ let bytes: Uint8Array | null = null;
 let games: GameIndexEntry[] = [];
 let tree: GameTree | null = null;
 let nav: Navigator | null = null;
+let rows: Row[] = [];
 
 const board: Api = createBoard(els.board, () => render());
+const moveList = new MoveList(els.movesScroll, els.movesContent);
 const chapterList = new ChapterList(els.chaptersScroll, els.chaptersContent);
 
 const busy = (msg: string | null): void => {
@@ -76,16 +82,20 @@ function openChapter(entry: GameIndexEntry): void {
   tree = t;
   const root = rootPosition(t.startFen);
   nav = new Navigator(t, root);
+  rows = buildRows(t, root);
+  moveList.setRows(rows);
   els.gameTitle.textContent = entry.subtitle ? `${entry.title} — ${entry.subtitle}` : entry.title;
   board.set({ orientation: root.turn });
   render();
 }
 
 chapterList.onSelect = openChapter;
+moveList.onSelect = (node) => { nav?.goTo(node); render(); };
 
 function render(): void {
   if (!nav || !tree) return;
   const node = nav.node;
   const last = node === 0 || isNullMove(tree, node) ? undefined : nodeMove(tree, node);
   syncBoard(board, nav.position, last);
+  moveList.selectNode(node);
 }
