@@ -4,10 +4,13 @@ import 'chessground/assets/chessground.cburnett.css';
 import './styles.css';
 
 import type { Api } from 'chessground/api';
+import type { Key } from 'chessground/types';
+import { parseSquare } from 'chessops/util';
 
 import type { GameIndexEntry } from './parse/scan.js';
 import { parseGame } from './parse/tokenizer.js';
 import { buildRows, type Row } from './tree/walk.js';
+import { NONE, moveFrom, moveTo } from './tree/encode.js';
 import { GameTree } from './tree/store.js';
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf } from './engine/position.js';
 import { createBoard, syncBoard } from './view/board.js';
@@ -37,7 +40,7 @@ let tree: GameTree | null = null;
 let nav: Navigator | null = null;
 let rows: Row[] = [];
 
-const board: Api = createBoard(els.board, () => render());
+const board: Api = createBoard(els.board, onBoardMove);
 const moveList = new MoveList(els.movesScroll, els.movesContent);
 const chapterList = new ChapterList(els.chaptersScroll, els.chaptersContent);
 
@@ -121,4 +124,18 @@ function renderBranches(): void {
     chip.addEventListener('click', () => { nav?.goTo(k); render(); });
     els.branches.appendChild(chip);
   }
+}
+
+function onBoardMove(from: Key, to: Key): void {
+  if (!nav || !tree) { render(); return; }
+  const f = parseSquare(from);
+  const t = parseSquare(to);
+  for (let c = tree.firstChild[nav.node]; c !== NONE; c = tree.nextSibling[c]) {
+    if (moveFrom(tree.move[c]) === f && moveTo(tree.move[c]) === t) {
+      nav.goTo(c);
+      render();
+      return;
+    }
+  }
+  render();
 }
