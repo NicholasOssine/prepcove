@@ -69,6 +69,8 @@ aside, main { min-width: 0; display: flex; flex-direction: column; overflow: hid
 .chip.main { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
 .chip:hover { background: var(--accent-soft); }
 
+#comment { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.cmt { padding: 10px 0; border-top: 1px solid var(--rule); }
 .mrow {
   display: flex; align-items: center; gap: 6px; cursor: pointer;
   font: 14px/1 var(--mono); white-space: nowrap; padding-right: 8px;

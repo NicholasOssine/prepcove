@@ -28,11 +28,14 @@ const els = {
   movesContent: $('moves-content'),
   board: $('board'),
   branches: $('branches'),
+  comment: $('comment'),
   gameTitle: $('game-title'),
   stats: $('corpus-stats'),
   overlay: $('overlay'),
   overlayMsg: $('overlay-msg'),
 };
+
+const decoder = new TextDecoder('utf-8', { fatal: false });
 
 let bytes: Uint8Array | null = null;
 let games: GameIndexEntry[] = [];
@@ -103,6 +106,7 @@ function render(): void {
   syncBoard(board, nav.position, last);
   moveList.selectNode(node);
   renderBranches();
+  renderCommentPane();
 }
 
 function renderBranches(): void {
@@ -123,6 +127,19 @@ function renderBranches(): void {
     chip.textContent = sanOf(tree, k, nav.position);
     chip.addEventListener('click', () => { nav?.goTo(k); render(); });
     els.branches.appendChild(chip);
+  }
+}
+
+function renderCommentPane(): void {
+  els.comment.replaceChildren();
+  if (!nav || !tree || !bytes) return;
+  const ranges = tree.comments.get(nav.node);
+  if (!ranges) return;
+  for (const [from, to] of ranges) {
+    const p = document.createElement('div');
+    p.className = 'cmt';
+    p.textContent = decoder.decode(bytes.subarray(from, to));
+    els.comment.appendChild(p);
   }
 }
 
