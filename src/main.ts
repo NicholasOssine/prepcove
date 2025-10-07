@@ -9,7 +9,7 @@ import type { GameIndexEntry } from './parse/scan.js';
 import { parseGame } from './parse/tokenizer.js';
 import { buildRows, type Row } from './tree/walk.js';
 import { GameTree } from './tree/store.js';
-import { Navigator, rootPosition, nodeMove, isNullMove } from './engine/position.js';
+import { Navigator, rootPosition, nodeMove, isNullMove, sanOf } from './engine/position.js';
 import { createBoard, syncBoard } from './view/board.js';
 import { MoveList } from './view/movelist.js';
 import { ChapterList } from './view/chapters.js';
@@ -24,6 +24,7 @@ const els = {
   movesScroll: $('moves-scroll'),
   movesContent: $('moves-content'),
   board: $('board'),
+  branches: $('branches'),
   gameTitle: $('game-title'),
   stats: $('corpus-stats'),
   overlay: $('overlay'),
@@ -98,4 +99,26 @@ function render(): void {
   const last = node === 0 || isNullMove(tree, node) ? undefined : nodeMove(tree, node);
   syncBoard(board, nav.position, last);
   moveList.selectNode(node);
+  renderBranches();
+}
+
+function renderBranches(): void {
+  els.branches.replaceChildren();
+  if (!nav || !tree) return;
+  const kids = tree.childrenOf(nav.node);
+  if (kids.length < 2) return;
+
+  const label = document.createElement('span');
+  label.className = 'blabel';
+  label.textContent = `${kids.length} moves`;
+  els.branches.appendChild(label);
+
+  const aimed = nav.choiceAt(nav.node);
+  for (const k of kids) {
+    const chip = document.createElement('button');
+    chip.className = 'chip' + (k === aimed ? ' main' : '');
+    chip.textContent = sanOf(tree, k, nav.position);
+    chip.addEventListener('click', () => { nav?.goTo(k); render(); });
+    els.branches.appendChild(chip);
+  }
 }
