@@ -83,6 +83,17 @@ aside, main { min-width: 0; display: flex; flex-direction: column; overflow: hid
 }
 .ch-square { font-family: var(--mono); font-weight: 600; }
 
+.mini-board {
+  display: grid; grid-template-columns: repeat(8, 1fr);
+  width: 176px; margin: 10px 0; border: 1px solid var(--rule);
+}
+.mini-board .sq {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; line-height: 1; color: #111;
+}
+.mini-board .light { background: #edf0e6; }
+.mini-board .dark  { background: #9dab7f; }
+
 .mrow {
   display: flex; align-items: center; gap: 6px; cursor: pointer;
   font: 14px/1 var(--mono); white-space: nowrap; padding-right: 8px;
