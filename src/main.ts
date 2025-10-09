@@ -86,6 +86,13 @@ els.fileLabel.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); }
 });
 
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer?.files?.[0];
+  if (file) await loadBuffer(file.name, await file.arrayBuffer());
+});
+
 els.filter.addEventListener('input', () => chapterList.filter(els.filter.value));
 
 function openChapter(entry: GameIndexEntry): void {
