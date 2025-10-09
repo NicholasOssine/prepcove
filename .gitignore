@@ -1,3 +1,7 @@
 node_modules/
 dist/
-*.tmp.mjs
+data/
+*.log
+.env
+.env.*
+!.env.example
