@@ -17,6 +17,7 @@ import { createBoard, syncBoard } from './view/board.js';
 import { MoveList } from './view/movelist.js';
 import { ChapterList } from './view/chapters.js';
 import { renderComment } from './markup/chessable.js';
+import { putFile, lastFile } from './store/idb.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -54,7 +55,7 @@ const busy = (msg: string | null): void => {
   if (msg) els.overlayMsg.textContent = msg;
 };
 
-async function loadBuffer(name: string, buffer: ArrayBuffer): Promise<void> {
+async function loadBuffer(name: string, buffer: ArrayBuffer, cache: boolean): Promise<void> {
   busy(`Scanning ${name}…`);
   const t0 = performance.now();
 
@@ -73,6 +74,8 @@ async function loadBuffer(name: string, buffer: ArrayBuffer): Promise<void> {
   const total = performance.now() - t0;
   els.stats.textContent =
     `${games.length.toLocaleString()} chapters · ${(bytes.length / 1048576).toFixed(1)} MB · scanned in ${result.ms.toFixed(0)} ms (${total.toFixed(0)} ms total)`;
+
+  if (cache) void putFile(name, bytes.slice().buffer);
   busy(null);
   if (games.length) openChapter(games[0]);
 }
@@ -80,7 +83,7 @@ async function loadBuffer(name: string, buffer: ArrayBuffer): Promise<void> {
 els.fileInput.addEventListener('change', async () => {
   const file = els.fileInput.files?.[0];
   if (!file) return;
-  await loadBuffer(file.name, await file.arrayBuffer());
+  await loadBuffer(file.name, await file.arrayBuffer(), true);
 });
 els.fileLabel.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); }
@@ -90,7 +93,7 @@ document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', async (e) => {
   e.preventDefault();
   const file = e.dataTransfer?.files?.[0];
-  if (file) await loadBuffer(file.name, await file.arrayBuffer());
+  if (file) await loadBuffer(file.name, await file.arrayBuffer(), true);
 });
 
 els.filter.addEventListener('input', () => chapterList.filter(els.filter.value));
@@ -187,3 +190,13 @@ document.addEventListener('keydown', (e) => {
   }
   if (handled) { e.preventDefault(); render(); }
 });
+
+void (async () => {
+  const cached = await lastFile();
+  if (cached) {
+    els.stats.textContent = `Reopening ${cached.name}…`;
+    await loadBuffer(cached.name, cached.bytes, false);
+  } else {
+    els.stats.textContent = 'Drop a .pgn file anywhere, or use Open.';
+  }
+})();
