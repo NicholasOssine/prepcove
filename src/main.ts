@@ -23,6 +23,7 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const els = {
   fileInput: $<HTMLInputElement>('file-input'),
   fileLabel: $('file-label'),
+  filter: $<HTMLInputElement>('chapter-filter'),
   chaptersScroll: $('chapters-scroll'),
   chaptersContent: $('chapters-content'),
   movesScroll: $('moves-scroll'),
@@ -67,6 +68,7 @@ async function loadBuffer(name: string, buffer: ArrayBuffer): Promise<void> {
   bytes = new Uint8Array(result.buffer);
   games = result.games;
   chapterList.setGames(games);
+  els.filter.value = '';
 
   const total = performance.now() - t0;
   els.stats.textContent =
@@ -83,6 +85,8 @@ els.fileInput.addEventListener('change', async () => {
 els.fileLabel.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); }
 });
+
+els.filter.addEventListener('input', () => chapterList.filter(els.filter.value));
 
 function openChapter(entry: GameIndexEntry): void {
   if (!bytes) return;

@@ -31,6 +31,14 @@ export class ChapterList {
     this.vlist.setCount(games.length);
   }
 
+  filter(query: string): void {
+    const q = query.trim().toLowerCase();
+    this.shown = q
+      ? this.all.filter((g) => `${g.title} ${g.subtitle}`.toLowerCase().includes(q))
+      : this.all;
+    this.vlist.setCount(this.shown.length);
+  }
+
   private renderRow(i: number): HTMLElement {
     const g = this.shown[i];
     const el = document.createElement('div');
