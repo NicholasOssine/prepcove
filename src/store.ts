@@ -1,3 +1,5 @@
+export const NONE = -1;
+
 export const PROMO_ROLES = [undefined, 'knight', 'bishop', 'rook', 'queen'] as const;
 export type PromoRole = (typeof PROMO_ROLES)[number];
 
@@ -12,3 +14,70 @@ export const promoCode = (role: string | undefined): number => {
   const i = PROMO_ROLES.indexOf(role as PromoRole);
   return i > 0 ? i : 0;
 };
+
+export class GameTree {
+  parent!: Int32Array;
+  firstChild!: Int32Array;
+  nextSibling!: Int32Array;
+  move!: Uint16Array;
+  ply!: Uint16Array;
+  flags!: Uint8Array;
+
+  size = 0;
+  private cap = 0;
+
+  constructor(initialCapacity = 1024) {
+    this.reserve(initialCapacity);
+    this.size = 1;
+    this.parent[0] = NONE;
+    this.firstChild[0] = NONE;
+    this.nextSibling[0] = NONE;
+    this.move[0] = 0;
+    this.ply[0] = 0;
+    this.flags[0] = 0;
+  }
+
+  private reserve(n: number): void {
+    if (n <= this.cap) return;
+    const grow = <T extends Int32Array | Uint16Array | Uint8Array>(
+      old: T | undefined,
+      make: (len: number) => T,
+    ): T => {
+      const next = make(n);
+      if (old) next.set(old);
+      return next;
+    };
+    this.parent = grow(this.parent, (l) => new Int32Array(l));
+    this.firstChild = grow(this.firstChild, (l) => new Int32Array(l));
+    this.nextSibling = grow(this.nextSibling, (l) => new Int32Array(l));
+    this.move = grow(this.move, (l) => new Uint16Array(l));
+    this.ply = grow(this.ply, (l) => new Uint16Array(l));
+    this.flags = grow(this.flags, (l) => new Uint8Array(l));
+    this.cap = n;
+  }
+
+  addChild(parent: number, from: number, to: number, promo: number): number {
+    if (this.size === this.cap) this.reserve(this.cap * 2);
+    const n = this.size++;
+    this.parent[n] = parent;
+    this.firstChild[n] = NONE;
+    this.nextSibling[n] = NONE;
+    this.move[n] = encodeMove(from, to, promo);
+    this.ply[n] = this.ply[parent] + 1;
+    this.flags[n] = 0;
+
+    const first = this.firstChild[parent];
+    if (first === NONE) {
+      this.firstChild[parent] = n;
+    } else {
+      let s = first;
+      while (this.nextSibling[s] !== NONE) s = this.nextSibling[s];
+      this.nextSibling[s] = n;
+    }
+    return n;
+  }
+
+  get byteLength(): number {
+    return this.size * 17;
+  }
+}
