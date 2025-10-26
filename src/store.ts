@@ -77,6 +77,29 @@ export class GameTree {
     return n;
   }
 
+  childrenOf(n: number): number[] {
+    const out: number[] = [];
+    for (let c = this.firstChild[n]; c !== NONE; c = this.nextSibling[c]) out.push(c);
+    return out;
+  }
+
+  childCount(n: number): number {
+    let k = 0;
+    for (let c = this.firstChild[n]; c !== NONE; c = this.nextSibling[c]) k++;
+    return k;
+  }
+
+  isMainline(n: number): boolean {
+    const p = this.parent[n];
+    return p !== NONE && this.firstChild[p] === n;
+  }
+
+  pathTo(n: number): number[] {
+    const out: number[] = [];
+    for (let c = n; c !== NONE; c = this.parent[c]) out.push(c);
+    return out.reverse();
+  }
+
   get byteLength(): number {
     return this.size * 17;
   }
