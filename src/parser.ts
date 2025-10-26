@@ -53,3 +53,17 @@ export function scanGames(bytes: Uint8Array): GameIndexEntry[] {
   }
   return out;
 }
+
+const SP = 0x20, TAB = 0x09, CR = 0x0d, LF = 0x0a;
+
+const isSpace = (c: number) => c === SP || c === TAB || c === CR || c === LF;
+const isDigit = (c: number) => c >= 0x30 && c <= 0x39;
+
+const isSanChar = (c: number) =>
+  (c >= 0x41 && c <= 0x5a) ||
+  (c >= 0x61 && c <= 0x7a) ||
+  (c >= 0x30 && c <= 0x39) ||
+  c === 0x2d || c === 0x3d || c === 0x2b || c === 0x23 ||
+  c === 0x21 || c === 0x3f || c === 0x40;
+
+const cleanSan = (s: string): string => s.replace(/[!?+#]+$/, '');
