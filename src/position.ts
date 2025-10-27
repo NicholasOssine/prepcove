@@ -3,7 +3,7 @@ import { parseFen } from 'chessops/fen';
 import { makeSan } from 'chessops/san';
 import { opposite } from 'chessops/util';
 import { type NormalMove } from 'chessops/types';
-import { GameTree, PROMO_ROLES, moveFrom, moveTo, movePromo } from './store.js';
+import { GameTree, NONE, PROMO_ROLES, moveFrom, moveTo, movePromo } from './store.js';
 import { FLAG_NULL } from './parser.js';
 
 export const rootPosition = (fen: string | undefined): Chess => {
@@ -37,3 +37,44 @@ export function applyNode(tree: GameTree, node: number, before: Chess): Chess {
 
 export const sanOf = (tree: GameTree, node: number, before: Chess): string =>
   isNullMove(tree, node) ? '--' : makeSan(before, nodeMove(tree, node));
+
+export class Navigator {
+  path: number[] = [0];
+  positions: Chess[];
+  readonly preferred = new Map<number, number>();
+
+  constructor(readonly tree: GameTree, readonly root: Chess) {
+    this.positions = [root];
+  }
+
+  get node(): number { return this.path[this.path.length - 1]; }
+
+  goTo(node: number): void {
+    const path = this.tree.pathTo(node);
+    const positions: Chess[] = [this.root];
+    for (let i = 1; i < path.length; i++) {
+      positions.push(applyNode(this.tree, path[i], positions[i - 1]));
+    }
+    for (let i = 1; i < path.length; i++) this.preferred.set(path[i - 1], path[i]);
+    this.path = path;
+    this.positions = positions;
+  }
+
+  forward(): boolean {
+    const n = this.node;
+    const first = this.tree.firstChild[n];
+    if (first === NONE) return false;
+    return true;
+  }
+
+  back(): boolean {
+    if (this.path.length <= 1) return false;
+    this.path.pop();
+    this.positions.pop();
+    return true;
+  }
+
+  toStart(): void { this.path = [0]; this.positions = [this.root]; }
+
+  toEnd(): void { while (this.forward()); }
+}
