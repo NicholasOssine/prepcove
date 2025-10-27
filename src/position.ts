@@ -117,3 +117,11 @@ export class Navigator {
 
   toEnd(): void { while (this.forward()); }
 }
+
+export const moveLabel = (ply: number, forceBlack: boolean): string => {
+  const no = Math.floor((ply - 1) / 2) + 1;
+  if (ply % 2 === 1) return `${no}.`;
+  return forceBlack ? `${no}\u2026` : '';
+};
+
+export const isWhitePly = (ply: number): boolean => ply % 2 === 1;
