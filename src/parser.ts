@@ -244,3 +244,11 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
   tree.parseErrors = errors;
   return { errors };
 }
+
+export interface Annotation {}
+
+export function parseComment(text: string): Annotation {
+  return {};
+}
+
+export const formatCp = (cp: number): string => `${cp > 0 ? '+' : cp < 0 ? '\u2212' : ''}${Math.abs(cp / 100).toFixed(2)}`;
