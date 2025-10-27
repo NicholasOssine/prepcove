@@ -2,6 +2,7 @@ import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
 import { isNormal } from 'chessops/types';
+import { opposite } from 'chessops/util';
 import { FLAG_FORCE_VARIATION, GameTree, promoCode } from './store.js';
 
 export interface GameIndexEntry {
@@ -89,6 +90,8 @@ const isSanChar = (c: number) =>
   (c >= 0x30 && c <= 0x39) ||
   c === 0x2d || c === 0x3d || c === 0x2b || c === 0x23 ||
   c === 0x21 || c === 0x3f || c === 0x40;
+
+export const FLAG_NULL = 1;
 
 export interface ParseResult {
   errors: string[];
@@ -206,10 +209,23 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
       while (i < end && isSanChar(bytes[i])) i++;
       const raw = String.fromCharCode(...bytes.subarray(from, i));
 
+      if (raw === 'Z0' || raw === '--') {
+        const pos0 = line[tree.ply[cur]];
+        const skipped = pos0.clone();
+        skipped.turn = opposite(skipped.turn);
+        skipped.epSquare = undefined;
+        const nullNode = tree.addChild(cur, 0, 0, 0);
+        tree.flags[nullNode] |= FLAG_NULL;
+        line[tree.ply[nullNode]] = skipped;
+        cur = nullNode;
+        continue;
+      }
+
       const pos = line[tree.ply[cur]];
       if (/^(?:\+|\-|\+\-|\-\+|=)$/.test(raw)) continue;
       const san = cleanSan(raw).replace(/(?:\+\-|\-\+|=)+$/, '');
       let move = parseSan(pos, san);
+      if (!move && /^[a-h](?:x[a-h])?[18]$/.test(san)) move = parseSan(pos, `${san}=Q`);
       if (!move || !isNormal(move)) {
         if (errors.length < 20) errors.push(raw);
         continue;
