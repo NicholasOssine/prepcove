@@ -3,33 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PGN Reader</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Open, organise and analyse PGN collections without chapter or file-size limits.">
+  <meta name="theme-color" content="#f5f7f6">
+  <title>PrepCove</title>
 </head>
 <body>
+
+  <section id="workspace-view" class="site-view workspace-view">
   <div id="app">
     <aside id="chapters-pane">
-      <div class="pane-head">
-        <label id="file-label" for="file-input" tabindex="0" role="button">Open PGN…</label>
-        <input id="file-input" type="file" accept=".pgn,text/plain" hidden>
-        <input id="chapter-filter" type="search" placeholder="Filter chapters" autocomplete="off">
-      </div>
-      <div id="chapters-scroll" class="vscroll"><div id="chapters-content"></div></div>
-      <div id="corpus-stats" class="stats"></div>
+
+      <div id="chapters-scroll" class="vscroll" role="listbox" aria-label="Entries" aria-multiselectable="true" tabindex="0"></div>
     </aside>
 
     <main id="board-pane">
-      <div id="board-wrap"><div id="board"></div></div>
-      <div id="branches"></div>
-      <div id="comment"></div>
+      <div id="board-wrap">
+        <div id="board"></div>
+      </div>
     </main>
 
     <aside id="moves-pane">
-      <div class="pane-head"><span id="game-title">No file loaded</span></div>
-      <div id="moves-scroll" class="vscroll"><div id="moves-content"></div></div>
-      <div id="nav-help" class="stats">← → step · ↑ ↓ variations · Home/End · f flip</div>
+
+      <div id="moves-view" class="pane-view">
+        <div id="moves-scroll" class="vscroll"></div>
+      </div>
+
     </aside>
   </div>
-  <div id="overlay" hidden><div id="overlay-msg"></div></div>
+  </section>
+
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
