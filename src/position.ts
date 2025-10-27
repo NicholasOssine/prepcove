@@ -48,6 +48,7 @@ export class Navigator {
   }
 
   get node(): number { return this.path[this.path.length - 1]; }
+  get position(): Chess { return this.positions[this.positions.length - 1]; }
 
   goTo(node: number): void {
     const path = this.tree.pathTo(node);
@@ -64,6 +65,9 @@ export class Navigator {
     const n = this.node;
     const first = this.tree.firstChild[n];
     if (first === NONE) return false;
+    const next = this.choiceAt(n);
+    this.path.push(next);
+    this.positions.push(applyNode(this.tree, next, this.position));
     return true;
   }
 
@@ -71,6 +75,41 @@ export class Navigator {
     if (this.path.length <= 1) return false;
     this.path.pop();
     this.positions.pop();
+    return true;
+  }
+
+  siblings(): number[] {
+    const p = this.tree.parent[this.node];
+    return p === NONE ? [] : this.tree.childrenOf(p);
+  }
+
+  choiceAt(node: number): number {
+    const first = this.tree.firstChild[node];
+    if (first === NONE) return NONE;
+    const want = this.preferred.get(node);
+    return want !== undefined && this.tree.parent[want] === node ? want : first;
+  }
+
+  cycle(delta: number): boolean {
+    if (this.sibling(delta)) return true;
+    const kids = this.tree.childrenOf(this.node);
+    if (kids.length < 2) return false;
+    const i = kids.indexOf(this.choiceAt(this.node));
+    this.preferred.set(this.node, kids[(i + delta + kids.length) % kids.length]);
+    return true;
+  }
+
+  sibling(delta: number): boolean {
+    const sibs = this.siblings();
+    if (sibs.length < 2) return false;
+    const i = sibs.indexOf(this.node);
+    const next = sibs[(i + delta + sibs.length) % sibs.length];
+    if (next === this.node) return false;
+    this.path.pop();
+    this.positions.pop();
+    this.path.push(next);
+    this.positions.push(applyNode(this.tree, next, this.position));
+    this.preferred.set(this.tree.parent[next], next);
     return true;
   }
 
