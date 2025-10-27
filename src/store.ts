@@ -1,4 +1,5 @@
 export const NONE = -1;
+export const FLAG_FORCE_VARIATION = 1 << 1;
 
 export const PROMO_ROLES = [undefined, 'knight', 'bishop', 'rook', 'queen'] as const;
 export type PromoRole = (typeof PROMO_ROLES)[number];
@@ -15,6 +16,8 @@ export const promoCode = (role: string | undefined): number => {
   return i > 0 ? i : 0;
 };
 
+export type ByteRange = readonly [number, number];
+
 export class GameTree {
   parent!: Int32Array;
   firstChild!: Int32Array;
@@ -25,6 +28,9 @@ export class GameTree {
 
   size = 0;
   private cap = 0;
+
+  readonly comments = new Map<number, ByteRange[]>();
+  readonly nags = new Map<number, number[]>();
 
   source: Uint8Array | undefined;
   parseErrors: string[] = [];

@@ -2,7 +2,7 @@ import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
 import { isNormal } from 'chessops/types';
-import { GameTree, promoCode } from './store.js';
+import { FLAG_FORCE_VARIATION, GameTree, promoCode } from './store.js';
 
 export interface GameIndexEntry {
   start: number;
@@ -74,10 +74,14 @@ const LBRACKET = 0x5b;
 const isSpace = (c: number) => c === SP || c === TAB || c === CR || c === LF;
 const isDigit = (c: number) => c >= 0x30 && c <= 0x39;
 
+const LBRACE = 0x7b, RBRACE = 0x7d, SEMI = 0x3b;
+
 const LPAREN = 0x28, RPAREN = 0x29;
 
 const DOLLAR = 0x24, STAR = 0x2a, DOT = 0x2e;
 const DASH = 0x2d, SLASH = 0x2f;
+const commentDecoder = new TextDecoder('utf-8', { fatal: false });
+const FORCE_VARIATION_TAG = '[%pgnreader_force]';
 
 const isSanChar = (c: number) =>
   (c >= 0x41 && c <= 0x5a) ||
@@ -126,10 +130,43 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
     while (i < end && bytes[i] !== LF) i++;
   }
 
+  const addComment = (node: number, from: number, to: number) => {
+    const list = tree.comments.get(node);
+    if (list) list.push([from, to]);
+    else tree.comments.set(node, [[from, to]]);
+    if (node > 0 && commentDecoder.decode(bytes.subarray(from, to)).includes(FORCE_VARIATION_TAG)) {
+      tree.flags[node] |= FLAG_FORCE_VARIATION;
+    }
+  };
+
   while (i < end) {
     const c = bytes[i];
 
     if (isSpace(c)) { i++; continue; }
+
+    if (c === LBRACE) {
+      const from = ++i;
+      while (i < end && bytes[i] !== RBRACE) i++;
+      addComment(cur, from, i);
+      if (i < end) i++;
+      continue;
+    }
+
+    if (c === SEMI) {
+      const from = ++i;
+      while (i < end && bytes[i] !== LF) i++;
+      addComment(cur, from, i);
+      continue;
+    }
+
+    if (c === DOLLAR) {
+      i++;
+      let v = 0;
+      while (i < end && isDigit(bytes[i])) v = v * 10 + (bytes[i++] - 0x30);
+      const list = tree.nags.get(cur);
+      if (list) list.push(v); else tree.nags.set(cur, [v]);
+      continue;
+    }
 
     if (c === STAR) { i++; continue; }
     if (c === DOT) { i++; continue; }
