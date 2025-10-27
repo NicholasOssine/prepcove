@@ -1,4 +1,14 @@
-export interface GameIndexEntry {}
+import { Chess } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
+import { parseSan } from 'chessops/san';
+import { isNormal } from 'chessops/types';
+import { GameTree, promoCode } from './store.js';
+
+export interface GameIndexEntry {
+  start: number;
+  end: number;
+  headers: Record<string, string>;
+}
 
 const TAG_RE = /\[\s*(\w+)\s*"((?:[^"\\]|\\.)*)"\s*\]/g;
 
@@ -49,15 +59,25 @@ export function scanGames(bytes: Uint8Array): GameIndexEntry[] {
       headers[m[1]] = m[2].replace(/\\(.)/g, '$1').replace(/[\uE000-\uF8FF\uFFFD]/g, '').trim();
     }
 
-    out.push({});
+    out.push({
+      start,
+      end,
+      headers,
+    });
   }
   return out;
 }
 
 const SP = 0x20, TAB = 0x09, CR = 0x0d, LF = 0x0a;
+const LBRACKET = 0x5b;
 
 const isSpace = (c: number) => c === SP || c === TAB || c === CR || c === LF;
 const isDigit = (c: number) => c >= 0x30 && c <= 0x39;
+
+const LPAREN = 0x28, RPAREN = 0x29;
+
+const DOLLAR = 0x24, STAR = 0x2a, DOT = 0x2e;
+const DASH = 0x2d, SLASH = 0x2f;
 
 const isSanChar = (c: number) =>
   (c >= 0x41 && c <= 0x5a) ||
@@ -66,4 +86,88 @@ const isSanChar = (c: number) =>
   c === 0x2d || c === 0x3d || c === 0x2b || c === 0x23 ||
   c === 0x21 || c === 0x3f || c === 0x40;
 
+export interface ParseResult {
+  errors: string[];
+}
+
 const cleanSan = (s: string): string => s.replace(/[!?+#]+$/, '');
+
+export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult {
+  const tree = new GameTree(256);
+  tree.source = bytes;
+  tree.headers = entry.headers;
+  tree.startFen = entry.headers.FEN;
+
+  const errors: string[] = [];
+
+  let root: Chess;
+  if (tree.startFen) {
+    const setup = parseFen(tree.startFen);
+    if (!setup.isOk) errors.push('Invalid FEN');
+    root = setup.isOk
+      ? Chess.fromSetup(setup.value).unwrap(
+          (p) => p,
+          () => Chess.default(),
+        )
+      : Chess.default();
+  } else {
+    root = Chess.default();
+  }
+
+  const line: Chess[] = [root];
+  let cur = 0;
+
+  let i = entry.start;
+  const end = entry.end;
+
+  while (i < end) {
+    while (i < end && isSpace(bytes[i])) i++;
+    if (bytes[i] !== LBRACKET) break;
+    while (i < end && bytes[i] !== LF) i++;
+  }
+
+  while (i < end) {
+    const c = bytes[i];
+
+    if (isSpace(c)) { i++; continue; }
+
+    if (c === STAR) { i++; continue; }
+    if (c === DOT) { i++; continue; }
+
+    if (isDigit(c)) {
+      while (i < end && isDigit(bytes[i])) i++;
+      if (i < end && (bytes[i] === DASH || bytes[i] === SLASH)) {
+        while (i < end && !isSpace(bytes[i]) && bytes[i] !== RPAREN) i++;
+        continue;
+      }
+      while (i < end && bytes[i] === DOT) i++;
+      continue;
+    }
+
+    if (isSanChar(c)) {
+      const from = i;
+      while (i < end && isSanChar(bytes[i])) i++;
+      const raw = String.fromCharCode(...bytes.subarray(from, i));
+
+      const pos = line[tree.ply[cur]];
+      if (/^(?:\+|\-|\+\-|\-\+|=)$/.test(raw)) continue;
+      const san = cleanSan(raw).replace(/(?:\+\-|\-\+|=)+$/, '');
+      let move = parseSan(pos, san);
+      if (!move || !isNormal(move)) {
+        if (errors.length < 20) errors.push(raw);
+        continue;
+      }
+      const next = pos.clone();
+      next.play(move);
+      const node = tree.addChild(cur, move.from, move.to, promoCode(move.promotion));
+      line[tree.ply[node]] = next;
+      cur = node;
+      continue;
+    }
+
+    i++;
+  }
+
+  tree.parseErrors = errors;
+  return { errors };
+}

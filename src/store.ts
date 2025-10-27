@@ -26,6 +26,12 @@ export class GameTree {
   size = 0;
   private cap = 0;
 
+  source: Uint8Array | undefined;
+  parseErrors: string[] = [];
+
+  headers: Record<string, string> = {};
+  startFen: string | undefined;
+
   constructor(initialCapacity = 1024) {
     this.reserve(initialCapacity);
     this.size = 1;
