@@ -1,5 +1,114 @@
 #moves-scroll[hidden] { display: none; }
 
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --paper-2: #f4f4f4;
+  --paper-3: #ebebeb;
+  --sunk: #f0f0f0;
+  --ink: #000000;
+  --ink-2: #454545;
+  --quiet: #696969;
+  --line: #e3e3e3;
+  --line-1: var(--line);
+  --line-2: #cfcfcf;
+  --line-3: #a6a6a6;
+  --bad: var(--ink);
+  --on-ink: #ffffff;
+  --accent: var(--ink);
+  --on-accent: var(--on-ink);
+  --veil: rgb(0 0 0 / .34);
+  --lift-1: 0 1px 2px rgb(0 0 0 / .05);
+  --lift-2: 0 6px 22px rgb(0 0 0 / .07);
+  --lift-3: 0 18px 50px rgb(0 0 0 / .16);
+
+  --g0: #2f6df6;
+  --g1: #e0484d;
+  --g2: #f0a020;
+  --g3: #1f9d63;
+  --g4: #8b5cf6;
+  --g5: #e5559b;
+
+  --sq-light: #ffffff;
+  --sq-dark: #c3cfe7;
+  --sq-coord: #6b7893;
+
+  --face: "Hanken Grotesk Variable", "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --t1: 11.5px;
+  --t2: 13px;
+  --t3: 14.5px;
+  --t4: 16px;
+  --t5: 20px;
+  --t6: 30px;
+
+  --r-1: 14px;
+  --r-2: 20px;
+  --r-3: 28px;
+  --r-4: 32px;
+  --pill: 999px;
+  --ease: cubic-bezier(.22, .84, .3, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #000000;
+    --paper-2: #131313;
+    --paper-3: #1d1d1d;
+    --sunk: #171717;
+    --ink: #ffffff;
+    --ink-2: #b4b4b4;
+    --quiet: #8f8f8f;
+    --line: #232323;
+    --line-2: #313131;
+    --line-3: #565656;
+    --on-ink: #000000;
+    --veil: rgb(0 0 0 / .62);
+    --lift-1: 0 1px 2px rgb(0 0 0 / .5);
+    --lift-2: 0 6px 22px rgb(0 0 0 / .5);
+    --lift-3: 0 18px 50px rgb(0 0 0 / .7);
+
+    --g0: #6d9bff;
+    --g1: #ff7a7e;
+    --g2: #ffc247;
+    --g3: #52d29a;
+    --g4: #b18cff;
+    --g5: #ff86bd;
+
+    --sq-light: #e9eef7;
+    --sq-dark: #b3c1da;
+    --sq-coord: #46516b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #000000;
+  --paper-2: #131313;
+  --paper-3: #1d1d1d;
+  --sunk: #171717;
+  --ink: #ffffff;
+  --ink-2: #b4b4b4;
+  --quiet: #8f8f8f;
+  --line: #232323;
+  --line-2: #313131;
+  --line-3: #565656;
+  --on-ink: #000000;
+  --veil: rgb(0 0 0 / .62);
+  --lift-1: 0 1px 2px rgb(0 0 0 / .5);
+  --lift-2: 0 6px 22px rgb(0 0 0 / .5);
+  --lift-3: 0 18px 50px rgb(0 0 0 / .7);
+
+  --g0: #6d9bff;
+  --g1: #ff7a7e;
+  --g2: #ffc247;
+  --g3: #52d29a;
+  --g4: #b18cff;
+  --g5: #ff86bd;
+
+  --sq-light: #e9eef7;
+  --sq-dark: #b3c1da;
+  --sq-coord: #46516b;
+}
+
 #chapters-scroll { padding: 0 8px 10px; }
 #chapters-scroll:focus { outline: none; }
 #chapters-scroll:focus-visible { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: var(--r-2); }
