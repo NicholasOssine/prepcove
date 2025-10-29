@@ -9,6 +9,8 @@ export interface GameIndexEntry {
   start: number;
   end: number;
   headers: Record<string, string>;
+  title: string;
+  subtitle: string;
 }
 
 const TAG_RE = /\[\s*(\w+)\s*"((?:[^"\\]|\\.)*)"\s*\]/g;
@@ -60,10 +62,17 @@ export function scanGames(bytes: Uint8Array): GameIndexEntry[] {
       headers[m[1]] = m[2].replace(/\\(.)/g, '$1').replace(/[\uE000-\uF8FF\uFFFD]/g, '').trim();
     }
 
+    const white = headers.White ?? '';
+    const black = headers.Black ?? '';
+    const title = white && white !== '?' ? white : headers.Event && headers.Event !== '?' ? headers.Event : `Game ${g + 1}`;
+    const subtitle = black && black !== '?' ? black : '';
+
     out.push({
       start,
       end,
       headers,
+      title,
+      subtitle,
     });
   }
   return out;
@@ -94,6 +103,7 @@ const isSanChar = (c: number) =>
 export const FLAG_NULL = 1;
 
 export interface ParseResult {
+  tree: GameTree;
   errors: string[];
 }
 
@@ -242,7 +252,7 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
   }
 
   tree.parseErrors = errors;
-  return { errors };
+  return { tree, errors };
 }
 
 export interface Annotation {}
