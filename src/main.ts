@@ -14,6 +14,13 @@ const el = {
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'),
 };
 
+const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
 const board: Api = Chessground(el.board, {
   coordinates: true,
   animation: { enabled: true, duration: 130 },
