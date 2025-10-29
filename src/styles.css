@@ -15,9 +15,48 @@ button[disabled] { cursor: default; }
 h1, h2, p { margin: 0; }
 img, svg { max-width: 100%; }
 
+#app {
+  --gap: 10px;
+  --side-open: 312px;
+  --moves: 356px;
+  --side: 0px;
+
+  display: grid;
+  height: 100dvh;
+  padding: var(--gap);
+  grid-template-columns: var(--side) minmax(0, 1fr) var(--moves);
+  transition: grid-template-columns .2s var(--pane-ease, ease);
+}
+
+#chapters-pane { margin-right: 0; transition: margin-right .2s var(--pane-ease, ease); }
+#moves-pane { margin-left: var(--gap); }
+#board-pane { gap: var(--gap); }
+
 aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+#chapters-pane, #moves-pane { position: relative; }
+
+.vscroll { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.pane-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pane-view[hidden] { display: none; }
 
 #moves-scroll[hidden] { display: none; }
+
+@media (max-width: 980px) {
+  #chapters-pane, body.chapters-open #chapters-pane { margin-right: 0; }
+  #chapters-pane {
+    position: fixed;
+    z-index: 30;
+    inset: var(--gap) auto var(--gap) var(--gap);
+    width: min(320px, 84vw);
+    transform: translateX(calc(-100% - var(--gap) - 10px));
+    transition: transform .2s var(--pane-ease, ease);
+  }
+}
+
+@media (max-width: 720px) {
+  #moves-pane { margin-left: 0; max-height: 62dvh; min-height: 260px; }
+  #board-pane { height: auto; }
+}
 
 :root {
   color-scheme: light;
@@ -148,6 +187,17 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--quiet); background-clip: content-box; }
 
+#app { --gap: 14px; --side-open: 312px; --moves: 372px; --pane-ease: var(--ease); }
+#chapters-pane, #moves-pane {
+  background: var(--paper);
+  border-radius: var(--r-3);
+  box-shadow: var(--lift-1), var(--lift-2);
+}
+
 #chapters-scroll { padding: 0 8px 10px; }
 #chapters-scroll:focus { outline: none; }
 #chapters-scroll:focus-visible { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: var(--r-2); }
+
+@media (max-width: 980px) {
+  #chapters-pane { box-shadow: var(--lift-3); }
+}
