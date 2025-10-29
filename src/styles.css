@@ -209,6 +209,16 @@ body {
 #chapters-scroll:focus-visible { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: var(--r-2); }
 
 #board { border-radius: var(--r-1); box-shadow: var(--lift-2); }
+cg-board {
+  border-radius: var(--r-1);
+  background-color: var(--sq-light);
+  background-image: repeating-conic-gradient(var(--sq-dark) 0% 25%, var(--sq-light) 0% 50%);
+  background-size: 25% 25%;
+}
+cg-board square.last-move { background-color: var(--last-move, rgb(107 120 147 / .34)); }
+cg-board square.move-dest { background: radial-gradient(var(--dest, rgb(107 120 147 / .55)) 22%, transparent 0); }
+cg-board square.oc.move-dest { background: radial-gradient(transparent 0 80%, var(--dest, rgb(107 120 147 / .38)) 80%); }
+cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 
 @media (max-width: 980px) {
   #chapters-pane { box-shadow: var(--lift-3); }
