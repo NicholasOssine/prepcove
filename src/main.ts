@@ -21,6 +21,33 @@ const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
   return e;
 };
 
+const PATHS = {
+  side: '<circle cx="10" cy="10" r="6.6"/><path d="M10 3.4v13.2a6.6 6.6 0 0 0 0-13.2Z" fill="currentColor"/>',
+  train: '<path d="M16.2 8.2A6.6 6.6 0 1 0 16.6 11M16.6 4.4v3.9h-3.9"/>',
+  share: '<path d="M10 12.6V3.4M6.8 6.4 10 3.2l3.2 3.2M4.6 11v4.4a1.4 1.4 0 0 0 1.4 1.4h8a1.4 1.4 0 0 0 1.4-1.4V11"/>',
+  plus: '<path d="M10 4.8v10.4M4.8 10h10.4"/>',
+  file: '<path d="M11.5 2.9H6.2a1.8 1.8 0 0 0-1.8 1.8v10.6a1.8 1.8 0 0 0 1.8 1.8h7.6a1.8 1.8 0 0 0 1.8-1.8V6.9zM11.4 2.9v4h4.2"/>',
+  clipboard: '<path d="M7.6 4.1H6.2a1.6 1.6 0 0 0-1.6 1.6v9.6a1.6 1.6 0 0 0 1.6 1.6h7.6a1.6 1.6 0 0 0 1.6-1.6V5.7a1.6 1.6 0 0 0-1.6-1.6h-1.4"/><rect x="7.6" y="2.6" width="4.8" height="3" rx="1.1"/>',
+  archive: '<rect x="3" y="4.2" width="14" height="3.4" rx="1.2"/><path d="M4.4 7.6v7a1.6 1.6 0 0 0 1.6 1.6h8a1.6 1.6 0 0 0 1.6-1.6v-7M8.2 10.6h3.6"/>',
+  pencil: '<path d="m13.2 3.6 3.2 3.2M14.4 2.4a1.7 1.7 0 0 1 2.4 2.4L6.6 15h-2.6v-2.6z"/>',
+  comment: '<path d="M4.2 4.1h11.6a1.7 1.7 0 0 1 1.7 1.7v6.5a1.7 1.7 0 0 1-1.7 1.7H9l-4.4 3v-3.2a1.7 1.7 0 0 1-1.4-1.7V5.8a1.7 1.7 0 0 1 1-1.7Z"/>',
+  branch: '<path d="M5 3.5v3.2A3.3 3.3 0 0 0 8.3 10h6.2M10.8 6.4 14.5 10l-3.7 3.6M5 10v6.5"/>',
+  download: '<path d="M10 2.8v9.3M6.5 8.8l3.5 3.5 3.5-3.5M3.5 15.2v1.6h13v-1.6"/>',
+  merge: '<path d="M6.5 3.5v4.2c0 2 1.6 3.6 3.6 3.6h3.4M13.5 3.5v4.2c0 2-1.6 3.6-3.6 3.6M13.5 11.3v5.2"/>',
+  group: '<path d="M3.2 6.2h5l1.5 1.7h7.1v7.2a1.7 1.7 0 0 1-1.7 1.7H4.9a1.7 1.7 0 0 1-1.7-1.7z"/><path d="M3.2 7.9V5a1.7 1.7 0 0 1 1.7-1.7h3.3l1.5 1.7h5.4a1.7 1.7 0 0 1 1.7 1.7v1.2"/>',
+  scissors: '<circle cx="5.4" cy="14.6" r="2"/><circle cx="14.6" cy="14.6" r="2"/><path d="M13.4 13.1 5.6 3.4M6.6 13.1 14.4 3.4"/>',
+  trash: '<path d="M3.8 5.6h12.4M8.2 5.6V4.2a1.2 1.2 0 0 1 1.2-1.2h1.2a1.2 1.2 0 0 1 1.2 1.2v1.4M5.4 5.6l.7 9.4a1.6 1.6 0 0 0 1.6 1.5h4.6a1.6 1.6 0 0 0 1.6-1.5l.7-9.4"/>',
+  keyboard: '<rect x="2.4" y="5.2" width="15.2" height="9.6" rx="2.2"/><path d="M6 8.4h.01M9 8.4h.01M12 8.4h.01M14.6 8.4h.01M6.4 11.6h7.2"/>',
+  palette: '<path d="M10 2.8a7.2 7.2 0 0 0 0 14.4c1 0 1.6-.7 1.6-1.5 0-.4-.2-.8-.4-1-.3-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4h1.3a3.6 3.6 0 0 0 3.6-3.6c0-3.2-3.2-5.9-7.2-5.9Z"/><circle cx="6.8" cy="8.2" r="1"/><circle cx="10" cy="6.4" r="1"/><circle cx="13.4" cy="8.2" r="1"/>',
+  chevron: '<path d="m6.6 8.1 3.4 3.5 3.4-3.5"/>',
+  sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2.4v1.7M10 15.9v1.7M2.4 10h1.7M15.9 10h1.7M4.6 4.6l1.2 1.2M14.2 14.2l1.2 1.2M15.4 4.6l-1.2 1.2M5.8 14.2l-1.2 1.2"/>',
+  moon: '<path d="M16.1 11.7A6.7 6.7 0 0 1 8.3 3.9a6.7 6.7 0 1 0 7.8 7.8Z"/>',
+  auto: '<rect x="2.6" y="4.2" width="14.8" height="9.6" rx="2"/><path d="M7.4 16.6h5.2M10 13.8v2.8"/>',
+} as const;
+
+const icon = (name: keyof typeof PATHS): string =>
+  `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${PATHS[name]}</svg>`;
+
 const board: Api = Chessground(el.board, {
   coordinates: true,
   animation: { enabled: true, duration: 130 },
