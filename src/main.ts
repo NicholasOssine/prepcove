@@ -168,6 +168,11 @@ for (const l of document.querySelectorAll<HTMLElement>('label[for="file-input"]'
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.fileInput.click(); }
   });
 }
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if ($('workspace-view').hidden) return;
+});
 
 function setEmpty(empty: boolean): void {
   el.welcome.hidden = !empty;
