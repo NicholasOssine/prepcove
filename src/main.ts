@@ -25,7 +25,7 @@ const el = {
   filter: $<HTMLInputElement>('chapter-filter'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  welcome: $('welcome'),
+  welcome: $('welcome'), toast: $('toast'),
 };
 
 const CHAPTER_ROW = 56;
@@ -48,6 +48,16 @@ const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
+
+function toast(msg: string): void {
+  el.toast.textContent = msg;
+  el.toast.hidden = true;
+  void el.toast.offsetWidth;
+  el.toast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { el.toast.hidden = true; }, 3600);
+}
+let toastTimer = 0;
 
 const PATHS = {
   side: '<circle cx="10" cy="10" r="6.6"/><path d="M10 3.4v13.2a6.6 6.6 0 0 0 0-13.2Z" fill="currentColor"/>',
@@ -156,6 +166,10 @@ async function importFiles(files: File[]): Promise<void> {
   selected.clear(); selectionAnchor = null; el.filter.value = '';
   setEmpty(false);
   if (!current && chapters[0]) openChapter(chapters[0]);
+  const size = `${(totalBytes / 1048576).toFixed(1)} MB`;
+  toast(persisted
+    ? `${added.toLocaleString()} entries read from ${size}`
+    : `${added.toLocaleString()} entries read from ${size}, but not saved`);
 }
 
 el.fileInput.addEventListener('change', () => {
@@ -194,6 +208,8 @@ function openChapter(c: Chapter): void {
   showEntryIdentity(c);
   el.moveScroll.scrollTop = 0;
   render();
+  const bad = tree.parseErrors.length;
+  if (bad) toast(`${bad} move${bad === 1 ? '' : 's'} could not be read`);
 }
 
 let sounded: { tree: GameTree; node: number } | null = null;
@@ -225,3 +241,5 @@ function render(): void {
 
 clearViewer();
 sizeBoard();
+
+window.addEventListener('prepcove:sharing-notice', (event) => toast((event as CustomEvent<string>).detail));
