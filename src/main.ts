@@ -14,12 +14,15 @@ import { makeFen } from 'chessops/fen';
 import { Chess } from 'chessops/chess';
 
 import { GameTree } from './store.js';
+import { scanGames } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove } from './position.js';
 import { VirtualList } from './virtual-list.js';
-import { treeOf, type Chapter } from './library.js';
+import { chaptersFrom, treeOf, type Chapter } from './library.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
+  fileInput: $<HTMLInputElement>('file-input'),
+  filter: $<HTMLInputElement>('chapter-filter'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
   welcome: $('welcome'),
@@ -27,9 +30,11 @@ const el = {
 
 const CHAPTER_ROW = 56;
 
+let chapters: Chapter[] = [];
 type EntryListRow = { kind: 'chapter'; chapter: Chapter };
 let entryListRows: EntryListRow[] = [];
 const selected = new Set<number>();
+let selectionAnchor: number | null = null;
 let current: Chapter | null = null;
 let tree: GameTree | null = null;
 let nav: Navigator | null = null;
@@ -131,6 +136,37 @@ function clearViewer(): void {
   el.entryTitle.textContent = '';
   render();
   setEmpty(true);
+}
+
+async function addStoredSource(id: string): Promise<void> {
+  setEmpty(false);
+}
+
+async function importFiles(files: File[]): Promise<void> {
+  if (!files.length) return;
+  let added = 0, totalBytes = 0, persisted = true;
+  for (const file of files) {
+    const buffer = await file.arrayBuffer();
+    totalBytes += buffer.byteLength;
+    let sourceId: string | undefined;
+    const source = new Uint8Array(buffer);
+    const made = chaptersFrom(scanGames(source), source, sourceId);
+    chapters.push(...made); added += made.length;
+  }
+  selected.clear(); selectionAnchor = null; el.filter.value = '';
+  setEmpty(false);
+  if (!current && chapters[0]) openChapter(chapters[0]);
+}
+
+el.fileInput.addEventListener('change', () => {
+  const files = [...(el.fileInput.files ?? [])];
+  el.fileInput.value = '';
+  void importFiles(files);
+});
+for (const l of document.querySelectorAll<HTMLElement>('label[for="file-input"]')) {
+  l.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.fileInput.click(); }
+  });
 }
 
 function setEmpty(empty: boolean): void {

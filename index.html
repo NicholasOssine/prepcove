@@ -14,7 +14,15 @@
   <div id="app">
     <aside id="chapters-pane">
 
+      <div class="pane-tools">
+        <div class="search">
+          <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.1"/><path d="M12.6 12.6 16.4 16.4"/></svg>
+          <input id="chapter-filter" type="search" placeholder="Search" autocomplete="off" aria-label="Search entries">
+        </div>
+      </div>
+
       <div id="chapters-scroll" class="vscroll" role="listbox" aria-label="Entries" aria-multiselectable="true" tabindex="0"><div id="chapters-content"></div></div>
+      <input id="file-input" type="file" accept=".pgn,text/plain" multiple hidden>
     </aside>
 
     <main id="board-pane">
