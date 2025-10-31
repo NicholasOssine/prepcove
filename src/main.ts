@@ -9,10 +9,21 @@ import './styles.css';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 
+import { VirtualList } from './virtual-list.js';
+import { type Chapter } from './library.js';
+
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
+  chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'),
 };
+
+const CHAPTER_ROW = 56;
+
+type EntryListRow = { kind: 'chapter'; chapter: Chapter };
+let entryListRows: EntryListRow[] = [];
+const selected = new Set<number>();
+let current: Chapter | null = null;
 
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
   const e = document.createElement(tag);
@@ -67,5 +78,37 @@ function sizeBoard(): void {
 }
 new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
+
+const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
+  rowHeight: CHAPTER_ROW,
+  renderRow: (i) => {
+    const listed = entryListRows[i];
+    const c = listed.chapter;
+    const row = mk('div', 'crow' + (c === current ? ' current' : '') + (selected.has(c.id) ? ' selected' : ''));
+    row.style.height = `${CHAPTER_ROW}px`;
+    row.dataset.id = String(c.id);
+    row.tabIndex = 0;
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected', String(selected.has(c.id)));
+    row.setAttribute('aria-keyshortcuts', 'Space Control+A ArrowDown ArrowUp Shift+ArrowDown Shift+ArrowUp');
+
+    if (c.group) {
+      row.classList.add('grouped');
+    }
+
+    const inner = mk('div', 'crow-inner');
+    const grip = mk('span', 'drag-handle', '⠿');
+    grip.title = 'Drag entry';
+    grip.setAttribute('aria-label', 'Drag entry');
+    grip.addEventListener('click', (event) => event.stopPropagation());
+    const text = mk('div', 'ctext');
+    text.appendChild(mk('div', 'cname', c.title));
+    text.appendChild(mk('div', 'cmeta', c.subtitle));
+    inner.append(grip, text);
+    if (selected.size > 1 && selected.has(c.id)) inner.appendChild(mk('span', 'pick-mark', '✓'));
+    row.appendChild(inner);
+    return row;
+  },
+});
 
 sizeBoard();

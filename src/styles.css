@@ -216,6 +216,7 @@ cg-board {
   background-size: 25% 25%;
 }
 cg-board square.last-move { background-color: var(--last-move, rgb(107 120 147 / .34)); }
+cg-board square.selected { background-color: var(--selected-sq, rgb(107 120 147 / .5)); }
 cg-board square.move-dest { background: radial-gradient(var(--dest, rgb(107 120 147 / .55)) 22%, transparent 0); }
 cg-board square.oc.move-dest { background: radial-gradient(transparent 0 80%, var(--dest, rgb(107 120 147 / .38)) 80%); }
 cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
