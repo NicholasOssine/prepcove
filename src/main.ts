@@ -11,6 +11,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
+import { Chess } from 'chessops/chess';
 
 import { GameTree } from './store.js';
 import { Navigator, rootPosition, nodeMove, isNullMove } from './position.js';
@@ -21,6 +22,7 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const el = {
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
+  welcome: $('welcome'),
 };
 
 const CHAPTER_ROW = 56;
@@ -121,6 +123,21 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   },
 });
 
+function clearViewer(): void {
+  current = null; revealedPath.clear();
+  tree = new GameTree();
+  nav = new Navigator(tree, Chess.default());
+  el.groupTitle.textContent = '';
+  el.entryTitle.textContent = '';
+  render();
+  setEmpty(true);
+}
+
+function setEmpty(empty: boolean): void {
+  el.welcome.hidden = !empty;
+  el.moveScroll.hidden = empty;
+}
+
 function showEntryIdentity(c: Chapter | null): void {
   el.groupTitle.textContent = c?.group ?? '';
   el.entryTitle.textContent = c?.title ?? '';
@@ -165,4 +182,5 @@ function render(): void {
   if (current && !$('workspace-view').hidden) {}
 }
 
+clearViewer();
 sizeBoard();
