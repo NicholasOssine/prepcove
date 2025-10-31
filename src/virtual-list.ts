@@ -30,6 +30,24 @@ export class VirtualList {
     });
   };
 
+  refresh(): void {
+    this.first = this.last = -1;
+    this.render();
+  }
+
+  scrollToIndex(i: number): void {
+    if (i < 0 || i >= this.count) return;
+    const { rowHeight } = this.opts;
+    const top = i * rowHeight;
+    const viewTop = this.scroller.scrollTop;
+    const viewH = this.scroller.clientHeight;
+    if (top >= viewTop && top + rowHeight <= viewTop + viewH) return;
+    this.selfScrolling = true;
+    this.scroller.scrollTop = top - viewH / 2 + rowHeight / 2;
+    this.selfScrolling = false;
+    this.render();
+  }
+
   private render(): void {
     const { rowHeight } = this.opts;
     const viewH = this.scroller.clientHeight || 400;
