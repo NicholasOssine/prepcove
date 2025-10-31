@@ -9,13 +9,15 @@ import './styles.css';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 
+import { GameTree } from './store.js';
+import { Navigator, rootPosition } from './position.js';
 import { VirtualList } from './virtual-list.js';
-import { type Chapter } from './library.js';
+import { treeOf, type Chapter } from './library.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
-  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'),
+  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
 };
 
 const CHAPTER_ROW = 56;
@@ -24,6 +26,9 @@ type EntryListRow = { kind: 'chapter'; chapter: Chapter };
 let entryListRows: EntryListRow[] = [];
 const selected = new Set<number>();
 let current: Chapter | null = null;
+let tree: GameTree | null = null;
+let nav: Navigator | null = null;
+let revealedPath = new Set<number>();
 
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
   const e = document.createElement(tag);
@@ -110,5 +115,21 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
     return row;
   },
 });
+
+function showEntryIdentity(c: Chapter | null): void {
+  el.groupTitle.textContent = c?.group ?? '';
+  el.entryTitle.textContent = c?.title ?? '';
+}
+
+function openChapter(c: Chapter): void {
+  current = c;
+  tree = treeOf(c);
+  revealedPath.clear();
+  const root = rootPosition(tree.startFen);
+  nav = new Navigator(tree, root);
+  chapterList.refresh();
+  showEntryIdentity(c);
+  el.moveScroll.scrollTop = 0;
+}
 
 sizeBoard();
