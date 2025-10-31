@@ -8,9 +8,12 @@ import './styles.css';
 
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
+import type { Key } from 'chessground/types';
+import { chessgroundDests, chessgroundMove } from 'chessops/compat';
+import { makeFen } from 'chessops/fen';
 
 import { GameTree } from './store.js';
-import { Navigator, rootPosition } from './position.js';
+import { Navigator, rootPosition, nodeMove, isNullMove } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { treeOf, type Chapter } from './library.js';
 
@@ -28,6 +31,8 @@ const selected = new Set<number>();
 let current: Chapter | null = null;
 let tree: GameTree | null = null;
 let nav: Navigator | null = null;
+let elOfNode = new Map<number, HTMLElement>();
+let currentEl: HTMLElement | null = null;
 let revealedPath = new Set<number>();
 
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
@@ -130,6 +135,34 @@ function openChapter(c: Chapter): void {
   chapterList.refresh();
   showEntryIdentity(c);
   el.moveScroll.scrollTop = 0;
+  render();
+}
+
+let sounded: { tree: GameTree; node: number } | null = null;
+
+function render(): void {
+  if (!nav || !tree) return;
+  const node = nav.node;
+  const pos = nav.position;
+  sounded = { tree, node };
+  const last = node === 0 || isNullMove(tree, node) ? undefined : nodeMove(tree, node);
+
+  board.set({
+    fen: makeFen(pos.toSetup()),
+    turnColor: pos.turn,
+    check: pos.isCheck() ? pos.turn : false,
+    lastMove: last ? (chessgroundMove(last) as Key[]) : undefined,
+    movable: { color: pos.turn, dests: chessgroundDests(pos) },
+  });
+
+  currentEl?.classList.remove('on');
+  currentEl = elOfNode.get(node) ?? null;
+  if (!currentEl && node !== 0) {
+    revealedPath = new Set(nav.path);
+    currentEl = elOfNode.get(node) ?? null;
+  }
+  if (currentEl) { currentEl.classList.add('on'); }
+  if (current && !$('workspace-view').hidden) {}
 }
 
 sizeBoard();
