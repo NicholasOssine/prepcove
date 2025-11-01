@@ -15,8 +15,8 @@ import { makeFen } from 'chessops/fen';
 import { Chess } from 'chessops/chess';
 
 import { GameTree } from './store.js';
-import { scanGames, parseComment, type Annotation } from './parser.js';
-import { Navigator, rootPosition, nodeMove, isNullMove } from './position.js';
+import { scanGames, parseComment, formatCp, type Annotation } from './parser.js';
+import { Navigator, rootPosition, nodeMove, isNullMove, sanOf } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, treeOf, type Chapter } from './library.js';
 
@@ -133,6 +133,36 @@ const stripVendorMarkup = (s: string): string =>
     .replace(/[\uE000-\uF8FF\uFFFD]/g, '')
     .replace(/[ \t]+/g, ' ')
     .trim();
+
+const FIGURINE: Record<string, [string, string]> = {
+  K: ['♔', '♚'], Q: ['♕', '♛'], R: ['♖', '♜'], B: ['♗', '♝'], N: ['♘', '♞'],
+};
+
+function sanNode(san: string, white: boolean): HTMLElement {
+  const e = mk('span', 'san');
+  const fig = FIGURINE[san[0]];
+  if (fig) {
+    e.appendChild(mk('span', 'fig', fig[white ? 0 : 1]));
+    e.appendChild(document.createTextNode(san.slice(1)));
+  } else {
+    e.textContent = san;
+  }
+  return e;
+}
+
+function moveEl(node: number, before: Chess, white: boolean): HTMLElement {
+  const m = sanNode(sanOf(tree!, node, before), white);
+  m.classList.add('mv');
+  m.dataset.node = String(node);
+  m.tabIndex = 0;
+  m.setAttribute('role', 'button');
+  m.setAttribute('aria-label', `Move ${m.textContent}`);
+  const a = annotationOf(node);
+  if (a.cp !== undefined) m.appendChild(mk('span', 'ev' + (a.cp > 30 ? ' up' : a.cp < -30 ? ' down' : ''), formatCp(a.cp)));
+  else if (a.mate !== undefined) m.appendChild(mk('span', 'ev' + (a.mate > 0 ? ' up' : ' down'), `#${a.mate}`));
+  elOfNode.set(node, m);
+  return m;
+}
 
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,

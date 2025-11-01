@@ -260,6 +260,8 @@ export interface Shape { orig: string; dest?: string; brush: string }
 export interface Annotation {
   prose: string;
   shapes: Shape[];
+  cp?: number;
+  mate?: number;
 }
 
 const CMD = /\[%([a-zA-Z]+)([^\]]*)\]/g;
@@ -301,7 +303,7 @@ export function parseComment(text: string): Annotation {
     return ' ';
   });
 
-  return { prose: prose.replace(/\s+/g, ' ').trim(), shapes };
+  return { prose: prose.replace(/\s+/g, ' ').trim(), shapes, cp, mate };
 }
 
 export const formatCp = (cp: number): string => `${cp > 0 ? '+' : cp < 0 ? '\u2212' : ''}${Math.abs(cp / 100).toFixed(2)}`;
