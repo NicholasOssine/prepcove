@@ -14,9 +14,9 @@ import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
 import { Chess } from 'chessops/chess';
 
-import { GameTree } from './store.js';
+import { FLAG_FORCE_VARIATION, GameTree, NONE } from './store.js';
 import { scanGames, parseComment, formatCp, type Annotation } from './parser.js';
-import { Navigator, rootPosition, nodeMove, isNullMove, sanOf } from './position.js';
+import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, treeOf, type Chapter } from './library.js';
 
@@ -25,11 +25,13 @@ const el = {
   fileInput: $<HTMLInputElement>('file-input'),
   filter: $<HTMLInputElement>('chapter-filter'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
-  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
+  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), moves: $('moves'),
+  groupTitle: $('group-title'), entryTitle: $('entry-title'),
   welcome: $('welcome'), toast: $('toast'),
 };
 
 const CHAPTER_ROW = 56;
+const INLINE_BUDGET = 3000;
 const decoder = new TextDecoder('utf-8', { fatal: false });
 
 let chapters: Chapter[] = [];
@@ -164,6 +166,54 @@ function moveEl(node: number, before: Chess, white: boolean): HTMLElement {
   return m;
 }
 
+let maxInlineDepth = 6;
+
+function renderMoveList(root: Chess): void {
+  const t = tree!;
+  elOfNode = new Map();
+  currentEl = null;
+  maxInlineDepth = t.size > INLINE_BUDGET ? 1 : 6;
+
+  const frag = document.createDocumentFragment();
+
+  let n = 0, p = root, pairIndex = 0;
+  let row: HTMLElement | null = null;
+
+  for (;;) {
+    const main = t.firstChild[n];
+    if (main === NONE) break;
+    if ((t.flags[main] & FLAG_FORCE_VARIATION) !== 0) {
+      const block = mk('div', 'var forced-var');
+      frag.appendChild(block);
+      break;
+    }
+    const ply = t.ply[main];
+    const white = isWhitePly(ply);
+
+    if (white || !row) {
+      row = mk('div', 'row' + (pairIndex++ % 2 ? ' alt' : ''));
+      row.appendChild(mk('span', 'num', moveLabel(ply, true)));
+      if (!white) row.appendChild(mk('span', 'mv blank'));
+      frag.appendChild(row);
+    }
+    row.appendChild(moveEl(main, p, white));
+    const after = applyNode(t, main, p);
+
+    for (let s = t.nextSibling[main]; s !== NONE; s = t.nextSibling[s]) {
+      const block = mk('div', 'var');
+      frag.appendChild(block);
+      row = null;
+    }
+
+    const note = annotationOf(main).prose;
+    if (note) { row = null; }
+
+    n = main;
+    p = after;
+  }
+  el.moves.replaceChildren(frag);
+}
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
@@ -202,6 +252,7 @@ function clearViewer(): void {
   nav = new Navigator(tree, Chess.default());
   el.groupTitle.textContent = '';
   el.entryTitle.textContent = '';
+  renderMoveList(nav.root);
   render();
   setEmpty(true);
 }
@@ -263,6 +314,7 @@ function openChapter(c: Chapter): void {
   revealedPath.clear();
   const root = rootPosition(tree.startFen);
   nav = new Navigator(tree, root);
+  renderMoveList(root);
   chapterList.refresh();
   showEntryIdentity(c);
   el.moveScroll.scrollTop = 0;
@@ -293,6 +345,7 @@ function render(): void {
   currentEl = elOfNode.get(node) ?? null;
   if (!currentEl && node !== 0) {
     revealedPath = new Set(nav.path);
+    renderMoveList(nav.root);
     currentEl = elOfNode.get(node) ?? null;
   }
   if (currentEl) { currentEl.classList.add('on'); }
