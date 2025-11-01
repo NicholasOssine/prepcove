@@ -9,12 +9,13 @@ import './styles.css';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
+import type { DrawShape } from 'chessground/draw';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
 import { Chess } from 'chessops/chess';
 
 import { GameTree } from './store.js';
-import { scanGames } from './parser.js';
+import { scanGames, parseComment, type Annotation } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, treeOf, type Chapter } from './library.js';
@@ -29,6 +30,7 @@ const el = {
 };
 
 const CHAPTER_ROW = 56;
+const decoder = new TextDecoder('utf-8', { fatal: false });
 
 let chapters: Chapter[] = [];
 type EntryListRow = { kind: 'chapter'; chapter: Chapter };
@@ -106,6 +108,32 @@ function sizeBoard(): void {
 new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
 
+const annotationCache = new Map<number, Annotation>();
+
+function annotationOf(node: number): Annotation {
+  const hit = annotationCache.get(node);
+  if (hit) return hit;
+  let text = '';
+  if (tree) {
+    const parts: string[] = [];
+    const source = tree.source;
+    if (source) for (const [from, to] of tree.comments.get(node) ?? []) parts.push(decoder.decode(source.subarray(from, to)));
+    parts.push(...(tree.textComments.get(node) ?? []));
+    text = parts.join(' ');
+  }
+  const a = parseComment(text);
+  a.prose = stripVendorMarkup(a.prose);
+  annotationCache.set(node, a);
+  return a;
+}
+
+const stripVendorMarkup = (s: string): string =>
+  s.replace(/StartFEN[\s\S]*?EndFEN/g, ' ')
+    .replace(/Header(?:Start|End)|Link(?:Start|End)|(?:Start|End)(?:BlockQuote|Bracket|Square)/g, ' ')
+    .replace(/[\uE000-\uF8FF\uFFFD]/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
@@ -139,7 +167,7 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
 });
 
 function clearViewer(): void {
-  current = null; revealedPath.clear();
+  current = null; annotationCache.clear(); revealedPath.clear();
   tree = new GameTree();
   nav = new Navigator(tree, Chess.default());
   el.groupTitle.textContent = '';
@@ -201,6 +229,7 @@ function showEntryIdentity(c: Chapter | null): void {
 function openChapter(c: Chapter): void {
   current = c;
   tree = treeOf(c);
+  annotationCache.clear();
   revealedPath.clear();
   const root = rootPosition(tree.startFen);
   nav = new Navigator(tree, root);
@@ -228,6 +257,7 @@ function render(): void {
     lastMove: last ? (chessgroundMove(last) as Key[]) : undefined,
     movable: { color: pos.turn, dests: chessgroundDests(pos) },
   });
+  board.setAutoShapes(annotationOf(node).shapes as DrawShape[]);
 
   currentEl?.classList.remove('on');
   currentEl = elOfNode.get(node) ?? null;

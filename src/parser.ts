@@ -255,10 +255,53 @@ export function parseGame(bytes: Uint8Array, entry: GameIndexEntry): ParseResult
   return { tree, errors };
 }
 
-export interface Annotation {}
+export interface Shape { orig: string; dest?: string; brush: string }
+
+export interface Annotation {
+  prose: string;
+  shapes: Shape[];
+}
+
+const CMD = /\[%([a-zA-Z]+)([^\]]*)\]/g;
+const BRUSH: Record<string, string> = {
+  G: 'green', R: 'red', Y: 'yellow', B: 'blue', C: 'paleBlue', O: 'yellow', M: 'red',
+};
 
 export function parseComment(text: string): Annotation {
-  return {};
+  const shapes: Shape[] = [];
+  let cp: number | undefined;
+  let mate: number | undefined;
+
+  const prose = text.replace(CMD, (_m, key: string, args: string) => {
+    const a = args.trim();
+    switch (key.toLowerCase()) {
+      case 'csl':
+        for (const t of a.split(',')) {
+          const v = t.trim();
+          if (v.length === 3) shapes.push({ orig: v.slice(1), brush: BRUSH[v[0]] ?? 'green' });
+        }
+        break;
+      case 'cal':
+        for (const t of a.split(',')) {
+          const v = t.trim();
+          if (v.length === 5) shapes.push({ orig: v.slice(1, 3), dest: v.slice(3, 5), brush: BRUSH[v[0]] ?? 'green' });
+        }
+        break;
+      case 'eval': {
+        const first = a.split(',')[0];
+        const mm = /^#([+-]?\d+)$/.exec(first);
+        if (mm) mate = Number(mm[1]);
+        else {
+          const n = Number(first);
+          if (Number.isFinite(n)) cp = a.includes(',') || !first.includes('.') ? n : n * 100;
+        }
+        break;
+      }
+    }
+    return ' ';
+  });
+
+  return { prose: prose.replace(/\s+/g, ' ').trim(), shapes };
 }
 
 export const formatCp = (cp: number): string => `${cp > 0 ? '+' : cp < 0 ? '\u2212' : ''}${Math.abs(cp / 100).toFixed(2)}`;

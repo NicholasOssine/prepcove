@@ -30,6 +30,7 @@ export class GameTree {
   private cap = 0;
 
   readonly comments = new Map<number, ByteRange[]>();
+  readonly textComments = new Map<number, string[]>();
   readonly nags = new Map<number, number[]>();
 
   source: Uint8Array | undefined;
