@@ -32,6 +32,7 @@ const el = {
 
 const CHAPTER_ROW = 56;
 const INLINE_BUDGET = 3000;
+const LINE_BUDGET = 24;
 const decoder = new TextDecoder('utf-8', { fatal: false });
 
 let chapters: Chapter[] = [];
@@ -168,6 +169,44 @@ function moveEl(node: number, before: Chess, white: boolean): HTMLElement {
 
 let maxInlineDepth = 6;
 
+function inlineMove(node: number, before: Chess, needNum: boolean, out: HTMLElement): void {
+  const ply = tree!.ply[node];
+  const label = moveLabel(ply, needNum);
+  if (label) out.appendChild(mk('span', 'num', label));
+  out.appendChild(moveEl(node, before, isWhitePly(ply)));
+}
+
+function emitInline(first: number, posBefore: Chess, out: HTMLElement, depth: number, skipFirstNum = false): void {
+  inlineMove(first, posBefore, !skipFirstNum, out);
+  const note = annotationOf(first).prose;
+  if (note) out.appendChild(mk('span', 'note-inline', note));
+  continueLine(first, applyNode(tree!, first, posBefore), out, depth, !!note, 1);
+}
+
+function continueLine(parent: number, posAt: Chess, out: HTMLElement, depth: number, needNum: boolean, seen: number): void {
+  const t = tree!;
+  let node = parent, p = posAt, num = needNum, k = seen;
+  for (;;) {
+    const main = t.firstChild[node];
+    if (main === NONE) return;
+
+    if (k >= LINE_BUDGET && !revealedPath.has(main)) { return; }
+
+    inlineMove(main, p, num, out);
+    k++;
+    num = false;
+    const note = annotationOf(main).prose;
+    if (note) { out.appendChild(mk('span', 'note-inline', note)); num = true; }
+    const after = applyNode(t, main, p);
+
+    for (let s = t.nextSibling[main]; s !== NONE; s = t.nextSibling[s]) {
+      num = true;
+    }
+    node = main;
+    p = after;
+  }
+}
+
 function renderMoveList(root: Chess): void {
   const t = tree!;
   elOfNode = new Map();
@@ -184,6 +223,7 @@ function renderMoveList(root: Chess): void {
     if (main === NONE) break;
     if ((t.flags[main] & FLAG_FORCE_VARIATION) !== 0) {
       const block = mk('div', 'var forced-var');
+      emitInline(main, p, block, 1);
       frag.appendChild(block);
       break;
     }
@@ -201,6 +241,7 @@ function renderMoveList(root: Chess): void {
 
     for (let s = t.nextSibling[main]; s !== NONE; s = t.nextSibling[s]) {
       const block = mk('div', 'var');
+      emitInline(s, p, block, 1);
       frag.appendChild(block);
       row = null;
     }
