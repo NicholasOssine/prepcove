@@ -311,6 +311,20 @@ el.moves.addEventListener('click', (e) => {
   if (hit && nav) { nav.goTo(Number(hit.dataset.node)); render(); }
 });
 
+el.moves.addEventListener('keydown', (event) => {
+  const hit = (event.target as HTMLElement).closest<HTMLElement>('.mv[data-node]');
+  if (!hit) return;
+  if ((event.key === 'Enter' || event.key === ' ') && nav) {
+    event.preventDefault();
+    nav.goTo(Number(hit.dataset.node));
+    render();
+    return;
+  }
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault();
+  }
+});
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
