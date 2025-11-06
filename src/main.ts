@@ -25,7 +25,8 @@ const el = {
   fileInput: $<HTMLInputElement>('file-input'),
   filter: $<HTMLInputElement>('chapter-filter'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
-  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), moves: $('moves'),
+  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
+  moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
   welcome: $('welcome'), menu: $('menu'), toast: $('toast'),
   modal: $('modal'),
@@ -446,6 +447,8 @@ function render(): void {
   }
   if (currentEl) { currentEl.classList.add('on'); keepVisible(currentEl); }
   if (current && !$('workspace-view').hidden) {}
+
+  renderForks(node, pos);
 }
 
 function keepVisible(target: HTMLElement): void {
@@ -455,6 +458,27 @@ function keepVisible(target: HTMLElement): void {
   const pad = 12;
   if (r.top < box.top + pad) sc.scrollTop += r.top - box.top - pad;
   else if (r.bottom > box.bottom - pad) sc.scrollTop += r.bottom - box.bottom + pad;
+}
+
+function renderForks(node: number, pos: Chess): void {
+  const t = tree!;
+  const kids = t.childrenOf(node);
+  if (!kids.length && !current) { el.forks.hidden = true; return; }
+  el.forks.hidden = false;
+  const frag = document.createDocumentFragment();
+  if (!kids.length) {
+    frag.appendChild(mk('span', 'fork-empty', 'End of line'));
+    el.forks.replaceChildren(frag);
+    return;
+  }
+  const aimed = nav!.choiceAt(node);
+  for (const k of kids) {
+    const b = mk('button', 'fork' + (k === aimed ? ' aimed' : ''));
+    b.appendChild(sanNode(sanOf(t, k, pos), isWhitePly(t.ply[k])));
+    b.addEventListener('click', () => { nav!.goTo(k); render(); });
+    frag.appendChild(b);
+  }
+  el.forks.replaceChildren(frag);
 }
 
 document.addEventListener('keydown', (e) => {

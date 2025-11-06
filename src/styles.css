@@ -60,6 +60,19 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 }
 #board { flex: none; }
 
+#forks {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+#forks::-webkit-scrollbar { height: 0; }
+#forks[hidden] { display: none; }
+.fork { flex: none; }
+
 #moves-scroll[hidden] { display: none; }
 #welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 #welcome[hidden] { display: none; }
@@ -280,6 +293,21 @@ cg-board square.selected { background-color: var(--selected-sq, rgb(107 120 147 
 cg-board square.move-dest { background: radial-gradient(var(--dest, rgb(107 120 147 / .55)) 22%, transparent 0); }
 cg-board square.oc.move-dest { background: radial-gradient(transparent 0 80%, var(--dest, rgb(107 120 147 / .38)) 80%); }
 cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
+
+#forks { gap: 8px; min-height: 38px; padding: 0 4px; }
+.fork {
+  padding: 9px 17px;
+  border-radius: var(--pill);
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  font: 500 var(--t3)/1 var(--face);
+  transition: background .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease);
+}
+.fork:hover { background: var(--paper-3); border-color: var(--quiet); }
+.fork.aimed { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.fork .fig { font-size: 1.15em; }
+.fork-empty { padding-left: 8px; color: var(--quiet); font: 400 var(--t2)/1.4 var(--face); }
 
 #moves { padding: 6px 10px 44px; }
 
