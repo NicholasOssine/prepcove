@@ -167,6 +167,22 @@ function moveEl(node: number, before: Chess, white: boolean): HTMLElement {
   return m;
 }
 
+function noteEl(text: string, cls: string): HTMLElement {
+  const d = mk('div', cls);
+  d.appendChild(mk('span', 'note-text', text));
+  if (text.length > 260) {
+    d.classList.add('clamped');
+    const more = mk('button', 'note-more', 'more');
+    more.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = d.classList.toggle('clamped');
+      more.textContent = open ? 'more' : 'less';
+    });
+    d.appendChild(more);
+  }
+  return d;
+}
+
 let maxInlineDepth = 6;
 
 function inlineMove(node: number, before: Chess, needNum: boolean, out: HTMLElement): void {
@@ -214,6 +230,8 @@ function renderMoveList(root: Chess): void {
   maxInlineDepth = t.size > INLINE_BUDGET ? 1 : 6;
 
   const frag = document.createDocumentFragment();
+  const rootNote = annotationOf(0).prose;
+  if (rootNote) frag.appendChild(noteEl(rootNote, 'note'));
 
   let n = 0, p = root, pairIndex = 0;
   let row: HTMLElement | null = null;
@@ -247,7 +265,7 @@ function renderMoveList(root: Chess): void {
     }
 
     const note = annotationOf(main).prose;
-    if (note) { row = null; }
+    if (note) { frag.appendChild(noteEl(note, 'note')); row = null; }
 
     n = main;
     p = after;
