@@ -45,6 +45,7 @@ let tree: GameTree | null = null;
 let nav: Navigator | null = null;
 let elOfNode = new Map<number, HTMLElement>();
 let currentEl: HTMLElement | null = null;
+const folded = new WeakMap<HTMLElement, { node: number; pos: Chess; depth: number; tail?: boolean }>();
 let revealedPath = new Set<number>();
 
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
@@ -183,6 +184,29 @@ function noteEl(text: string, cls: string): HTMLElement {
   return d;
 }
 
+const countLine = (node: number): number => {
+  let k = 0;
+  for (let n = node; n !== NONE; n = tree!.firstChild[n]) k++;
+  return k;
+};
+
+function foldChip(node: number, posBefore: Chess, depth: number, tail = false): HTMLElement {
+  const chip = mk('button', 'more', `+${countLine(node)}`);
+  chip.title = tail ? 'Show the rest of this line' : 'Show this line';
+  folded.set(chip, { node, pos: posBefore, depth, tail });
+  chip.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const f = folded.get(chip);
+    if (!f) return;
+    const span = mk('span', 'unfolded');
+    if (!f.tail) span.appendChild(mk('span', 'paren', '('));
+    emitInline(f.node, f.pos, span, f.depth, f.tail);
+    if (!f.tail) span.appendChild(mk('span', 'paren', ')'));
+    chip.replaceWith(span);
+  });
+  return chip;
+}
+
 let maxInlineDepth = 6;
 
 function inlineMove(node: number, before: Chess, needNum: boolean, out: HTMLElement): void {
@@ -206,7 +230,7 @@ function continueLine(parent: number, posAt: Chess, out: HTMLElement, depth: num
     const main = t.firstChild[node];
     if (main === NONE) return;
 
-    if (k >= LINE_BUDGET && !revealedPath.has(main)) { return; }
+    if (k >= LINE_BUDGET && !revealedPath.has(main)) { out.appendChild(foldChip(main, p, depth, true)); return; }
 
     inlineMove(main, p, num, out);
     k++;
@@ -216,6 +240,13 @@ function continueLine(parent: number, posAt: Chess, out: HTMLElement, depth: num
     const after = applyNode(t, main, p);
 
     for (let s = t.nextSibling[main]; s !== NONE; s = t.nextSibling[s]) {
+      if (depth >= maxInlineDepth && !revealedPath.has(s)) {
+        out.appendChild(foldChip(s, p, depth));
+      } else {
+        out.appendChild(mk('span', 'paren', '('));
+        emitInline(s, p, out, depth + 1);
+        out.appendChild(mk('span', 'paren', ')'));
+      }
       num = true;
     }
     node = main;
