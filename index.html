@@ -38,6 +38,9 @@
 
     <aside id="moves-pane">
 
+      <form id="comment-composer" role="dialog" aria-modal="false" aria-labelledby="comment-heading" hidden>
+      </form>
+
       <div id="moves-view" class="pane-view">
         <div id="welcome">
           <h1>PrepCove</h1>
@@ -51,6 +54,9 @@
   </div>
   </section>
 
+  <div id="menu" role="menu" hidden></div>
+  <div id="modal" hidden>
+  </div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

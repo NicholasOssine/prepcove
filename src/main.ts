@@ -26,8 +26,9 @@ const el = {
   filter: $<HTMLInputElement>('chapter-filter'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), moveScroll: $('moves-scroll'), moves: $('moves'),
-  groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  welcome: $('welcome'), toast: $('toast'),
+  commentComposer: $<HTMLFormElement>('comment-composer'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
+  welcome: $('welcome'), menu: $('menu'), toast: $('toast'),
+  modal: $('modal'),
 };
 
 const CHAPTER_ROW = 56;
@@ -455,6 +456,37 @@ function keepVisible(target: HTMLElement): void {
   if (r.top < box.top + pad) sc.scrollTop += r.top - box.top - pad;
   else if (r.bottom > box.bottom - pad) sc.scrollTop += r.bottom - box.bottom + pad;
 }
+
+document.addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (e.defaultPrevented || t.closest('.sharing-dialog') || ($('workspace-view').hidden)) return;
+  if (el.modal.hidden && el.menu.hidden) {
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    if (t.matches('input, textarea') || t.isContentEditable) return;
+    e.preventDefault();
+    return;
+  }
+  if (e.key === 'Escape' && !el.modal.hidden) { e.preventDefault(); return; }
+  if (e.key === 'Escape' && !el.commentComposer.hidden) { e.preventDefault(); return; }
+  if (t.matches('input, textarea, select') || t.isContentEditable) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'o' && !nav) { el.fileInput.click(); return; }
+  if (!nav) return;
+
+  let handled = true;
+  switch (e.key) {
+    case 'ArrowRight': case 'l': nav.forward(); break;
+    case 'ArrowLeft': case 'h': nav.back(); break;
+    case 'ArrowDown': nav.toEnd(); break;
+    case 'ArrowUp': nav.toStart(); break;
+    case 'Home': nav.toStart(); break;
+    case 'End': nav.toEnd(); break;
+    default: handled = false;
+  }
+  if (handled) { e.preventDefault(); render(); }
+});
 
 clearViewer();
 sizeBoard();
