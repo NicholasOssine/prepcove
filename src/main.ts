@@ -304,6 +304,11 @@ function renderMoveList(root: Chess): void {
   el.moves.replaceChildren(frag);
 }
 
+el.moves.addEventListener('click', (e) => {
+  const hit = (e.target as HTMLElement).closest<HTMLElement>('.mv[data-node]');
+  if (hit && nav) { nav.goTo(Number(hit.dataset.node)); render(); }
+});
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
