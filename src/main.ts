@@ -438,8 +438,17 @@ function render(): void {
     renderMoveList(nav.root);
     currentEl = elOfNode.get(node) ?? null;
   }
-  if (currentEl) { currentEl.classList.add('on'); }
+  if (currentEl) { currentEl.classList.add('on'); keepVisible(currentEl); }
   if (current && !$('workspace-view').hidden) {}
+}
+
+function keepVisible(target: HTMLElement): void {
+  const sc = el.moveScroll;
+  const r = target.getBoundingClientRect();
+  const box = sc.getBoundingClientRect();
+  const pad = 12;
+  if (r.top < box.top + pad) sc.scrollTop += r.top - box.top - pad;
+  else if (r.bottom > box.bottom - pad) sc.scrollTop += r.bottom - box.bottom + pad;
 }
 
 clearViewer();
