@@ -30,6 +30,13 @@ export class VirtualList {
     });
   };
 
+  setCount(n: number): void {
+    this.count = n;
+    this.first = this.last = -1;
+    this.scroller.scrollTop = 0;
+    this.render();
+  }
+
   refresh(): void {
     this.first = this.last = -1;
     this.render();

@@ -38,6 +38,8 @@ const LINE_BUDGET = 24;
 const decoder = new TextDecoder('utf-8', { fatal: false });
 
 let chapters: Chapter[] = [];
+let shown: Chapter[] = [];
+let matchedChapters: Chapter[] = [];
 type EntryListRow = { kind: 'chapter'; chapter: Chapter };
 let entryListRows: EntryListRow[] = [];
 const selected = new Set<number>();
@@ -357,6 +359,23 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   },
 });
 
+let hasGroups = false;
+
+function applyFilter(): void {
+  for (const c of chapters) {}
+  document.body.classList.toggle('has-groups', hasGroups);
+  entryListRows = [];
+  shown = [];
+  if (!hasGroups) {
+    for (const chapter of matchedChapters) {
+      shown.push(chapter);
+      entryListRows.push({ kind: 'chapter', chapter });
+    }
+  }
+  chapterList.setCount(entryListRows.length);
+}
+el.filter.addEventListener('input', applyFilter);
+
 function clearViewer(): void {
   current = null; annotationCache.clear(); revealedPath.clear();
   tree = new GameTree();
@@ -369,7 +388,7 @@ function clearViewer(): void {
 }
 
 async function addStoredSource(id: string): Promise<void> {
-  setEmpty(false);
+  setEmpty(false); applyFilter();
 }
 
 async function importFiles(files: File[]): Promise<void> {
@@ -384,7 +403,7 @@ async function importFiles(files: File[]): Promise<void> {
     chapters.push(...made); added += made.length;
   }
   selected.clear(); selectionAnchor = null; el.filter.value = '';
-  setEmpty(false);
+  setEmpty(false); applyFilter();
   if (!current && chapters[0]) openChapter(chapters[0]);
   const size = `${(totalBytes / 1048576).toFixed(1)} MB`;
   toast(persisted
