@@ -495,6 +495,13 @@ function renderForks(node: number, pos: Chess): void {
   el.forks.replaceChildren(frag);
 }
 
+let boardFlipped = false;
+function flipBoard(): void {
+  boardFlipped = !boardFlipped;
+  el.boardWrap.classList.toggle('flipped', boardFlipped);
+  board.toggleOrientation();
+}
+
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.defaultPrevented || t.closest('.sharing-dialog') || ($('workspace-view').hidden)) return;
