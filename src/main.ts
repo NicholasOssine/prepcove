@@ -24,6 +24,7 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const el = {
   fileInput: $<HTMLInputElement>('file-input'),
   filter: $<HTMLInputElement>('chapter-filter'),
+  listed: $('listed'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
@@ -376,8 +377,17 @@ function applyFilter(): void {
     }
   }
   chapterList.setCount(entryListRows.length);
+  updateListed();
 }
 el.filter.addEventListener('input', applyFilter);
+
+function updateListed(): void {
+  const n = selected.size;
+  el.listed.textContent = n > 1
+    ? `${n} selected`
+    : `${matchedChapters.length.toLocaleString()} ${matchedChapters.length === 1 ? 'entry' : 'entries'}`;
+  chapterList.refresh();
+}
 
 function clearViewer(): void {
   current = null; annotationCache.clear(); revealedPath.clear();
