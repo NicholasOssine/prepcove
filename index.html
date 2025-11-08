@@ -13,6 +13,11 @@
   <section id="workspace-view" class="site-view workspace-view">
   <div id="app">
     <aside id="chapters-pane">
+      <div class="pane-top">
+        <button id="chapters-close" class="icon-btn" type="button" title="Close entries" aria-label="Close entries">
+          <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.2 5.2 9.6 9.6M14.8 5.2l-9.6 9.6"/></svg>
+        </button>
+      </div>
 
       <div class="pane-tools">
         <div class="search">
@@ -28,6 +33,9 @@
 
     <main id="board-pane">
       <div id="board-bar">
+        <button id="chapters-toggle" class="icon-btn" type="button" aria-expanded="true" title="Entries (c)" aria-label="Toggle entries">
+          <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.75" width="14" height="12.5" rx="2.6"/><path d="M8 3.75v12.5"/></svg>
+        </button>
         <span id="game-title"><span id="group-title"></span><strong id="entry-title"></strong></span>
       </div>
       <div id="board-wrap">
@@ -59,6 +67,7 @@
   <div id="menu" role="menu" hidden></div>
   <div id="modal" hidden>
   </div>
+  <div id="scrim" hidden></div>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

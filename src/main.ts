@@ -26,10 +26,11 @@ const el = {
   filter: $<HTMLInputElement>('chapter-filter'),
   listed: $('listed'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
+  chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  welcome: $('welcome'), menu: $('menu'), toast: $('toast'),
+  welcome: $('welcome'), menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
   modal: $('modal'),
 };
 
@@ -370,6 +371,8 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   },
 });
 
+const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
+
 let hasGroups = false;
 const emptyNote = mk('div', 'list-empty');
 emptyNote.hidden = true;
@@ -399,6 +402,18 @@ function updateListed(): void {
   chapterList.refresh();
 }
 
+let chaptersOpen = false;
+function setChaptersOpen(open: boolean): void {
+  chaptersOpen = open;
+  document.body.classList.toggle('chapters-open', open);
+  el.scrim.hidden = !(open && narrow());
+  el.chapToggle.setAttribute('aria-expanded', String(open));
+  requestAnimationFrame(sizeBoard);
+}
+el.chapToggle.addEventListener('click', () => setChaptersOpen(!chaptersOpen));
+el.chapClose.addEventListener('click', () => setChaptersOpen(false));
+el.scrim.addEventListener('click', () => setChaptersOpen(false));
+
 function clearViewer(): void {
   current = null; annotationCache.clear(); revealedPath.clear();
   tree = new GameTree();
@@ -426,7 +441,7 @@ async function importFiles(files: File[]): Promise<void> {
     chapters.push(...made); added += made.length;
   }
   selected.clear(); selectionAnchor = null; el.filter.value = '';
-  setEmpty(false); applyFilter();
+  setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
   if (!current && chapters[0]) openChapter(chapters[0]);
   const size = `${(totalBytes / 1048576).toFixed(1)} MB`;
   toast(persisted
@@ -570,6 +585,7 @@ document.addEventListener('keydown', (e) => {
     case 'ArrowUp': nav.toStart(); break;
     case 'Home': nav.toStart(); break;
     case 'End': nav.toEnd(); break;
+    case 'c': setChaptersOpen(!chaptersOpen); break;
     default: handled = false;
   }
   if (handled) { e.preventDefault(); render(); }
