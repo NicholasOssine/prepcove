@@ -295,6 +295,12 @@ body {
 .cname { font: 500 var(--t3)/1.3 var(--face); letter-spacing: -.01em; }
 .cmeta { margin-top: 1px; font: 400 var(--t1)/1.35 var(--face); color: var(--quiet); }
 .crow.current .pick-mark { background: var(--on-accent); color: var(--accent); }
+.list-empty {
+  padding: 34px 18px;
+  text-align: center;
+  color: var(--quiet);
+  font: 400 var(--t2)/1.5 var(--face);
+}
 
 #board-bar { gap: 6px; min-height: 38px; padding: 0 4px; }
 #game-title { padding: 0 8px; }

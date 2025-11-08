@@ -360,6 +360,9 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
 });
 
 let hasGroups = false;
+const emptyNote = mk('div', 'list-empty');
+emptyNote.hidden = true;
+el.chapScroll.appendChild(emptyNote);
 
 function applyFilter(): void {
   for (const c of chapters) {}
