@@ -31,7 +31,8 @@ const el = {
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
   welcome: $('welcome'), menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
-  modal: $('modal'),
+  modal: $('modal'), modalTitle: $('modal-title'),
+  modalBody: $('modal-body'), modalClose: $('modal-close'),
 };
 
 const CHAPTER_ROW = 56;
@@ -97,6 +98,27 @@ const PATHS = {
 
 const icon = (name: keyof typeof PATHS): string =>
   `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${PATHS[name]}</svg>`;
+
+let modalReturnFocus: HTMLElement | null = null;
+
+function openModal(title: string, body: HTMLElement): void {
+  modalReturnFocus = document.activeElement as HTMLElement | null;
+  el.modalTitle.textContent = title;
+  el.modalBody.replaceChildren(body);
+  el.modal.hidden = false;
+  requestAnimationFrame(() => el.modalBody.querySelector<HTMLElement>('input, textarea, select, button')?.focus());
+}
+
+function closeModal(): void {
+  if (el.modal.hidden) return;
+  el.modal.hidden = true;
+  el.modalBody.replaceChildren();
+  modalReturnFocus?.focus();
+  modalReturnFocus = null;
+}
+
+el.modalClose.addEventListener('click', closeModal);
+el.modal.addEventListener('click', (e) => { if (e.target === el.modal) closeModal(); });
 
 const board: Api = Chessground(el.board, {
   coordinates: true,
@@ -427,6 +449,7 @@ function clearViewer(): void {
 
 async function addStoredSource(id: string): Promise<void> {
   setEmpty(false); applyFilter();
+  closeModal();
 }
 
 async function importFiles(files: File[]): Promise<void> {
@@ -570,7 +593,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return;
   }
-  if (e.key === 'Escape' && !el.modal.hidden) { e.preventDefault(); return; }
+  if (e.key === 'Escape' && !el.modal.hidden) { e.preventDefault(); closeModal(); return; }
   if (e.key === 'Escape' && !el.commentComposer.hidden) { e.preventDefault(); return; }
   if (t.matches('input, textarea, select') || t.isContentEditable) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;

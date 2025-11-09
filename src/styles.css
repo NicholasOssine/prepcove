@@ -110,6 +110,18 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 }
 .note-more { display: block; }
 
+#modal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; }
+#modal[hidden] { display: none; }
+#modal-card {
+  width: min(520px, 100%);
+  max-height: min(760px, calc(100dvh - 44px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+#modal-card:has(.library-list), #modal-card:has(.collection-list), #modal-card:has(textarea) { width: min(620px, 100%); }
+.modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; }
+.modal-head h2 { flex: 1; }
+
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; }
 #toast[hidden] { display: none; }
 
@@ -429,6 +441,28 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .note-inline { font: italic 400 var(--t2)/1.6 var(--face); color: var(--quiet); padding: 0 6px; }
 .note-more { margin-top: 5px; color: var(--ink); font: 600 var(--t1)/1 var(--face); }
 .note-more:hover { text-decoration: underline; }
+
+#modal {
+  padding: 24px;
+  background: var(--veil);
+  backdrop-filter: blur(4px);
+  animation: fade .18s var(--ease);
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+#modal-card {
+  background: var(--paper);
+  border-radius: var(--r-4);
+  box-shadow: var(--lift-3);
+  animation: rise .22s var(--ease);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+}
+.modal-head { gap: 10px; padding: 20px 22px 10px; background: var(--paper); }
+.modal-head h2 { font: 600 var(--t5)/1.2 var(--face); letter-spacing: -.02em; }
+#modal-body { padding: 4px 22px 22px; }
 
 #toast {
   max-width: min(560px, 90vw);
