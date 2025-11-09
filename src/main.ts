@@ -120,6 +120,34 @@ function closeModal(): void {
 el.modalClose.addEventListener('click', closeModal);
 el.modal.addEventListener('click', (e) => { if (e.target === el.modal) closeModal(); });
 
+const field = (label: string, control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): HTMLElement => {
+  const wrap = mk('label', 'field');
+  wrap.append(mk('span', 'field-label', label), control);
+  return wrap;
+};
+
+const input = (value = '', placeholder = ''): HTMLInputElement => {
+  const e = document.createElement('input');
+  e.value = value;
+  e.placeholder = placeholder;
+  return e;
+};
+
+const actionButton = (label: string, cls = ''): HTMLButtonElement => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `btn ${cls}`.trim();
+  b.textContent = label;
+  return b;
+};
+
+const rowButton = (cls: string): HTMLButtonElement => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  return b;
+};
+
 const board: Api = Chessground(el.board, {
   coordinates: true,
   animation: { enabled: true, duration: 130 },
