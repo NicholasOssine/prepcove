@@ -113,6 +113,13 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 }
 .note-more { display: block; }
 
+#menu { position: fixed; z-index: 90; }
+#menu[hidden] { display: none; }
+.menu-item { display: flex; align-items: center; width: 100%; text-align: left; }
+.menu-label { min-width: 0; flex: 1; }
+.menu-shortcut { flex: none; }
+.menu-item .i { width: 16px; height: 16px; }
+
 #modal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; }
 #modal[hidden] { display: none; }
 #modal-card {
@@ -310,6 +317,14 @@ body {
 }
 .btn:hover { background-color: var(--paper-2); border-color: var(--quiet); }
 .btn:active { transform: scale(.97); }
+.btn.danger {
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-weight: 600;
+  padding: 9px 17px;
+}
+.btn.danger:hover { background: var(--ink); color: var(--on-ink); }
 .icon-btn {
   width: 36px;
   height: 36px;
@@ -479,6 +494,39 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .note-inline { font: italic 400 var(--t2)/1.6 var(--face); color: var(--quiet); padding: 0 6px; }
 .note-more { margin-top: 5px; color: var(--ink); font: 600 var(--t1)/1 var(--face); }
 .note-more:hover { text-decoration: underline; }
+
+#menu {
+  min-width: 218px;
+  padding: 6px;
+  border-radius: var(--r-2);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift-3);
+  transform-origin: top left;
+  animation: pop .15s var(--ease);
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(.95) translateY(-4px); }
+}
+.menu-item {
+  gap: 11px;
+  padding: 9px 13px;
+  border-radius: var(--pill);
+  font: 400 var(--t2)/1.35 var(--face);
+  color: var(--ink-2);
+  transition: background .14s var(--ease), color .14s var(--ease);
+}
+.menu-item:hover { background: var(--paper-3); color: var(--ink); }
+.menu-item:disabled { cursor: default; opacity: .38; }
+.menu-item:disabled:hover { background: transparent; color: var(--ink-2); }
+.menu-item .i { color: var(--quiet); }
+.menu-item:hover .i { color: var(--ink); }
+.menu-item.danger { color: var(--ink); font-weight: 600; }
+.menu-item.danger:hover { background: var(--ink); color: var(--on-ink); }
+.menu-item.danger:hover .i { color: var(--on-ink); }
+.menu-shortcut { margin-left: 18px; color: var(--quiet); font-size: var(--t1); }
+.menu-sep { height: 1px; margin: 6px 12px; background: var(--line); }
+.menu-hint { padding: 7px 13px 9px; color: var(--quiet); font: 400 var(--t1)/1.45 var(--face); }
 
 #modal {
   padding: 24px;

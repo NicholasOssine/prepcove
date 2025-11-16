@@ -102,6 +102,7 @@ const icon = (name: keyof typeof PATHS): string =>
 let modalReturnFocus: HTMLElement | null = null;
 
 function openModal(title: string, body: HTMLElement): void {
+  closeMenu();
   modalReturnFocus = document.activeElement as HTMLElement | null;
   el.modalTitle.textContent = title;
   el.modalBody.replaceChildren(body);
@@ -379,6 +380,48 @@ el.moves.addEventListener('keydown', (event) => {
   }
 });
 
+function showMenuAt(x: number, y: number, items: HTMLElement[], align: 'left' | 'right' = 'left'): void {
+  el.menu.replaceChildren(...items);
+  el.menu.hidden = false;
+  const r = el.menu.getBoundingClientRect();
+  const left = align === 'right' ? x - r.width : x;
+  el.menu.style.transformOrigin = align === 'right' ? 'top right' : 'top left';
+  el.menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - r.width - 8))}px`;
+  el.menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - r.height - 8))}px`;
+}
+
+interface MenuOpts {
+  icon?: keyof typeof PATHS;
+  danger?: boolean;
+  disabled?: boolean;
+  shortcut?: string;
+  tooltip?: string;
+}
+
+function menuItem(label: string, run: () => void, opts: MenuOpts = {}): HTMLElement {
+  const item = mk('button', `menu-item${opts.danger ? ' danger' : ''}`);
+  if (opts.icon) item.innerHTML = icon(opts.icon);
+  item.appendChild(mk('span', 'menu-label', label));
+  if (opts.shortcut) item.appendChild(mk('span', 'menu-shortcut', opts.shortcut));
+  item.setAttribute('role', 'menuitem');
+  if (opts.disabled) item.setAttribute('disabled', '');
+  if (opts.tooltip) item.title = opts.tooltip;
+  item.addEventListener('click', () => { closeMenu(); run(); });
+  return item;
+}
+
+function menuHint(label: string): HTMLElement {
+  const item = mk('div', 'menu-hint', label);
+  item.setAttribute('role', 'note');
+  return item;
+}
+
+const menuSep = (): HTMLElement => mk('div', 'menu-sep');
+
+const closeMenu = () => { el.menu.hidden = true; };
+document.addEventListener('click', closeMenu);
+document.addEventListener('scroll', closeMenu, true);
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
@@ -637,6 +680,7 @@ document.addEventListener('keydown', (e) => {
     case 'Home': nav.toStart(); break;
     case 'End': nav.toEnd(); break;
     case 'c': setChaptersOpen(!chaptersOpen); break;
+    case 'Escape': closeMenu(); setChaptersOpen(false); handled = false; break;
     default: handled = false;
   }
   if (handled) { e.preventDefault(); render(); }
