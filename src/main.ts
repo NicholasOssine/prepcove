@@ -12,13 +12,14 @@ import type { Key } from 'chessground/types';
 import type { DrawShape } from 'chessground/draw';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
+import { parseSquare } from 'chessops/util';
 import { Chess } from 'chessops/chess';
 
-import { FLAG_FORCE_VARIATION, GameTree, NONE } from './store.js';
+import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo, promoCode } from './store.js';
 import { scanGames, parseComment, formatCp, type Annotation } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
-import { chaptersFrom, treeOf, type Chapter } from './library.js';
+import { chaptersFrom, makeChapter, treeOf, type Chapter } from './library.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -155,7 +156,7 @@ const board: Api = Chessground(el.board, {
   coordinates: true,
   animation: { enabled: true, duration: 130 },
   highlight: { lastMove: true, check: true },
-  movable: { free: false, color: 'both', showDests: true, events: {} },
+  movable: { free: false, color: 'both', showDests: true, events: { after: onBoardMove } },
   drawable: { enabled: true },
 });
 
@@ -170,6 +171,60 @@ function sizeBoard(): void {
 }
 new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
+
+function onBoardMove(from: Key, to: Key): void {
+  if (!nav || !tree) return render();
+  const f = parseSquare(from), t = parseSquare(to);
+  if (f === undefined || t === undefined) return render();
+  const piece = nav.position.board.get(f);
+  const promotion = piece?.role === 'pawn' && (t < 8 || t >= 56) ? 'queen' as const : undefined;
+  playMove(f, t, promotion);
+}
+
+interface PlayMoveOptions { finalize?: boolean }
+
+function playMove(
+  f: number, t: number,
+  promotion?: 'knight' | 'bishop' | 'rook' | 'queen',
+  options: PlayMoveOptions = {},
+): boolean {
+  if (!nav || !tree) return false;
+  const finalize = options.finalize !== false;
+  const promo = promoCode(promotion);
+  for (let c = tree.firstChild[nav.node]; c !== NONE; c = tree.nextSibling[c]) {
+    if (moveFrom(tree.move[c]) === f && moveTo(tree.move[c]) === t && movePromo(tree.move[c]) === promo) {
+      nav.goTo(c);
+      if (finalize) render();
+      return false;
+    }
+  }
+  const move = { from: f, to: t, promotion };
+  if (!liveDriver) { if (finalize) render(); return false; }
+  if (!nav.position.isLegal(move)) { if (finalize) render(); return false; }
+
+  const made = tree.addChild(nav.node, f, t, promo);
+  if (!current) {
+    const title = `Entry ${chapters.length + 1}`;
+    tree.headers = {
+      Event: title, Site: '?', Date: '????.??.??', Round: '?',
+      White: title, Black: '', Result: '*',
+    };
+    current = makeChapter(title, '', tree);
+    chapters.push(current);
+    selected.clear(); selected.add(current.id); selectionAnchor = current.id;
+    setEmpty(false); applyFilter();
+    showEntryIdentity(current);
+  } else {
+    delete current.entry;
+  }
+  nav.goTo(made);
+  if (finalize) {
+    revealedPath = new Set(nav.path);
+    renderMoveList(nav.root);
+    render();
+  }
+  return true;
+}
 
 const annotationCache = new Map<number, Annotation>();
 
@@ -697,6 +752,8 @@ function render(): void {
 
   renderForks(node, pos);
 }
+
+let liveDriver: (() => void) | null = null;
 
 function keepVisible(target: HTMLElement): void {
   const sc = el.moveScroll;
