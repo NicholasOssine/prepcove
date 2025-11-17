@@ -24,6 +24,7 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const el = {
   fileInput: $<HTMLInputElement>('file-input'),
   filter: $<HTMLInputElement>('chapter-filter'),
+  addEntry: $('add-entry'),
   listed: $('listed'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
@@ -628,6 +629,17 @@ document.addEventListener('drop', (e) => {
 
 el.welcomeNew.addEventListener('click', openNewChapter);
 el.welcomePaste.addEventListener('click', openPastePgn);
+
+el.addEntry.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  showMenuAt(r.right, r.bottom + 6, [
+    menuItem('New entry', openNewChapter, { icon: 'plus' }),
+    menuItem('Import PGN…', () => el.fileInput.click(), { icon: 'file' }),
+    menuItem('Paste PGN…', openPastePgn, { icon: 'clipboard' }),
+    menuSep(),
+  ], 'right');
+});
 
 function setEmpty(empty: boolean): void {
   el.welcome.hidden = !empty;
