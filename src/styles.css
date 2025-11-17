@@ -93,6 +93,8 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 #moves-scroll[hidden] { display: none; }
 #welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 #welcome[hidden] { display: none; }
+.welcome-actions { display: grid; }
+.welcome-actions .btn { width: 100%; }
 
 .row { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: stretch; }
 .num { display: flex; align-items: center; justify-content: flex-end; }
@@ -131,9 +133,11 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 #modal-card:has(.library-list), #modal-card:has(.collection-list), #modal-card:has(textarea) { width: min(620px, 100%); }
 .modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; }
 .modal-head h2 { flex: 1; }
+.form-grid { display: grid; }
 .field { display: grid; }
 .field input, .field textarea, .field select { width: 100%; }
 .field textarea { resize: vertical; }
+.dialog-actions { display: flex; justify-content: flex-end; }
 
 .btn {
   text-decoration: none;
@@ -317,6 +321,8 @@ body {
 }
 .btn:hover { background-color: var(--paper-2); border-color: var(--quiet); }
 .btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--ink-2); border-color: var(--ink-2); color: var(--on-ink); }
 .btn.danger {
   background: var(--paper);
   color: var(--ink);
@@ -418,6 +424,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 #welcome { padding: 32px 26px; }
 #welcome h1 { font: 600 var(--t6)/1.05 var(--face); letter-spacing: -.035em; }
 #welcome p { margin-top: 12px; color: var(--quiet); font: 400 var(--t3)/1.5 var(--face); }
+.welcome-actions { gap: 9px; margin-top: 24px; }
 #welcome .fineprint { margin-top: 18px; font: 400 var(--t1)/1.5 var(--face); color: var(--quiet); }
 
 .row { grid-template-columns: 36px 1fr 1fr; column-gap: 2px; padding-block: 2px; }
@@ -549,6 +556,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .modal-head { gap: 10px; padding: 20px 22px 10px; background: var(--paper); }
 .modal-head h2 { font: 600 var(--t5)/1.2 var(--face); letter-spacing: -.02em; }
 #modal-body { padding: 4px 22px 22px; }
+.form-grid { gap: 15px; }
 .field { gap: 6px; font: 500 var(--t1)/1.35 var(--face); color: var(--quiet); }
 .field-label, .group-picker-label { padding-left: 2px; }
 .field input, .field textarea, .field select {
@@ -564,6 +572,8 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .field select { padding-right: 38px; }
 .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--ink); }
 .field textarea { min-height: 168px; font-size: var(--t2); }
+.form-hint { color: var(--quiet); font: 400 var(--t2)/1.5 var(--face); }
+.dialog-actions { gap: 9px; margin-top: 4px; }
 
 #toast {
   max-width: min(560px, 90vw);

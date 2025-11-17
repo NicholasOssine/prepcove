@@ -30,7 +30,7 @@ const el = {
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  welcome: $('welcome'), menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
+  welcome: $('welcome'), welcomePaste: $('welcome-paste'), menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
   modal: $('modal'), modalTitle: $('modal-title'),
   modalBody: $('modal-body'), modalClose: $('modal-close'),
 };
@@ -518,6 +518,33 @@ function clearViewer(): void {
   setEmpty(true);
 }
 
+function openPastePgn(): void {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const title = input('', 'Keep the PGN title');
+  const subtitle = input('', 'Keep the PGN subtitle');
+  const pgn = document.createElement('textarea');
+  pgn.placeholder = '[Event "My study"]\n\n1. e4 e5 2. Nf3';
+  pgn.required = true;
+  const hint = mk('p', 'form-hint', 'Each game becomes an entry. Title overrides apply only when pasting one game.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const create = actionButton('Add entries', 'primary');
+  cancel.addEventListener('click', closeModal);
+  create.type = 'submit';
+  actions.append(cancel, create);
+  const options = mk('details', 'quick-start-options');
+  options.append(mk('summary', '', 'More options'), field('Subtitle override', subtitle));
+  form.append(
+    field('Title override (optional)', title), field('PGN', pgn), hint, options, actions,
+  );
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    selected.clear();
+    closeModal(); setEmpty(false); applyFilter();
+  });
+  openModal('Paste PGN', form);
+}
+
 async function addStoredSource(id: string): Promise<void> {
   setEmpty(false); applyFilter();
   closeModal();
@@ -558,6 +585,8 @@ document.addEventListener('drop', (e) => {
   e.preventDefault();
   if ($('workspace-view').hidden) return;
 });
+
+el.welcomePaste.addEventListener('click', openPastePgn);
 
 function setEmpty(empty: boolean): void {
   el.welcome.hidden = !empty;
