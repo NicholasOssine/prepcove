@@ -11,7 +11,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import type { DrawShape } from 'chessground/draw';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
-import { makeFen } from 'chessops/fen';
+import { makeFen, parseFen } from 'chessops/fen';
 import { Chess } from 'chessops/chess';
 
 import { FLAG_FORCE_VARIATION, GameTree, NONE } from './store.js';
@@ -30,7 +30,8 @@ const el = {
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  welcome: $('welcome'), welcomePaste: $('welcome-paste'), menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
+  welcome: $('welcome'), welcomePaste: $('welcome-paste'), welcomeNew: $('welcome-new'),
+  menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
   modal: $('modal'), modalTitle: $('modal-title'),
   modalBody: $('modal-body'), modalClose: $('modal-close'),
 };
@@ -518,6 +519,45 @@ function clearViewer(): void {
   setEmpty(true);
 }
 
+function openNewChapter(): void {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const title = input(`Entry ${chapters.length + 1}`);
+  const subtitle = input('');
+  const fen = input('', 'Standard starting position');
+  title.required = true;
+  const hint = mk('p', 'form-hint', 'Leave the FEN blank to start from the standard position.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const create = actionButton('Create', 'primary');
+  cancel.addEventListener('click', closeModal);
+  create.type = 'submit';
+  actions.append(cancel, create);
+  form.append(
+    field('Title', title), field('Subtitle (optional)', subtitle),
+    field('Starting FEN (optional)', fen), hint, actions,
+  );
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const madeTitle = title.value.trim() || 'Entry';
+    const madeSubtitle = subtitle.value.trim();
+    const startFen = fen.value.trim();
+    if (startFen) {
+      const setup = parseFen(startFen);
+      if (!setup.isOk || !Chess.fromSetup(setup.value).isOk) { toast('Not a legal position'); return; }
+    }
+    const t = new GameTree();
+    t.startFen = startFen || undefined;
+    t.headers = {
+      Event: madeTitle, Site: '?', Date: '????.??.??', Round: '?',
+      White: madeTitle, Black: madeSubtitle, Result: '*',
+    };
+    if (startFen) { t.headers.SetUp = '1'; t.headers.FEN = startFen; }
+    selected.clear();
+    closeModal(); setEmpty(false); applyFilter();
+  });
+  openModal('New entry', form);
+}
+
 function openPastePgn(): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const title = input('', 'Keep the PGN title');
@@ -586,6 +626,7 @@ document.addEventListener('drop', (e) => {
   if ($('workspace-view').hidden) return;
 });
 
+el.welcomeNew.addEventListener('click', openNewChapter);
 el.welcomePaste.addEventListener('click', openPastePgn);
 
 function setEmpty(empty: boolean): void {
