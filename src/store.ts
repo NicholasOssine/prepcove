@@ -184,6 +184,19 @@ export class GameTree {
     return this.promoteChild(root);
   }
 
+  makeMainline(n: number): boolean {
+    if (n <= 0 || n >= this.size) return false;
+    let changed = false;
+    for (const at of this.pathTo(n).slice(1)) {
+      if ((this.flags[at] & FLAG_FORCE_VARIATION) !== 0) {
+        this.flags[at] &= ~FLAG_FORCE_VARIATION;
+        changed = true;
+      }
+      changed = this.promoteChild(at) || changed;
+    }
+    return changed;
+  }
+
   pathTo(n: number): number[] {
     const out: number[] = [];
     for (let c = n; c !== NONE; c = this.parent[c]) out.push(c);
