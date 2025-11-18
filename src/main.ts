@@ -434,7 +434,17 @@ el.moves.addEventListener('keydown', (event) => {
   }
   if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
     event.preventDefault();
+    const rect = hit.getBoundingClientRect();
+    openMoveMenu(rect.left, rect.bottom + 4, Number(hit.dataset.node));
   }
+});
+
+el.moves.addEventListener('contextmenu', (e) => {
+  const hit = (e.target as HTMLElement).closest<HTMLElement>('.mv[data-node]');
+  if (!hit || !tree || !current) return;
+  e.preventDefault();
+  const node = Number(hit.dataset.node);
+  openMoveMenu(e.clientX, e.clientY, node);
 });
 
 function showMenuAt(x: number, y: number, items: HTMLElement[], align: 'left' | 'right' = 'left'): void {
@@ -475,6 +485,13 @@ function menuHint(label: string): HTMLElement {
 
 const menuSep = (): HTMLElement => mk('div', 'menu-sep');
 
+function openMoveMenu(x: number, y: number, node: number): void {
+  const isMainline = tree!.isDisplayedMainline(node);
+  showMenuAt(x, y, [
+    ...(isMainline ? [] : []),
+    menuSep(),
+  ]);
+}
 const closeMenu = () => { el.menu.hidden = true; };
 document.addEventListener('click', closeMenu);
 document.addEventListener('scroll', closeMenu, true);
