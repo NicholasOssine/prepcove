@@ -107,6 +107,38 @@ export class GameTree {
     return p !== NONE && this.firstChild[p] === n;
   }
 
+  subtreeSize(n: number): number {
+    return this.subtreeNodes(n).length;
+  }
+
+  subtreeNodes(n: number): number[] {
+    if (n <= 0 || n >= this.size) return [];
+    const nodes: number[] = [];
+    const pending = [n];
+    while (pending.length) {
+      const at = pending.pop()!;
+      nodes.push(at);
+      for (let c = this.firstChild[at]; c !== NONE; c = this.nextSibling[c]) pending.push(c);
+    }
+    return nodes;
+  }
+
+  detachSubtree(n: number): boolean {
+    const p = n > 0 && n < this.size ? this.parent[n] : NONE;
+    if (p === NONE) return false;
+    if (this.firstChild[p] === n) {
+      this.firstChild[p] = this.nextSibling[n];
+    } else {
+      let previous = this.firstChild[p];
+      while (previous !== NONE && this.nextSibling[previous] !== n) previous = this.nextSibling[previous];
+      if (previous === NONE) return false;
+      this.nextSibling[previous] = this.nextSibling[n];
+    }
+    this.parent[n] = NONE;
+    this.nextSibling[n] = NONE;
+    return true;
+  }
+
   pathTo(n: number): number[] {
     const out: number[] = [];
     for (let c = n; c !== NONE; c = this.parent[c]) out.push(c);
