@@ -479,6 +479,15 @@ const closeMenu = () => { el.menu.hidden = true; };
 document.addEventListener('click', closeMenu);
 document.addEventListener('scroll', closeMenu, true);
 
+function commitTreeEdit(message: string): void {
+  if (current) delete current.entry;
+  annotationCache.clear();
+  revealedPath = nav ? new Set(nav.path) : new Set();
+  if (nav) renderMoveList(nav.root);
+  render();
+  toast(message);
+}
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
