@@ -488,7 +488,12 @@ const menuSep = (): HTMLElement => mk('div', 'menu-sep');
 function openMoveMenu(x: number, y: number, node: number): void {
   const isMainline = tree!.isDisplayedMainline(node);
   showMenuAt(x, y, [
-    ...(isMainline ? [] : []),
+    ...(isMainline ? [
+      menuItem('Force variation', () => forceVariation(node), { icon: 'branch' }),
+    ] : [
+      menuItem('Promote variation', () => promoteVariation(node), { icon: 'branch' }),
+      menuItem('Make main line', () => makeMainline(node), { icon: 'branch' }),
+    ]),
     menuSep(),
   ]);
 }
@@ -503,6 +508,27 @@ function commitTreeEdit(message: string): void {
   if (nav) renderMoveList(nav.root);
   render();
   toast(message);
+}
+
+function forceVariation(node: number): void {
+  if (!tree || !nav) return;
+  if (!tree.forceVariation(node)) return;
+  nav.goTo(node);
+  commitTreeEdit('Continuation moved to a variation');
+}
+
+function promoteVariation(node: number): void {
+  if (!tree || !nav) return;
+  if (!tree.promoteVariation(node)) return;
+  nav.goTo(node);
+  commitTreeEdit('Variation promoted');
+}
+
+function makeMainline(node: number): void {
+  if (!tree || !nav) return;
+  if (!tree.makeMainline(node)) return;
+  nav.goTo(node);
+  commitTreeEdit('Variation is now the main line');
 }
 
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
