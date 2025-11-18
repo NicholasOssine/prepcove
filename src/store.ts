@@ -139,6 +139,51 @@ export class GameTree {
     return true;
   }
 
+  promoteChild(n: number): boolean {
+    const p = n > 0 && n < this.size ? this.parent[n] : NONE;
+    if (p === NONE || this.firstChild[p] === n) return false;
+    let previous = this.firstChild[p];
+    while (previous !== NONE && this.nextSibling[previous] !== n) previous = this.nextSibling[previous];
+    if (previous === NONE) return false;
+    this.nextSibling[previous] = this.nextSibling[n];
+    this.nextSibling[n] = this.firstChild[p];
+    this.firstChild[p] = n;
+    return true;
+  }
+
+  isDisplayedMainline(n: number): boolean {
+    if (n <= 0 || n >= this.size) return false;
+    for (let at = n; this.parent[at] !== NONE; at = this.parent[at]) {
+      if (!this.isMainline(at) || (this.flags[at] & FLAG_FORCE_VARIATION) !== 0) return false;
+    }
+    return true;
+  }
+
+  variationRoot(n: number): number {
+    for (let at = n; at > 0 && at < this.size; at = this.parent[at]) {
+      if (!this.isMainline(at) || (this.flags[at] & FLAG_FORCE_VARIATION) !== 0) return at;
+    }
+    return NONE;
+  }
+
+  forceVariation(n: number): boolean {
+    if (!this.isDisplayedMainline(n)) return false;
+    const alternative = this.nextSibling[n];
+    if (alternative !== NONE) return this.promoteChild(alternative);
+    this.flags[n] |= FLAG_FORCE_VARIATION;
+    return true;
+  }
+
+  promoteVariation(n: number): boolean {
+    const root = this.variationRoot(n);
+    if (root === NONE) return false;
+    if ((this.flags[root] & FLAG_FORCE_VARIATION) !== 0) {
+      this.flags[root] &= ~FLAG_FORCE_VARIATION;
+      return true;
+    }
+    return this.promoteChild(root);
+  }
+
   pathTo(n: number): number[] {
     const out: number[] = [];
     for (let c = n; c !== NONE; c = this.parent[c]) out.push(c);
