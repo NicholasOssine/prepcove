@@ -49,6 +49,7 @@ export class Navigator {
 
   get node(): number { return this.path[this.path.length - 1]; }
   get position(): Chess { return this.positions[this.positions.length - 1]; }
+  get positionBefore(): Chess | undefined { return this.positions[this.positions.length - 2]; }
 
   goTo(node: number): void {
     const path = this.tree.pathTo(node);

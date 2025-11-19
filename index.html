@@ -53,6 +53,15 @@
     <aside id="moves-pane">
 
       <form id="comment-composer" role="dialog" aria-modal="false" aria-labelledby="comment-heading" hidden>
+        <header class="comment-head">
+          <div id="comment-heading"><span>Comment after</span><strong id="comment-move"></strong></div>
+        </header>
+        <textarea id="comment-text" rows="6" aria-label="Comment" placeholder="Add a comment…"></textarea>
+        <footer class="comment-actions">
+          <button id="comment-remove" class="btn" type="button">Remove</button>
+          <span></span>
+          <button class="btn primary" type="submit">Save</button>
+        </footer>
       </form>
 
       <div id="moves-view" class="pane-view">
