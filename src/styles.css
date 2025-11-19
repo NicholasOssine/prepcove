@@ -576,6 +576,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--ink); }
 .field textarea { min-height: 168px; font-size: var(--t2); }
 .form-hint { color: var(--quiet); font: 400 var(--t2)/1.5 var(--face); }
+.dialog-text { font: 400 var(--t3)/1.6 var(--face); color: var(--ink-2); }
 .dialog-actions { gap: 9px; margin-top: 4px; }
 
 #toast {

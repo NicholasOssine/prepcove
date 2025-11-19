@@ -495,6 +495,7 @@ function openMoveMenu(x: number, y: number, node: number): void {
       menuItem('Make main line', () => makeMainline(node), { icon: 'branch' }),
     ]),
     menuSep(),
+    menuItem('Delete from here…', () => requestMoveDeletion(node), { icon: 'trash', danger: true }),
   ]);
 }
 const closeMenu = () => { el.menu.hidden = true; };
@@ -529,6 +530,44 @@ function makeMainline(node: number): void {
   if (!tree.makeMainline(node)) return;
   nav.goTo(node);
   commitTreeEdit('Variation is now the main line');
+}
+
+function deleteMoveSubtree(node: number): void {
+  if (!tree || !nav) return;
+  const parent = tree.parent[node];
+  if (parent === NONE) return;
+  nav.goTo(parent);
+  if (!tree.detachSubtree(node)) return;
+  commitTreeEdit('Continuation deleted');
+}
+
+function requestMoveDeletion(node: number): void {
+  if (!tree) return;
+  const nodes = tree.subtreeNodes(node);
+  const count = nodes.length;
+  const comments = nodes.reduce((total, at) => total + (annotationOf(at).prose ? 1 : 0), 0);
+  const mainline = tree.isDisplayedMainline(node);
+  if (!mainline && count <= 4 && comments === 0) { deleteMoveSubtree(node); return; }
+
+  const wrap = mk('div', 'form-grid');
+  const reason = mainline
+    ? 'This move is on the mainline.'
+    : comments
+      ? 'This continuation contains comments.'
+      : 'This removes more than two full moves.';
+  const totals = `${count} move${count === 1 ? '' : 's'} and ${comments} comment${comments === 1 ? '' : 's'} will be removed.`;
+  wrap.append(
+    mk('p', 'dialog-text', 'Delete this move and everything after it?'),
+    mk('p', 'form-hint', `${totals} ${reason} Every variation below it will also be removed.`),
+  );
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const remove = actionButton(`Delete ${count} move${count === 1 ? '' : 's'}`, 'danger');
+  cancel.addEventListener('click', closeModal);
+  remove.addEventListener('click', () => { closeModal(); deleteMoveSubtree(node); });
+  actions.append(cancel, remove);
+  wrap.appendChild(actions);
+  openModal('Delete continuation', wrap);
 }
 
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
