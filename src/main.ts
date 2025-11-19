@@ -33,7 +33,8 @@ const el = {
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), commentMove: $('comment-move'),
-  commentText: $<HTMLTextAreaElement>('comment-text'), commentRemove: $('comment-remove'),
+  commentText: $<HTMLTextAreaElement>('comment-text'), commentClose: $('comment-close'),
+  commentCancel: $('comment-cancel'), commentRemove: $('comment-remove'),
   groupTitle: $('group-title'), entryTitle: $('entry-title'),
   welcome: $('welcome'), welcomePaste: $('welcome-paste'), welcomeNew: $('welcome-new'),
   menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
@@ -627,6 +628,24 @@ function openCommentComposer(node: number): void {
   el.commentComposer.hidden = false;
   requestAnimationFrame(() => { el.commentText.focus(); el.commentText.setSelectionRange(el.commentText.value.length, el.commentText.value.length); });
 }
+
+function saveCommentComposer(): void {
+  if (!tree || commentNode === NONE) return;
+  const node = commentNode;
+  const prose = el.commentText.value.trim();
+  const combined = [prose, commentCommands].filter(Boolean).join(' ');
+  rememberUndo(prose ? 'comment edit' : 'comment removal', true);
+  tree.comments.delete(node);
+  if (combined) tree.textComments.set(node, [combined]);
+  else tree.textComments.delete(node);
+  closeCommentComposer(false);
+  commitTreeEdit(prose ? 'Comment saved' : 'Comment removed');
+}
+
+el.commentComposer.addEventListener('submit', (event) => { event.preventDefault(); saveCommentComposer(); });
+el.commentClose.addEventListener('click', () => closeCommentComposer());
+el.commentCancel.addEventListener('click', () => closeCommentComposer());
+el.commentRemove.addEventListener('click', () => { el.commentText.value = ''; saveCommentComposer(); });
 
 function forceVariation(node: number): void {
   if (!tree || !nav) return;
