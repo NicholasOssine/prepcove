@@ -203,6 +203,25 @@ export class GameTree {
     return out.reverse();
   }
 
+  clone(): GameTree {
+    const copy = new GameTree(Math.max(1, this.size));
+    copy.size = this.size;
+    copy.parent.set(this.parent.subarray(0, this.size));
+    copy.firstChild.set(this.firstChild.subarray(0, this.size));
+    copy.nextSibling.set(this.nextSibling.subarray(0, this.size));
+    copy.move.set(this.move.subarray(0, this.size));
+    copy.ply.set(this.ply.subarray(0, this.size));
+    copy.flags.set(this.flags.subarray(0, this.size));
+    copy.source = this.source;
+    copy.parseErrors = [...this.parseErrors];
+    copy.headers = { ...this.headers };
+    copy.startFen = this.startFen;
+    for (const [node, ranges] of this.comments) copy.comments.set(node, ranges.map(([from, to]) => [from, to]));
+    for (const [node, comments] of this.textComments) copy.textComments.set(node, [...comments]);
+    for (const [node, nags] of this.nags) copy.nags.set(node, [...nags]);
+    return copy;
+  }
+
   get byteLength(): number {
     return this.size * 17;
   }

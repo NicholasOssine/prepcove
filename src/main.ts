@@ -58,6 +58,24 @@ let currentEl: HTMLElement | null = null;
 const folded = new WeakMap<HTMLElement, { node: number; pos: Chess; depth: number; tail?: boolean }>();
 let revealedPath = new Set<number>();
 
+interface UndoState {}
+
+const undoStack: UndoState[] = [];
+const UNDO_LIMIT = 30;
+
+function captureUndo(label: string, includeTree = false): UndoState {
+  return {};
+}
+
+function commitUndo(state: UndoState): void {
+  undoStack.push(state);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+}
+
+function rememberUndo(label: string, includeTree = false): void {
+  commitUndo(captureUndo(label, includeTree));
+}
+
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -181,7 +199,7 @@ function onBoardMove(from: Key, to: Key): void {
   playMove(f, t, promotion);
 }
 
-interface PlayMoveOptions { finalize?: boolean }
+interface PlayMoveOptions { recordUndo?: boolean; finalize?: boolean }
 
 function playMove(
   f: number, t: number,
@@ -202,6 +220,7 @@ function playMove(
   if (!liveDriver) { if (finalize) render(); return false; }
   if (!nav.position.isLegal(move)) { if (finalize) render(); return false; }
 
+  if (options.recordUndo !== false) rememberUndo('move', true);
   const made = tree.addChild(nav.node, f, t, promo);
   if (!current) {
     const title = `Entry ${chapters.length + 1}`;
@@ -513,21 +532,27 @@ function commitTreeEdit(message: string): void {
 
 function forceVariation(node: number): void {
   if (!tree || !nav) return;
+  const undo = captureUndo('force variation', true);
   if (!tree.forceVariation(node)) return;
+  commitUndo(undo);
   nav.goTo(node);
   commitTreeEdit('Continuation moved to a variation');
 }
 
 function promoteVariation(node: number): void {
   if (!tree || !nav) return;
+  const undo = captureUndo('variation promotion', true);
   if (!tree.promoteVariation(node)) return;
+  commitUndo(undo);
   nav.goTo(node);
   commitTreeEdit('Variation promoted');
 }
 
 function makeMainline(node: number): void {
   if (!tree || !nav) return;
+  const undo = captureUndo('make main line', true);
   if (!tree.makeMainline(node)) return;
+  commitUndo(undo);
   nav.goTo(node);
   commitTreeEdit('Variation is now the main line');
 }
@@ -536,8 +561,10 @@ function deleteMoveSubtree(node: number): void {
   if (!tree || !nav) return;
   const parent = tree.parent[node];
   if (parent === NONE) return;
+  const undo = captureUndo('continuation deletion', true);
   nav.goTo(parent);
   if (!tree.detachSubtree(node)) return;
+  commitUndo(undo);
   commitTreeEdit('Continuation deleted');
 }
 
@@ -692,6 +719,7 @@ function openNewChapter(): void {
       const setup = parseFen(startFen);
       if (!setup.isOk || !Chess.fromSetup(setup.value).isOk) { toast('Not a legal position'); return; }
     }
+    rememberUndo('entry creation');
     const t = new GameTree();
     t.startFen = startFen || undefined;
     t.headers = {
@@ -726,6 +754,8 @@ function openPastePgn(): void {
   );
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    const undo = captureUndo('PGN paste');
+    commitUndo(undo);
     selected.clear();
     closeModal(); setEmpty(false); applyFilter();
   });
@@ -733,12 +763,14 @@ function openPastePgn(): void {
 }
 
 async function addStoredSource(id: string): Promise<void> {
+  rememberUndo('stored-file import');
   setEmpty(false); applyFilter();
   closeModal();
 }
 
 async function importFiles(files: File[]): Promise<void> {
   if (!files.length) return;
+  const undo = captureUndo('PGN import');
   let added = 0, totalBytes = 0, persisted = true;
   for (const file of files) {
     const buffer = await file.arrayBuffer();
@@ -748,6 +780,7 @@ async function importFiles(files: File[]): Promise<void> {
     const made = chaptersFrom(scanGames(source), source, sourceId);
     chapters.push(...made); added += made.length;
   }
+  if (added) commitUndo(undo);
   selected.clear(); selectionAnchor = null; el.filter.value = '';
   setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
   if (!current && chapters[0]) openChapter(chapters[0]);
