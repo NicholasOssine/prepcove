@@ -570,9 +570,43 @@ function menuHint(label: string): HTMLElement {
 
 const menuSep = (): HTMLElement => mk('div', 'menu-sep');
 
+function openCommentDialog(node: number): void {
+  if (!tree) return;
+  const parts = [...(tree.textComments.get(node) ?? [])];
+  if (tree.source) for (const [from, to] of tree.comments.get(node) ?? []) parts.push(decoder.decode(tree.source.subarray(from, to)));
+  const raw = parts.join(' ');
+  const commands = raw.match(/\[%[a-zA-Z]+[^\]]*\]/g)?.join(' ') ?? '';
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const note = document.createElement('textarea');
+  note.value = annotationOf(node).prose;
+  note.placeholder = 'Add a note after this move';
+  note.rows = 6;
+  const hint = mk('p', 'form-hint', 'The comment appears immediately after the move and is included when you export the PGN.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const save = actionButton('Save comment', 'primary');
+  cancel.addEventListener('click', closeModal);
+  save.type = 'submit';
+  actions.append(cancel, save);
+  form.append(field('Comment', note), hint, actions);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!tree) return;
+    const prose = note.value.trim();
+    const combined = [prose, commands].filter(Boolean).join(' ');
+    tree.comments.delete(node);
+    if (combined) tree.textComments.set(node, [combined]);
+    else tree.textComments.delete(node);
+    closeModal();
+    commitTreeEdit(prose ? 'Comment saved' : 'Comment removed');
+  });
+  openModal(annotationOf(node).prose ? 'Edit comment' : 'Add comment', form);
+}
+
 function openMoveMenu(x: number, y: number, node: number): void {
   const isMainline = tree!.isDisplayedMainline(node);
   showMenuAt(x, y, [
+    menuItem(annotationOf(node).prose ? 'Edit comment…' : 'Add comment…', () => openCommentDialog(node), { icon: 'comment' }),
     ...(isMainline ? [
       menuItem('Force variation', () => forceVariation(node), { icon: 'branch' }),
     ] : [
