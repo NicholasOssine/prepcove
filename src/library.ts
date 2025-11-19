@@ -6,6 +6,7 @@ export interface Chapter {
   title: string;
   subtitle: string;
   group: string;
+  side?: 'white' | 'black';
   entry?: GameIndexEntry;
   tree?: GameTree;
   source?: Uint8Array;

@@ -20,6 +20,7 @@ import { scanGames, parseComment, formatCp, type Annotation } from './parser.js'
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, type Chapter } from './library.js';
+import { type Side } from './side.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -48,6 +49,8 @@ let shown: Chapter[] = [];
 let matchedChapters: Chapter[] = [];
 type EntryListRow = { kind: 'chapter'; chapter: Chapter };
 let entryListRows: EntryListRow[] = [];
+let collectionGroups: string[] = [];
+let collectionSide: Side | undefined;
 const selected = new Set<number>();
 let selectionAnchor: number | null = null;
 let current: Chapter | null = null;
@@ -58,13 +61,47 @@ let currentEl: HTMLElement | null = null;
 const folded = new WeakMap<HTMLElement, { node: number; pos: Chess; depth: number; tail?: boolean }>();
 let revealedPath = new Set<number>();
 
-interface UndoState {}
+interface UndoChapterState {
+  chapter: Chapter;
+  title: string;
+  subtitle: string;
+  group: string;
+  side: Chapter['side'];
+  entry: Chapter['entry'];
+  tree: GameTree | undefined;
+  headers: Record<string, string> | undefined;
+}
+
+interface UndoState {
+  label: string;
+  chapters: UndoChapterState[];
+  groups: string[];
+  side: Side | undefined;
+  selected: number[];
+  anchor: number | null;
+  current: Chapter | null;
+  navNode: number;
+  editedTree?: GameTree;
+}
 
 const undoStack: UndoState[] = [];
 const UNDO_LIMIT = 30;
 
 function captureUndo(label: string, includeTree = false): UndoState {
-  return {};
+  return {
+    label,
+    chapters: chapters.map((chapter) => ({
+      chapter, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group,
+      side: chapter.side, entry: chapter.entry, tree: chapter.tree, headers: chapter.tree ? { ...chapter.tree.headers } : undefined,
+    })),
+    groups: [...collectionGroups],
+    side: collectionSide,
+    selected: [...selected],
+    anchor: selectionAnchor,
+    current,
+    navNode: nav?.node ?? 0,
+    editedTree: includeTree && tree ? tree.clone() : undefined,
+  };
 }
 
 function commitUndo(state: UndoState): void {
@@ -74,6 +111,35 @@ function commitUndo(state: UndoState): void {
 
 function rememberUndo(label: string, includeTree = false): void {
   commitUndo(captureUndo(label, includeTree));
+}
+
+function undoLastAction(): void {
+  const state = undoStack.pop();
+  if (!state) { toast('Nothing to undo'); return; }
+  closeMenu(); closeModal();
+  chapters = state.chapters.map(({ chapter }) => chapter);
+  for (const saved of state.chapters) {
+    saved.chapter.title = saved.title;
+    saved.chapter.subtitle = saved.subtitle;
+    saved.chapter.group = saved.group;
+    saved.chapter.side = saved.side;
+    saved.chapter.entry = saved.entry;
+    saved.chapter.tree = saved.tree;
+    if (saved.chapter.tree && saved.headers) saved.chapter.tree.headers = { ...saved.headers };
+  }
+  if (state.editedTree && state.current) state.current.tree = state.editedTree;
+  collectionGroups = [...state.groups];
+  collectionSide = state.side;
+  selected.clear();
+  for (const id of state.selected) selected.add(id);
+  selectionAnchor = state.anchor;
+  applyFilter();
+  if (state.current && chapters.includes(state.current)) {
+    openChapter(state.current);
+    if (nav && state.navNode > 0 && tree?.pathTo(state.navNode)[0] === 0) nav.goTo(state.navNode);
+    render();
+  } else clearViewer();
+  toast(`Undid ${state.label}`);
 }
 
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
