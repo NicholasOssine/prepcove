@@ -1,5 +1,6 @@
 import { GameTree, NONE, moveFrom, moveTo, movePromo } from './store.js';
 import { parseGame, type GameIndexEntry } from './parser.js';
+import { rootPosition, applyNode, sanOf } from './position.js';
 
 export interface Chapter {
   id: number;
@@ -55,4 +56,35 @@ function copySingleNode(src: GameTree, sourceNode: number, dst: GameTree, parent
   const made = dst.addChild(parent, moveFrom(packed), moveTo(packed), movePromo(packed));
   copyNodeData(src, sourceNode, dst, made);
   return made;
+}
+
+export interface SplitBranch {}
+
+export function splitBranchesAt(ch: Chapter, node: number): SplitBranch[] {
+  const src = treeOf(ch);
+  const continuations = src.childrenOf(node);
+  if (continuations.length < 2) return [];
+
+  const path = src.pathTo(node);
+  let position = rootPosition(src.startFen);
+  for (let index = 1; index < path.length; index++) position = applyNode(src, path[index], position);
+
+  return continuations.map((continuation) => {
+    const label = sanOf(src, continuation, position);
+    const out = new GameTree(Math.max(256, Math.ceil(src.size / continuations.length)));
+    out.source = src.source;
+    out.startFen = src.startFen;
+    out.headers = { ...src.headers };
+    out.parseErrors = [...src.parseErrors];
+    copyNodeData(src, 0, out, 0);
+
+    let parent = 0;
+    for (let index = 1; index < path.length; index++) parent = copySingleNode(src, path[index], out, parent);
+    copySubtree(src, continuation, out, parent);
+
+    return {
+      label,
+      chapter: makeChapter(`${ch.title} — ${label}`, ch.subtitle, out, ch.group),
+    };
+  });
 }
