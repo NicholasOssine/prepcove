@@ -167,6 +167,7 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
   overflow-x: hidden;
 }
 #modal-card:has(.library-list), #modal-card:has(.collection-list), #modal-card:has(textarea) { width: min(620px, 100%); }
+#modal-card:has(.group-colours), #modal-card:has(.split-fields) { width: min(680px, 100%); }
 .modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; }
 .modal-head h2 { flex: 1; }
 .form-grid { display: grid; }
@@ -613,6 +614,11 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .form-hint { color: var(--quiet); font: 400 var(--t2)/1.5 var(--face); }
 .dialog-text { font: 400 var(--t3)/1.6 var(--face); color: var(--ink-2); }
 .dialog-actions { gap: 9px; margin-top: 4px; }
+.split-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+@media (max-width: 560px) {
+  .split-fields { grid-template-columns: 1fr; }
+}
 
 #toast {
   max-width: min(560px, 90vw);

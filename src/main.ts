@@ -19,7 +19,7 @@ import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo, prom
 import { scanGames, parseComment, formatCp, type Annotation } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
-import { chaptersFrom, makeChapter, treeOf, type Chapter } from './library.js';
+import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { type Side } from './side.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -574,6 +574,7 @@ function menuHint(label: string): HTMLElement {
 const menuSep = (): HTMLElement => mk('div', 'menu-sep');
 
 function openMoveMenu(x: number, y: number, node: number): void {
+  const branches = tree!.childCount(node);
   const isMainline = tree!.isDisplayedMainline(node);
   showMenuAt(x, y, [
     menuItem(annotationOf(node).prose ? 'Edit comment…' : 'Add comment…', () => openCommentComposer(node), { icon: 'comment' }),
@@ -583,6 +584,11 @@ function openMoveMenu(x: number, y: number, node: number): void {
       menuItem('Promote variation', () => promoteVariation(node), { icon: 'branch' }),
       menuItem('Make main line', () => makeMainline(node), { icon: 'branch' }),
     ]),
+    menuItem(
+      branches >= 2 ? `Split into ${branches} entries…` : 'Split at this move',
+      () => openSplitDialog(node),
+      { icon: 'scissors', disabled: branches < 2, tooltip: branches < 2 ? 'No branches to split' : undefined },
+    ),
     menuSep(),
     menuItem('Delete from here…', () => requestMoveDeletion(node), { icon: 'trash', danger: true }),
   ]);
@@ -712,6 +718,45 @@ function requestMoveDeletion(node: number): void {
   actions.append(cancel, remove);
   wrap.appendChild(actions);
   openModal('Delete continuation', wrap);
+}
+
+function openSplitDialog(node: number): void {
+  if (!current || !tree) return;
+  const source = current;
+  const branches = splitBranchesAt(source, node);
+  if (branches.length < 2) { toast('Choose a move with at least two continuations'); return; }
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const titles = branches.map(({ chapter, label }) => ({ label, input: input(chapter.title) }));
+  const fields = mk('div', 'split-fields');
+  for (const title of titles) {
+    title.input.required = true;
+    fields.appendChild(field(`${title.label} entry`, title.input));
+  }
+  const hint = mk('p', 'form-hint', 'Each entry keeps the common path and one complete continuation. The combined entry will be replaced.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const extract = actionButton(`Create ${branches.length} entries`, 'primary');
+  cancel.addEventListener('click', closeModal);
+  extract.type = 'submit'; actions.append(cancel, extract);
+  form.append(fields, hint, actions);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    rememberUndo('entry split');
+    const made = branches.map(({ chapter }, index) => {
+      chapter.title = titles[index].input.value.trim() || chapter.title;
+      chapter.tree!.headers.White = chapter.title;
+      chapter.tree!.headers.Black = chapter.subtitle;
+      return chapter;
+    });
+    const at = chapters.indexOf(source);
+    chapters.splice(at, 1, ...made);
+    selected.clear();
+    for (const chapter of made) selected.add(chapter.id);
+    selectionAnchor = made[0].id;
+    closeModal(); applyFilter(); openChapter(made[0]);
+    toast(`Split into ${made.length} entries`);
+  });
+  openModal('Split continuations', form);
 }
 
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {

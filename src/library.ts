@@ -58,7 +58,10 @@ function copySingleNode(src: GameTree, sourceNode: number, dst: GameTree, parent
   return made;
 }
 
-export interface SplitBranch {}
+export interface SplitBranch {
+  chapter: Chapter;
+  label: string;
+}
 
 export function splitBranchesAt(ch: Chapter, node: number): SplitBranch[] {
   const src = treeOf(ch);
