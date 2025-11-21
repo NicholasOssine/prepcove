@@ -573,6 +573,14 @@ function menuHint(label: string): HTMLElement {
 
 const menuSep = (): HTMLElement => mk('div', 'menu-sep');
 
+function insertContinuation(node: number): void {
+  if (!tree || !nav || !tree.isMainline(node)) return;
+  const made = tree.duplicateAsVariation(node);
+  if (made === NONE) return;
+  nav.goTo(made);
+  commitTreeEdit('Continuation inserted — play the next move');
+}
+
 function openMoveMenu(x: number, y: number, node: number): void {
   const branches = tree!.childCount(node);
   const isMainline = tree!.isDisplayedMainline(node);
@@ -580,6 +588,7 @@ function openMoveMenu(x: number, y: number, node: number): void {
     menuItem(annotationOf(node).prose ? 'Edit comment…' : 'Add comment…', () => openCommentComposer(node), { icon: 'comment' }),
     ...(isMainline ? [
       menuItem('Force variation', () => forceVariation(node), { icon: 'branch' }),
+      menuItem('Insert continuation', () => insertContinuation(node), { icon: 'branch' }),
     ] : [
       menuItem('Promote variation', () => promoteVariation(node), { icon: 'branch' }),
       menuItem('Make main line', () => makeMainline(node), { icon: 'branch' }),

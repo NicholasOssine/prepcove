@@ -197,6 +197,13 @@ export class GameTree {
     return changed;
   }
 
+  duplicateAsVariation(n: number): number {
+    if (!this.isMainline(n)) return NONE;
+    const made = this.addChild(this.parent[n], moveFrom(this.move[n]), moveTo(this.move[n]), movePromo(this.move[n]));
+    this.flags[made] = this.flags[n];
+    return made;
+  }
+
   pathTo(n: number): number[] {
     const out: number[] = [];
     for (let c = n; c !== NONE; c = this.parent[c]) out.push(c);
