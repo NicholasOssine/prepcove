@@ -810,6 +810,30 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   },
 });
 
+el.chapContent.addEventListener('click', (e) => {
+  const hit = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
+  if (!hit) return;
+  const c = chapters.find((x) => x.id === Number(hit.dataset.id));
+  if (!c) return;
+  const mouse = e as MouseEvent;
+  if (mouse.shiftKey && selectionAnchor !== null) {
+    const a = shown.findIndex((x) => x.id === selectionAnchor);
+    const b = shown.indexOf(c);
+    if (!mouse.ctrlKey && !mouse.metaKey) selected.clear();
+    if (a >= 0) for (let i = Math.min(a, b); i <= Math.max(a, b); i++) selected.add(shown[i].id);
+  } else if (mouse.ctrlKey || mouse.metaKey) {
+    if (selected.has(c.id)) selected.delete(c.id); else selected.add(c.id);
+    selectionAnchor = c.id;
+  } else {
+    selected.clear();
+    selected.add(c.id);
+    selectionAnchor = c.id;
+    openChapter(c);
+    if (narrow()) setChaptersOpen(false);
+  }
+  updateListed();
+});
+
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
 
 let hasGroups = false;

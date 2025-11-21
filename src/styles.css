@@ -65,6 +65,7 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 .ctext { min-width: 0; flex: 1; }
 .cname, .cmeta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmeta:empty { display: none; }
+.pick-mark { flex: none; display: grid; place-items: center; }
 
 #board-bar { display: flex; align-items: center; flex: none; }
 #game-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -417,6 +418,14 @@ body {
 
 .cname { font: 500 var(--t3)/1.3 var(--face); letter-spacing: -.01em; }
 .cmeta { margin-top: 1px; font: 400 var(--t1)/1.35 var(--face); color: var(--quiet); }
+.pick-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 600 11px/1 var(--face);
+}
 .crow.current .pick-mark { background: var(--on-accent); color: var(--accent); }
 .list-empty {
   padding: 34px 18px;
