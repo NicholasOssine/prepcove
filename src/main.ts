@@ -874,6 +874,7 @@ el.chapScroll.addEventListener('keydown', (e) => {
     return;
   }
   if (!c) return;
+  const at = shown.indexOf(c);
   if (command && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x')) {
     finish();
     return;
@@ -891,6 +892,26 @@ el.chapScroll.addEventListener('keydown', (e) => {
     if (!e.shiftKey && !e.ctrlKey && !e.metaKey) {
       const nextChapter = shown[next];
       if (nextChapter) openChapter(nextChapter);
+    }
+    updateListed();
+    focusChapter(next);
+    return;
+  }
+  if (e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') {
+    finish();
+    const page = Math.max(1, Math.floor(el.chapScroll.clientHeight / CHAPTER_ROW) - 1);
+    const next = e.key === 'Home' ? 0
+      : e.key === 'End' ? shown.length - 1
+      : Math.max(0, Math.min(shown.length - 1, at + (e.key === 'PageDown' ? page : -page)));
+    const nextChapter = shown[next];
+    if (!nextChapter) return;
+    if (e.shiftKey) {
+      const anchor = Math.max(0, shown.findIndex((chapter) => chapter.id === (selectionAnchor ?? c.id)));
+      selected.clear();
+      for (let index = Math.min(anchor, next); index <= Math.max(anchor, next); index++) selected.add(shown[index].id);
+    } else if (!command) {
+      selected.clear(); selected.add(nextChapter.id); selectionAnchor = nextChapter.id;
+      openChapter(nextChapter);
     }
     updateListed();
     focusChapter(next);
