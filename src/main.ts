@@ -932,6 +932,7 @@ el.chapScroll.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Delete') { finish(); return; }
+  if (e.key === 'F2') { finish(); renameChapter(c); return; }
   if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
     finish();
   }
@@ -979,6 +980,32 @@ function setChaptersOpen(open: boolean): void {
 el.chapToggle.addEventListener('click', () => setChaptersOpen(!chaptersOpen));
 el.chapClose.addEventListener('click', () => setChaptersOpen(false));
 el.scrim.addEventListener('click', () => setChaptersOpen(false));
+
+function renameChapter(chapter: Chapter): void {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const title = input(chapter.title);
+  const subtitle = input(chapter.subtitle);
+  title.required = true;
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const save = actionButton('Save', 'primary');
+  cancel.addEventListener('click', closeModal);
+  save.type = 'submit';
+  actions.append(cancel, save);
+  form.append(field('Title', title), field('Subtitle (optional)', subtitle), actions);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    rememberUndo('entry rename');
+    chapter.title = title.value.trim() || 'Entry';
+    chapter.subtitle = subtitle.value.trim();
+    if (chapter.tree) {
+      chapter.tree.headers.White = chapter.title;
+      chapter.tree.headers.Black = chapter.subtitle;
+    }
+    closeModal(); applyFilter(); openChapter(chapter);
+  });
+  openModal('Entry details', form);
+}
 
 function clearViewer(): void {
   closeCommentComposer(false);
