@@ -875,8 +875,32 @@ el.chapScroll.addEventListener('keydown', (e) => {
   }
   if (!c) return;
   const at = shown.indexOf(c);
+  if (command && e.key.toLowerCase() === 'a') {
+    finish();
+    selected.clear();
+    for (const chapter of shown) selected.add(chapter.id);
+    selectionAnchor = c.id;
+    updateListed();
+    focusChapter(at);
+    return;
+  }
   if (command && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x')) {
     finish();
+    return;
+  }
+  if (e.key === ' ' || e.key === 'Spacebar') {
+    finish();
+    if (selected.has(c.id)) selected.delete(c.id); else selected.add(c.id);
+    selectionAnchor = c.id;
+    updateListed();
+    focusChapter(at);
+    return;
+  }
+  if (e.key === 'Enter') {
+    finish();
+    selected.clear(); selected.add(c.id); selectionAnchor = c.id;
+    openChapter(c); updateListed();
+    focusChapter(at);
     return;
   }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
