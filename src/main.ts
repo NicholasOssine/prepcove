@@ -794,17 +794,7 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
     const text = mk('div', 'ctext');
     text.appendChild(mk('div', 'cname', c.title));
     text.appendChild(mk('div', 'cmeta', c.subtitle));
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.className = 'cbox';
-    box.checked = selected.has(c.id);
-    box.setAttribute('aria-label', `Select ${c.title}`);
-    box.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (box.checked) selected.add(c.id); else selected.delete(c.id);
-      updateListed();
-    });
-    inner.append(grip, box, text);
+    inner.append(grip, text);
     if (selected.size > 1 && selected.has(c.id)) inner.appendChild(mk('span', 'pick-mark', '✓'));
     row.appendChild(inner);
     return row;
