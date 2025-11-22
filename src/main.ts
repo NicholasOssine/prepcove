@@ -21,6 +21,7 @@ import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLa
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { type Side } from './side.js';
+import { advanceSelection } from './entry-actions.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -832,6 +833,73 @@ el.chapContent.addEventListener('click', (e) => {
     if (narrow()) setChaptersOpen(false);
   }
   updateListed();
+  if (!narrow() || mouse.ctrlKey || mouse.metaKey || mouse.shiftKey) focusChapter(shown.indexOf(c));
+});
+
+function focusEntryListRow(rowIndex: number): void {
+  if (rowIndex < 0 || rowIndex >= entryListRows.length) return;
+  chapterList.scrollToIndex(rowIndex);
+  requestAnimationFrame(() => {
+    const row = entryListRows[rowIndex];
+    if (row.kind === 'chapter') el.chapContent.querySelector<HTMLElement>(`[data-id="${row.chapter.id}"]`)?.focus();
+  });
+}
+
+function focusChapter(index: number): void {
+  if (index < 0 || index >= shown.length) return;
+  focusEntryListRow(entryListRows.findIndex((row) => row.kind === 'chapter' && row.chapter === shown[index]));
+}
+
+el.chapScroll.addEventListener('pointerdown', (event) => {
+  if (event.target === el.chapScroll || event.target === el.chapContent) el.chapScroll.focus({ preventScroll: true });
+});
+
+el.chapScroll.addEventListener('keydown', (e) => {
+  const target = e.target as HTMLElement;
+  if (target.matches('input, textarea, select') || target.isContentEditable) return;
+  const groupHeader = target.closest<HTMLElement>('[data-list-group]');
+  const command = e.ctrlKey || e.metaKey;
+  if ((command || ['Delete', 'F2', 'F10', 'ContextMenu'].includes(e.key))) return;
+  const finish = (): void => { e.preventDefault(); e.stopPropagation(); };
+  if (groupHeader && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+    finish(); groupHeader.click(); return;
+  }
+  const hit = target.closest<HTMLElement>('[data-id]');
+  const c = shown.find((chapter) => chapter.id === Number(hit?.dataset.id))
+    ?? (current && shown.includes(current) ? current : undefined)
+    ?? shown[0];
+
+  if (command && e.key.toLowerCase() === 'v') {
+    finish();
+    return;
+  }
+  if (!c) return;
+  if (command && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x')) {
+    finish();
+    return;
+  }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    finish();
+    const result = advanceSelection(
+      shown.map((chapter) => chapter.id), c.id, selected, selectionAnchor,
+      e.key === 'ArrowDown' ? 1 : -1, e.shiftKey, command,
+    );
+    selected.clear();
+    for (const id of result.selected) selected.add(id);
+    selectionAnchor = result.anchorId;
+    const next = shown.findIndex((chapter) => chapter.id === result.activeId);
+    if (!e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      const nextChapter = shown[next];
+      if (nextChapter) openChapter(nextChapter);
+    }
+    updateListed();
+    focusChapter(next);
+    return;
+  }
+  if (e.key === 'Delete') { finish(); return; }
+  if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+    finish();
+  }
 });
 
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;

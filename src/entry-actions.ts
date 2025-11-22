@@ -1,4 +1,8 @@
-export interface ArrowSelection {}
+export interface ArrowSelection {
+  activeId: number;
+  anchorId: number;
+  selected: Set<number>;
+}
 
 export function advanceSelection(
   visibleIds: number[],
@@ -9,8 +13,17 @@ export function advanceSelection(
   extend: boolean,
   preserve: boolean,
 ): ArrowSelection {
-  if (preserve) return {};
-  if (!extend) return {};
+  const at = Math.max(0, visibleIds.indexOf(activeId));
+  const next = Math.max(0, Math.min(visibleIds.length - 1, at + delta));
+  const nextId = visibleIds[next] ?? activeId;
+  if (preserve) return { activeId: nextId, anchorId: anchorId ?? activeId, selected: new Set(selected) };
+  if (!extend) return { activeId: nextId, anchorId: nextId, selected: new Set([nextId]) };
 
-  return {};
+  const anchor = anchorId ?? activeId;
+  const anchorIndex = Math.max(0, visibleIds.indexOf(anchor));
+  return {
+    activeId: nextId,
+    anchorId: anchor,
+    selected: new Set(visibleIds.slice(Math.min(anchorIndex, next), Math.max(anchorIndex, next) + 1)),
+  };
 }
