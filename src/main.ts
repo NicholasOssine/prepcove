@@ -931,7 +931,7 @@ el.chapScroll.addEventListener('keydown', (e) => {
     focusChapter(next);
     return;
   }
-  if (e.key === 'Delete') { finish(); return; }
+  if (e.key === 'Delete') { finish(); confirmDelete(); return; }
   if (e.key === 'F2') { finish(); renameChapter(c); return; }
   if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
     finish();
@@ -981,6 +981,8 @@ el.chapToggle.addEventListener('click', () => setChaptersOpen(!chaptersOpen));
 el.chapClose.addEventListener('click', () => setChaptersOpen(false));
 el.scrim.addEventListener('click', () => setChaptersOpen(false));
 
+const pickedChapters = (): Chapter[] => chapters.filter((c) => selected.has(c.id));
+
 function removeEntries(picked: Chapter[], recordUndo = true): void {
   if (!picked.length) return;
   if (recordUndo) rememberUndo('entry deletion');
@@ -1021,6 +1023,26 @@ function renameChapter(chapter: Chapter): void {
     closeModal(); applyFilter(); openChapter(chapter);
   });
   openModal('Entry details', form);
+}
+
+function confirmDelete(): void {
+  const picked = pickedChapters();
+  if (!picked.length) return;
+  const wrap = mk('div', 'form-grid');
+  wrap.appendChild(mk('p', 'dialog-text', picked.length === 1
+    ? `Delete “${picked[0].title}”?`
+    : `Delete ${picked.length} entries?`));
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const remove = actionButton('Delete', 'danger');
+  cancel.addEventListener('click', closeModal);
+  remove.addEventListener('click', () => {
+    closeModal();
+    removeEntries(picked);
+  });
+  actions.append(cancel, remove);
+  wrap.appendChild(actions);
+  openModal(picked.length === 1 ? 'Delete entry' : 'Delete entries', wrap);
 }
 
 function clearViewer(): void {
