@@ -935,7 +935,18 @@ el.chapScroll.addEventListener('keydown', (e) => {
   if (e.key === 'F2') { finish(); renameChapter(c); return; }
   if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
     finish();
+    const r = hit?.getBoundingClientRect() ?? el.chapScroll.getBoundingClientRect();
+    openChapterMenu(r.left + 18, r.top + 18, c);
   }
+});
+
+el.chapContent.addEventListener('contextmenu', (e) => {
+  const hit = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
+  if (!hit) return;
+  const c = chapters.find((x) => x.id === Number(hit.dataset.id));
+  if (!c) return;
+  e.preventDefault();
+  openChapterMenu(e.clientX, e.clientY, c);
 });
 
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
@@ -997,6 +1008,22 @@ function removeEntries(picked: Chapter[], recordUndo = true): void {
     const next = chapters[Math.min(first, chapters.length - 1)];
     if (next) openChapter(next); else clearViewer();
   }
+}
+
+function openChapterMenu(x: number, y: number, context: Chapter): void {
+  if (!selected.has(context.id)) {
+    selected.clear();
+    selected.add(context.id); selectionAnchor = context.id; updateListed();
+  }
+  const picked = pickedChapters();
+  const items: HTMLElement[] = [];
+  if (picked.length === 1) items.push(menuItem('Rename…', () => renameChapter(picked[0]), { icon: 'pencil' }));
+  items.push(menuItem(
+    picked.length === 1 ? 'Delete…' : `Delete ${picked.length}…`,
+    confirmDelete, { icon: 'trash', danger: true },
+  ));
+  if (picked.length === 1) items.push(menuSep(), menuHint('Ctrl-click to pick more'));
+  showMenuAt(x, y, items);
 }
 
 function renameChapter(chapter: Chapter): void {
