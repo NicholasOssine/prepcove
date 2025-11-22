@@ -981,6 +981,22 @@ el.chapToggle.addEventListener('click', () => setChaptersOpen(!chaptersOpen));
 el.chapClose.addEventListener('click', () => setChaptersOpen(false));
 el.scrim.addEventListener('click', () => setChaptersOpen(false));
 
+function removeEntries(picked: Chapter[], recordUndo = true): void {
+  if (!picked.length) return;
+  if (recordUndo) rememberUndo('entry deletion');
+  const ids = new Set(picked.map((chapter) => chapter.id));
+  const first = Math.min(...picked.map((chapter) => chapters.indexOf(chapter)));
+  const removedCurrent = !!current && ids.has(current.id);
+  chapters = chapters.filter((chapter) => !ids.has(chapter.id));
+  selected.clear();
+  selectionAnchor = null;
+  applyFilter();
+  if (removedCurrent) {
+    const next = chapters[Math.min(first, chapters.length - 1)];
+    if (next) openChapter(next); else clearViewer();
+  }
+}
+
 function renameChapter(chapter: Chapter): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const title = input(chapter.title);
