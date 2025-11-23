@@ -1,7 +1,11 @@
 import type { Chess } from 'chessops/chess';
 import { makeSan } from 'chessops/san';
 import { FLAG_FORCE_VARIATION, GameTree, NONE } from './store.js';
-import { nodeMove, isNullMove, applyNode } from './position.js';
+import { rootPosition, nodeMove, isNullMove, applyNode } from './position.js';
+
+const TAG_ORDER = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result'];
+
+const tag = (k: string, v: string): string => `[${k} "${v.replace(/[\\"]/g, '\\$&')}"]\n`;
 
 function wrap(tokens: string[], width = 80): string {
   const out: string[] = [];
@@ -55,4 +59,13 @@ function movetext(tree: GameTree, root: Chess, comment: (n: number) => string): 
   writeLine(0, root, true);
   tokens.push(tree.headers.Result ?? '*');
   return wrap(tokens);
+}
+
+export function writeGame(tree: GameTree, comment: (n: number) => string): string {
+  let out = '';
+  const h = tree.headers;
+  for (const k of TAG_ORDER) out += tag(k, h[k] ?? (k === 'Result' ? '*' : '?'));
+  if (h.FEN) { out += tag('SetUp', '1'); out += tag('FEN', h.FEN); }
+  const root = rootPosition(tree.startFen);
+  return `${out}\n${movetext(tree, root, comment)}\n\n`;
 }

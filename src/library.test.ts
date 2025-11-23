@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { writeGame } from './export.js';
 import { chaptersFrom, splitBranchesAt, treeOf } from './library.js';
 import { scanGames } from './parser.js';
+import { FLAG_FORCE_VARIATION } from './store.js';
 
 const encode = (value: string): Uint8Array => new TextEncoder().encode(value);
 
@@ -34,5 +36,9 @@ describe('split and merge', () => {
     const tree = treeOf(chaptersFrom(scanGames(source), source)[0]);
     const e5 = tree.firstChild[tree.firstChild[0]];
     tree.forceVariation(e5);
+    const pgn = new TextEncoder().encode(writeGame(tree, () => ''));
+    const loaded = treeOf(chaptersFrom(scanGames(pgn), pgn)[0]);
+    const loadedE5 = loaded.firstChild[loaded.firstChild[0]];
+    expect(loaded.flags[loadedE5] & FLAG_FORCE_VARIATION).not.toBe(0);
   });
 });
