@@ -69,3 +69,16 @@ export function writeGame(tree: GameTree, comment: (n: number) => string): strin
   const root = rootPosition(tree.startFen);
   return `${out}\n${movetext(tree, root, comment)}\n\n`;
 }
+
+export function download(name: string, body: Blob | string): void {
+  const blob = typeof body === 'string' ? new Blob([body], { type: 'application/x-chess-pgn' }) : body;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export const safeName = (s: string): string =>
+  (s.replace(/[^\w\-. ]+/g, '').trim() || 'chapter').slice(0, 60);

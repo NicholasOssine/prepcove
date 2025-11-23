@@ -20,6 +20,7 @@ import { scanGames, parseComment, formatCp, type Annotation } from './parser.js'
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
+import { download, safeName, writeGame } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection } from './entry-actions.js';
 
@@ -631,7 +632,9 @@ function closeCommentComposer(restoreFocus = true): void {
 
 function openCommentComposer(node: number): void {
   if (!tree || !nav) return;
+  const raw = rawNoteFor(tree, node);
   commentNode = node;
+  commentCommands = raw.match(/\[%[a-zA-Z_]+[^\]]*\]/g)?.join(' ') ?? '';
   commentReturnFocus = document.activeElement as HTMLElement | null;
   nav.goTo(node);
   render();
@@ -991,6 +994,29 @@ function setChaptersOpen(open: boolean): void {
 el.chapToggle.addEventListener('click', () => setChaptersOpen(!chaptersOpen));
 el.chapClose.addEventListener('click', () => setChaptersOpen(false));
 el.scrim.addEventListener('click', () => setChaptersOpen(false));
+
+const rawNoteFor = (t: GameTree, n: number): string => {
+  const parts = [...(t.textComments.get(n) ?? [])];
+  if (t.source) for (const [from, to] of t.comments.get(n) ?? []) parts.push(decoder.decode(t.source.subarray(from, to)));
+  return parts.join(' ').replace(/[{}]/g, '');
+};
+
+async function exportEntries(picked: Chapter[], filename = 'PrepCove'): Promise<void> {
+  if (!picked.length) { toast('There are no entries to export'); return; }
+  toast(`Preparing ${picked.length === 1 ? picked[0].title : `${picked.length.toLocaleString()} entries`}…`);
+  const parts: BlobPart[] = [];
+  for (let index = 0; index < picked.length; index++) {
+    const chapter = picked[index];
+    const chapterTree = treeOf(chapter);
+    chapterTree.headers.White = chapter.title;
+    chapterTree.headers.Black = chapter.subtitle;
+    parts.push(writeGame(chapterTree, (node) => rawNoteFor(chapterTree, node)));
+    if (index > 0 && index % 40 === 0) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  const base = picked.length === 1 ? picked[0].title : filename;
+  download(`${safeName(base)}.pgn`, new Blob(parts, { type: 'application/x-chess-pgn' }));
+  toast(`Exported ${picked.length.toLocaleString()} ${picked.length === 1 ? 'entry' : 'entries'}`);
+}
 
 const pickedChapters = (): Chapter[] => chapters.filter((c) => selected.has(c.id));
 
