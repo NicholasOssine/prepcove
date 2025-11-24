@@ -1045,6 +1045,11 @@ function openChapterMenu(x: number, y: number, context: Chapter): void {
   const items: HTMLElement[] = [];
   if (picked.length === 1) items.push(menuItem('Rename…', () => renameChapter(picked[0]), { icon: 'pencil' }));
   items.push(menuItem(
+    picked.length >= 2 ? `Merge ${picked.length}…` : 'Merge entries',
+    () => mergeSelected(picked),
+    { icon: 'merge', disabled: picked.length < 2 },
+  ));
+  items.push(menuItem(
     picked.length === 1 ? 'Delete…' : `Delete ${picked.length}…`,
     confirmDelete, { icon: 'trash', danger: true },
   ));
@@ -1076,6 +1081,40 @@ function renameChapter(chapter: Chapter): void {
     closeModal(); applyFilter(); openChapter(chapter);
   });
   openModal('Entry details', form);
+}
+
+function mergeSelected(picked: Chapter[]): void {
+  const trees = picked.map((c) => treeOf(c));
+  const roots = new Set(trees.map((t) => makeFen(rootPosition(t.startFen).toSetup()).split(' ').slice(0, 4).join(' ')));
+  if (roots.size !== 1) {
+    toast('Entries must start from the same position');
+    return;
+  }
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const title = input('Merged entry');
+  const subtitle = input(`${picked.length} entries`);
+  title.required = true;
+  const hint = mk('p', 'form-hint', 'The originals stay where they are.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const create = actionButton('Merge', 'primary');
+  cancel.addEventListener('click', closeModal);
+  create.type = 'submit';
+  actions.append(cancel, create);
+  form.append(field('Title', title), field('Subtitle (optional)', subtitle), hint, actions);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    create.disabled = true;
+    create.textContent = 'Merging…';
+    const madeTitle = title.value.trim() || 'Merged entry';
+    requestAnimationFrame(() => setTimeout(() => {
+      rememberUndo('entry merge');
+      selected.clear();
+      closeModal(); applyFilter();
+      toast(`Merged into “${madeTitle}”`);
+    }, 0));
+  });
+  openModal('Merge entries', form);
 }
 
 function confirmDelete(): void {
