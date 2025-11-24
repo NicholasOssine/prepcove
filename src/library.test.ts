@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { writeGame } from './export.js';
+import { mergeTrees, writeGame } from './export.js';
 import { chaptersFrom, splitBranchesAt, treeOf } from './library.js';
 import { scanGames } from './parser.js';
 import { FLAG_FORCE_VARIATION } from './store.js';
@@ -28,6 +28,8 @@ describe('split and merge', () => {
     const a = treeOf(chaptersFrom(scanGames(aSource), aSource)[0]);
     const b = treeOf(chaptersFrom(scanGames(bSource), bSource)[0]);
     const before = [a.size, b.size];
+    const result = mergeTrees([{ tree: a, comment: () => '' }, { tree: b, comment: () => '' }], 'Merged', 'Two lines');
+    expect(result.tree.childCount(0)).toBe(2);
     expect([a.size, b.size]).toEqual(before);
   });
 

@@ -1,6 +1,7 @@
 import type { Chess } from 'chessops/chess';
 import { makeSan } from 'chessops/san';
-import { FLAG_FORCE_VARIATION, GameTree, NONE } from './store.js';
+import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo } from './store.js';
+import { type GameIndexEntry } from './parser.js';
 import { rootPosition, nodeMove, isNullMove, applyNode } from './position.js';
 
 const TAG_ORDER = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result'];
@@ -68,6 +69,74 @@ export function writeGame(tree: GameTree, comment: (n: number) => string): strin
   if (h.FEN) { out += tag('SetUp', '1'); out += tag('FEN', h.FEN); }
   const root = rootPosition(tree.startFen);
   return `${out}\n${movetext(tree, root, comment)}\n\n`;
+}
+
+function graft(
+  src: GameTree, srcNode: number,
+  dst: GameTree, dstNode: number,
+  note: (n: number) => string,
+  notes: Map<number, string[]>,
+): void {
+  for (let c = src.firstChild[srcNode]; c !== NONE; c = src.nextSibling[c]) {
+    if (src.flags[c] & 1) {
+      const only = note(c);
+      if (only) {
+        const list = notes.get(dstNode) ?? [];
+        if (!list.includes(only)) list.push(only);
+        notes.set(dstNode, list);
+      }
+      continue;
+    }
+    const packed = src.move[c];
+    let target = NONE;
+    for (let d = dst.firstChild[dstNode]; d !== NONE; d = dst.nextSibling[d]) {
+      if (dst.move[d] === packed && (dst.flags[d] & 1) === (src.flags[c] & 1)) { target = d; break; }
+    }
+    if (target === NONE) {
+      target = dst.addChild(dstNode, moveFrom(packed), moveTo(packed), movePromo(packed));
+      dst.flags[target] = src.flags[c];
+    }
+    const text = note(c);
+    if (text) {
+      const list = notes.get(target) ?? [];
+      if (!list.includes(text)) list.push(text);
+      notes.set(target, list);
+    }
+    graft(src, c, dst, target, note, notes);
+  }
+}
+
+export interface MergeResult {
+  tree: GameTree;
+  notes: Map<number, string[]>;
+  merged: number;
+  skipped: GameIndexEntry[];
+}
+
+export function mergeTrees(
+  sources: { tree: GameTree; comment: (n: number) => string }[],
+  title: string,
+  subtitle: string,
+): MergeResult {
+  const tree = new GameTree(4096);
+  tree.startFen = sources[0]?.tree.startFen;
+  const notes = new Map<number, string[]>();
+  for (const source of sources) {
+    const rootText = source.comment(0);
+    if (rootText) {
+      const atRoot = notes.get(0) ?? [];
+      if (!atRoot.includes(rootText)) atRoot.push(rootText);
+      notes.set(0, atRoot);
+    }
+    graft(source.tree, 0, tree, 0, source.comment, notes);
+  }
+  tree.headers = {
+    Event: title, Site: '?', Date: '????.??.??', Round: '?',
+    White: title, Black: subtitle, Result: '*',
+  };
+  if (tree.startFen) { tree.headers.FEN = tree.startFen; tree.headers.SetUp = '1'; }
+  for (const [node, text] of notes) tree.textComments.set(node, [...text]);
+  return { tree, notes, merged: sources.length, skipped: [] };
 }
 
 const CRC_TABLE = (() => {
