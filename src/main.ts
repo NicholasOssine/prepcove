@@ -879,6 +879,8 @@ el.chapScroll.addEventListener('keydown', (e) => {
   }
   if (command && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x')) {
     finish();
+    const picked = pickedChapters();
+    copyEntries(picked.length ? picked : [c], e.key.toLowerCase() === 'x');
     return;
   }
   if (e.key === ' ' || e.key === 'Spacebar') {
@@ -1020,6 +1022,13 @@ async function exportEntries(picked: Chapter[], filename = 'PrepCove'): Promise<
 
 const pickedChapters = (): Chapter[] => chapters.filter((c) => selected.has(c.id));
 
+interface ClipboardEntry {
+  pgn: string;
+}
+
+let entryClipboard: ClipboardEntry[] = [];
+let entryClipboardText = '';
+
 function removeEntries(picked: Chapter[], recordUndo = true): void {
   if (!picked.length) return;
   if (recordUndo) rememberUndo('entry deletion');
@@ -1034,6 +1043,23 @@ function removeEntries(picked: Chapter[], recordUndo = true): void {
     const next = chapters[Math.min(first, chapters.length - 1)];
     if (next) openChapter(next); else clearViewer();
   }
+}
+
+function copyEntries(picked: Chapter[], cut = false): void {
+  if (!picked.length) return;
+  entryClipboard = picked.map((chapter) => {
+    const chapterTree = treeOf(chapter);
+    return {
+      title: chapter.title,
+      subtitle: chapter.subtitle,
+      group: chapter.group,
+      pgn: writeGame(chapterTree, (node) => rawNoteFor(chapterTree, node)),
+    };
+  });
+  entryClipboardText = entryClipboard.map((entry) => entry.pgn).join('\n\n');
+  void navigator.clipboard?.writeText(entryClipboardText).catch(() => {});
+  if (cut) removeEntries(picked);
+  toast(`${picked.length.toLocaleString()} ${picked.length === 1 ? 'entry' : 'entries'} ${cut ? 'cut' : 'copied'}`);
 }
 
 function openChapterMenu(x: number, y: number, context: Chapter): void {
