@@ -1339,14 +1339,13 @@ function mergeSelected(picked: Chapter[]): void {
   const subtitle = input(`${picked.length} entries`);
   const group = groupPicker(picked.every((c) => c.group === picked[0].group) ? picked[0].group : '');
   title.required = true;
-  const hint = mk('p', 'form-hint', 'The originals stay where they are.');
   const actions = mk('div', 'dialog-actions');
   const cancel = actionButton('Cancel');
   const create = actionButton('Merge', 'primary');
   cancel.addEventListener('click', closeModal);
   create.type = 'submit';
   actions.append(cancel, create);
-  form.append(field('Title', title), field('Subtitle (optional)', subtitle), group.element, hint, actions);
+  form.append(field('Title', title), field('Subtitle (optional)', subtitle), group.element, actions);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     create.disabled = true;
@@ -1357,7 +1356,9 @@ function mergeSelected(picked: Chapter[]): void {
       rememberUndo('entry merge');
       const result = mergeTrees(trees.map((t) => ({ tree: t, comment: (n) => rawNoteFor(t, n) })), madeTitle, madeSubtitle);
       const made = makeChapter(madeTitle, madeSubtitle, result.tree, group.value() ? ensureGroup(group.value()) : '');
-      const insertAt = Math.max(...picked.map((c) => chapters.indexOf(c))) + 1;
+      const insertAt = Math.min(...picked.map((c) => chapters.indexOf(c)));
+      const mergedIds = new Set(picked.map((chapter) => chapter.id));
+      chapters = chapters.filter((chapter) => !mergedIds.has(chapter.id));
       chapters.splice(insertAt, 0, made);
       selected.clear(); selected.add(made.id); selectionAnchor = made.id;
       closeModal(); applyFilter(); openChapter(made);
