@@ -29,7 +29,7 @@ const el = {
   fileInput: $<HTMLInputElement>('file-input'),
   filter: $<HTMLInputElement>('chapter-filter'),
   addEntry: $('add-entry'),
-  listed: $('listed'),
+  listBar: $('list-bar'), sectionName: $('section-name'), listed: $('listed'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
@@ -1085,6 +1085,7 @@ function applyFilter(): void {
   }
   chapterList.setCount(entryListRows.length);
   updateListed();
+  syncSectionBar();
 }
 el.filter.addEventListener('input', applyFilter);
 
@@ -1095,6 +1096,15 @@ function updateListed(): void {
     : `${matchedChapters.length.toLocaleString()} ${matchedChapters.length === 1 ? 'entry' : 'entries'}`;
   chapterList.refresh();
 }
+
+function syncSectionBar(): void {
+  emptyNote.hidden = entryListRows.length > 0;
+  emptyNote.textContent = chapters.length ? 'No matches' : 'No entries yet';
+  if (!entryListRows.length) { el.listBar.hidden = true; return; }
+  el.listBar.hidden = false;
+  el.sectionName.textContent = hasGroups ? 'Groups' : '';
+}
+el.chapScroll.addEventListener('scroll', syncSectionBar, { passive: true });
 
 let chaptersOpen = false;
 function setChaptersOpen(open: boolean): void {
