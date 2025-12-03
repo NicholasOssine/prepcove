@@ -855,6 +855,7 @@ el.chapScroll.addEventListener('keydown', (e) => {
 
   if (command && e.key.toLowerCase() === 'v') {
     finish();
+    void pasteEntries();
     return;
   }
   if (!c) return;
@@ -1051,6 +1052,49 @@ function copyEntries(picked: Chapter[], cut = false): void {
   void navigator.clipboard?.writeText(entryClipboardText).catch(() => {});
   if (cut) removeEntries(picked);
   toast(`${picked.length.toLocaleString()} ${picked.length === 1 ? 'entry' : 'entries'} ${cut ? 'cut' : 'copied'}`);
+}
+
+function copiedTitle(title: string, used: Set<string>): string {
+  const base = `${title} copy`;
+  if (!used.has(base.toLocaleLowerCase())) { used.add(base.toLocaleLowerCase()); return base; }
+  let suffix = 2;
+  while (used.has(`${base} ${suffix}`.toLocaleLowerCase())) suffix++;
+  const chosen = `${base} ${suffix}`;
+  used.add(chosen.toLocaleLowerCase());
+  return chosen;
+}
+
+async function pasteEntries(destinationGroup?: string): Promise<void> {
+  let text = '';
+  try { text = await navigator.clipboard?.readText?.() ?? ''; }
+  catch {}
+
+  const undo = captureUndo('entry paste');
+  const useInternal = entryClipboard.length > 0 && (!text || text === entryClipboardText);
+  const made: Chapter[] = [];
+  if (useInternal) {
+    for (const copied of entryClipboard) {
+      const source = new TextEncoder().encode(copied.pgn);
+      const game = scanGames(source)[0];
+      if (!game) continue;
+    }
+  } else if (text.trim()) {
+    const source = new TextEncoder().encode(text.trim());
+    made.push(...chaptersFrom(scanGames(source), source));
+  }
+
+  if (!made.length) { toast('The clipboard does not contain PGN entries'); return; }
+  commitUndo(undo);
+  const selectedIndexes = chapters.map((chapter, index) => selected.has(chapter.id) ? index : -1).filter((index) => index >= 0);
+  const after = selectedIndexes.length ? Math.max(...selectedIndexes) : (current ? chapters.indexOf(current) : chapters.length - 1);
+  chapters.splice(after + 1, 0, ...made);
+  selected.clear();
+  for (const chapter of made) selected.add(chapter.id);
+  selectionAnchor = made[0].id;
+  setEmpty(false);
+  applyFilter();
+  openChapter(made[0]);
+  toast(`${made.length.toLocaleString()} ${made.length === 1 ? 'entry' : 'entries'} pasted`);
 }
 
 function openChapterMenu(x: number, y: number, context: Chapter): void {
