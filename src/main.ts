@@ -81,6 +81,7 @@ interface UndoState {
   label: string;
   chapters: UndoChapterState[];
   groups: string[];
+  colours: Record<string, string>;
   side: Side | undefined;
   selected: number[];
   anchor: number | null;
@@ -100,6 +101,7 @@ function captureUndo(label: string, includeTree = false): UndoState {
       side: chapter.side, entry: chapter.entry, tree: chapter.tree, headers: chapter.tree ? { ...chapter.tree.headers } : undefined,
     })),
     groups: [...collectionGroups],
+    colours: { ...groupColours },
     side: collectionSide,
     selected: [...selected],
     anchor: selectionAnchor,
@@ -134,10 +136,12 @@ function undoLastAction(): void {
   }
   if (state.editedTree && state.current) state.current.tree = state.editedTree;
   collectionGroups = [...state.groups];
+  groupColours = { ...state.colours };
   collectionSide = state.side;
   selected.clear();
   for (const id of state.selected) selected.add(id);
   selectionAnchor = state.anchor;
+  saveGroupColours();
   applyFilter();
   if (state.current && chapters.includes(state.current)) {
     openChapter(state.current);
@@ -763,6 +767,55 @@ function openSplitDialog(node: number): void {
   openModal('Split continuations', form);
 }
 
+const groupOrder = new Map<string, number>();
+const groupSlot = (name: string): number => (groupOrder.get(name) ?? 0) % 6;
+
+const GROUP_COLOUR_KEY = 'pgnreader-group-colours';
+const HEX = /^#[0-9a-f]{6}$/i;
+
+let groupColours: Record<string, string> = (() => {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(GROUP_COLOUR_KEY) ?? '{}');
+    if (!raw || typeof raw !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(raw as Record<string, unknown>)
+        .filter(([, v]) => typeof v === 'string' && HEX.test(v)) as [string, string][],
+    );
+  } catch { return {}; }
+})();
+
+function saveGroupColours(): void {
+  try { localStorage.setItem(GROUP_COLOUR_KEY, JSON.stringify(groupColours)); }
+  catch {}
+}
+
+const GROUP_COLOURS = ['#9a6b3f', '#6f7f5a', '#7d6a86', '#8c5f5a', '#5f7a80', '#8a7a45'];
+
+function defaultGroupColour(group: string): string {
+  let hash = 0;
+  for (const ch of group) hash = ((hash << 5) - hash + ch.charCodeAt(0)) | 0;
+  return GROUP_COLOURS[Math.abs(hash) % GROUP_COLOURS.length];
+}
+
+function knownGroups(): string[] {
+  const names = [...collectionGroups];
+  for (const chapter of chapters) if (chapter.group && !names.includes(chapter.group)) names.push(chapter.group);
+  return names;
+}
+
+function ensureGroup(name: string, colour?: string): string {
+  const clean = name.trim();
+  if (!clean) return '';
+  const existing = knownGroups().find((candidate) => candidate.toLocaleLowerCase() === clean.toLocaleLowerCase());
+  const chosen = existing ?? clean;
+  if (!collectionGroups.includes(chosen)) collectionGroups.push(chosen);
+  if (colour && HEX.test(colour)) {
+    groupColours[chosen] = colour;
+    saveGroupColours();
+  }
+  return chosen;
+}
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
@@ -776,8 +829,11 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
     row.setAttribute('aria-selected', String(selected.has(c.id)));
     row.setAttribute('aria-keyshortcuts', 'Space Control+A ArrowDown ArrowUp Shift+ArrowDown Shift+ArrowUp');
 
+    const group = c.group || 'Ungrouped';
     if (c.group) {
       row.classList.add('grouped');
+      row.dataset.group = String(groupSlot(group));
+      row.style.setProperty('--group-color', groupColours[c.group] ?? defaultGroupColour(c.group));
     }
 
     const inner = mk('div', 'crow-inner');
@@ -954,8 +1010,21 @@ emptyNote.hidden = true;
 el.chapScroll.appendChild(emptyNote);
 
 function applyFilter(): void {
-  for (const c of chapters) {}
+  const q = el.filter.value.trim().toLowerCase();
+  groupOrder.clear();
+  groupOrder.set('Ungrouped', groupOrder.size);
+  for (const group of collectionGroups) if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size);
+  for (const c of chapters) {
+    const group = c.group || 'Ungrouped';
+    if (!groupOrder.has(group)) groupOrder.set(group, groupOrder.size);
+  }
+  hasGroups = knownGroups().length > 0;
   document.body.classList.toggle('has-groups', hasGroups);
+  matchedChapters = chapters
+    .filter((c) => !q || `${c.group} ${c.title} ${c.subtitle}`.toLowerCase().includes(q))
+    .map((c, sourceOrder) => ({ c, sourceOrder }))
+    .sort((a, b) => (groupOrder.get(a.c.group || 'Ungrouped')! - groupOrder.get(b.c.group || 'Ungrouped')!) || a.sourceOrder - b.sourceOrder)
+    .map(({ c }) => c);
   entryListRows = [];
   shown = [];
   if (!hasGroups) {
@@ -1015,6 +1084,9 @@ async function exportEntries(picked: Chapter[], filename = 'PrepCove'): Promise<
 const pickedChapters = (): Chapter[] => chapters.filter((c) => selected.has(c.id));
 
 interface ClipboardEntry {
+  title: string;
+  subtitle: string;
+  group: string;
   pgn: string;
 }
 
@@ -1072,11 +1144,16 @@ async function pasteEntries(destinationGroup?: string): Promise<void> {
   const undo = captureUndo('entry paste');
   const useInternal = entryClipboard.length > 0 && (!text || text === entryClipboardText);
   const made: Chapter[] = [];
+  const usedTitles = new Set(chapters.map((chapter) => chapter.title.toLocaleLowerCase()));
   if (useInternal) {
     for (const copied of entryClipboard) {
       const source = new TextEncoder().encode(copied.pgn);
       const game = scanGames(source)[0];
       if (!game) continue;
+      const chapter = chaptersFrom([game], source, undefined, copied.group ? ensureGroup(copied.group) : '')[0];
+      chapter.title = copiedTitle(copied.title, usedTitles);
+      chapter.subtitle = copied.subtitle;
+      made.push(chapter);
     }
   } else if (text.trim()) {
     const source = new TextEncoder().encode(text.trim());
@@ -1085,6 +1162,10 @@ async function pasteEntries(destinationGroup?: string): Promise<void> {
 
   if (!made.length) { toast('The clipboard does not contain PGN entries'); return; }
   commitUndo(undo);
+  if (destinationGroup !== undefined) {
+    const chosen = destinationGroup ? ensureGroup(destinationGroup) : '';
+    for (const chapter of made) chapter.group = chosen;
+  }
   const selectedIndexes = chapters.map((chapter, index) => selected.has(chapter.id) ? index : -1).filter((index) => index >= 0);
   const after = selectedIndexes.length ? Math.max(...selectedIndexes) : (current ? chapters.indexOf(current) : chapters.length - 1);
   chapters.splice(after + 1, 0, ...made);
