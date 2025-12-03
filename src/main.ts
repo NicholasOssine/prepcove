@@ -794,12 +794,10 @@ function saveGroupColours(): void {
   catch {}
 }
 
-const GROUP_COLOURS = ['#9a6b3f', '#6f7f5a', '#7d6a86', '#8c5f5a', '#5f7a80', '#8a7a45'];
-
 function defaultGroupColour(group: string): string {
-  let hash = 0;
-  for (const ch of group) hash = ((hash << 5) - hash + ch.charCodeAt(0)) | 0;
-  return GROUP_COLOURS[Math.abs(hash) % GROUP_COLOURS.length];
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(`--g${groupSlot(group)}`).trim();
+  return HEX.test(value) ? value : '#888888';
 }
 
 function knownGroups(): string[] {
