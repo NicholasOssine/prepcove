@@ -20,7 +20,7 @@ import { scanGames, parseComment, formatCp, type Annotation } from './parser.js'
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
-import { download, safeName, writeGame } from './export.js';
+import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection } from './entry-actions.js';
 
@@ -740,6 +740,7 @@ function openSplitDialog(node: number): void {
   if (branches.length < 2) { toast('Choose a move with at least two continuations'); return; }
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const titles = branches.map(({ chapter, label }) => ({ label, input: input(chapter.title) }));
+  const group = groupPicker(source.group);
   const fields = mk('div', 'split-fields');
   for (const title of titles) {
     title.input.required = true;
@@ -751,12 +752,14 @@ function openSplitDialog(node: number): void {
   const extract = actionButton(`Create ${branches.length} entries`, 'primary');
   cancel.addEventListener('click', closeModal);
   extract.type = 'submit'; actions.append(cancel, extract);
-  form.append(fields, hint, actions);
+  form.append(fields, group.element, hint, actions);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     rememberUndo('entry split');
+    const chosenGroup = group.value() ? ensureGroup(group.value()) : '';
     const made = branches.map(({ chapter }, index) => {
       chapter.title = titles[index].input.value.trim() || chapter.title;
+      chapter.group = chosenGroup;
       chapter.tree!.headers.White = chapter.title;
       chapter.tree!.headers.Black = chapter.subtitle;
       return chapter;
@@ -817,6 +820,45 @@ function ensureGroup(name: string, colour?: string): string {
     saveGroupColours();
   }
   return chosen;
+}
+
+interface GroupPicker {
+  element: HTMLElement;
+  value: () => string;
+}
+
+function groupPicker(initial = ''): GroupPicker {
+  let chosen = initial.trim();
+  const wrap = mk('div', 'group-picker');
+  wrap.appendChild(mk('span', 'group-picker-label', 'Group'));
+  const pills = mk('div', 'group-pills');
+  const custom = input('', 'Or create a new group');
+
+  const choices = ['', ...knownGroups()];
+  const buttons: HTMLButtonElement[] = [];
+  const sync = (): void => {
+    for (const button of buttons) button.classList.toggle('chosen', button.dataset.name === chosen);
+  };
+  for (const name of choices) {
+    const button = actionButton(name || 'Ungrouped', 'group-pill');
+    button.dataset.name = name;
+    if (name) button.style.setProperty('--chip-color', groupColours[name] ?? defaultGroupColour(name));
+    button.addEventListener('click', () => {
+      chosen = name;
+      custom.value = '';
+      sync();
+    });
+    buttons.push(button);
+    pills.appendChild(button);
+  }
+  custom.addEventListener('input', () => {
+    chosen = custom.value.trim();
+    sync();
+  });
+  if (chosen && !choices.includes(chosen)) custom.value = chosen;
+  wrap.append(pills, custom);
+  sync();
+  return { element: wrap, value: () => chosen };
 }
 
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
@@ -1295,6 +1337,7 @@ function mergeSelected(picked: Chapter[]): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const title = input('Merged entry');
   const subtitle = input(`${picked.length} entries`);
+  const group = groupPicker(picked.every((c) => c.group === picked[0].group) ? picked[0].group : '');
   title.required = true;
   const hint = mk('p', 'form-hint', 'The originals stay where they are.');
   const actions = mk('div', 'dialog-actions');
@@ -1303,16 +1346,21 @@ function mergeSelected(picked: Chapter[]): void {
   cancel.addEventListener('click', closeModal);
   create.type = 'submit';
   actions.append(cancel, create);
-  form.append(field('Title', title), field('Subtitle (optional)', subtitle), hint, actions);
+  form.append(field('Title', title), field('Subtitle (optional)', subtitle), group.element, hint, actions);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     create.disabled = true;
     create.textContent = 'Merging…';
     const madeTitle = title.value.trim() || 'Merged entry';
+    const madeSubtitle = subtitle.value.trim();
     requestAnimationFrame(() => setTimeout(() => {
       rememberUndo('entry merge');
-      selected.clear();
-      closeModal(); applyFilter();
+      const result = mergeTrees(trees.map((t) => ({ tree: t, comment: (n) => rawNoteFor(t, n) })), madeTitle, madeSubtitle);
+      const made = makeChapter(madeTitle, madeSubtitle, result.tree, group.value() ? ensureGroup(group.value()) : '');
+      const insertAt = Math.max(...picked.map((c) => chapters.indexOf(c))) + 1;
+      chapters.splice(insertAt, 0, made);
+      selected.clear(); selected.add(made.id); selectionAnchor = made.id;
+      closeModal(); applyFilter(); openChapter(made);
       toast(`Merged into “${madeTitle}”`);
     }, 0));
   });
@@ -1355,6 +1403,7 @@ function openNewChapter(): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const title = input(`Entry ${chapters.length + 1}`);
   const subtitle = input('');
+  const group = groupPicker();
   const fen = input('', 'Standard starting position');
   title.required = true;
   const hint = mk('p', 'form-hint', 'Leave the FEN blank to start from the standard position.');
@@ -1366,7 +1415,7 @@ function openNewChapter(): void {
   actions.append(cancel, create);
   form.append(
     field('Title', title), field('Subtitle (optional)', subtitle),
-    field('Starting FEN (optional)', fen), hint, actions,
+    group.element, field('Starting FEN (optional)', fen), hint, actions,
   );
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1385,8 +1434,11 @@ function openNewChapter(): void {
       White: madeTitle, Black: madeSubtitle, Result: '*',
     };
     if (startFen) { t.headers.SetUp = '1'; t.headers.FEN = startFen; }
-    selected.clear();
-    closeModal(); setEmpty(false); applyFilter();
+    const made = makeChapter(madeTitle, madeSubtitle, t, group.value() ? ensureGroup(group.value()) : '');
+    const at = current ? chapters.indexOf(current) + 1 : chapters.length;
+    chapters.splice(at, 0, made);
+    selected.clear(); selected.add(made.id); selectionAnchor = made.id;
+    closeModal(); setEmpty(false); applyFilter(); openChapter(made);
   });
   openModal('New entry', form);
 }
@@ -1395,6 +1447,7 @@ function openPastePgn(): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const title = input('', 'Keep the PGN title');
   const subtitle = input('', 'Keep the PGN subtitle');
+  const group = groupPicker();
   const pgn = document.createElement('textarea');
   pgn.placeholder = '[Event "My study"]\n\n1. e4 e5 2. Nf3';
   pgn.required = true;
@@ -1406,16 +1459,28 @@ function openPastePgn(): void {
   create.type = 'submit';
   actions.append(cancel, create);
   const options = mk('details', 'quick-start-options');
-  options.append(mk('summary', '', 'More options'), field('Subtitle override', subtitle));
+  options.append(mk('summary', '', 'More options'), field('Subtitle override', subtitle), group.element);
   form.append(
     field('Title override (optional)', title), field('PGN', pgn), hint, options, actions,
   );
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const undo = captureUndo('PGN paste');
+    const source = new TextEncoder().encode(pgn.value.trim());
+    const made = chaptersFrom(scanGames(source), source, undefined, group.value() ? ensureGroup(group.value()) : '');
+    if (!made.length) { toast('No games found'); return; }
     commitUndo(undo);
-    selected.clear();
-    closeModal(); setEmpty(false); applyFilter();
+    if (made.length === 1) {
+      const madeTitle = title.value.trim();
+      const madeSubtitle = subtitle.value.trim();
+      if (madeTitle) made[0].title = madeTitle;
+      if (madeSubtitle) made[0].subtitle = madeSubtitle;
+    }
+    const at = current ? chapters.indexOf(current) + 1 : chapters.length;
+    chapters.splice(at, 0, ...made);
+    selected.clear(); selected.add(made[0].id); selectionAnchor = made[0].id;
+    closeModal(); setEmpty(false); applyFilter(); openChapter(made[0]);
+    if (made.length > 1) toast(`${made.length.toLocaleString()} entries added`);
   });
   openModal('Paste PGN', form);
 }
