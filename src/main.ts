@@ -52,8 +52,9 @@ const decoder = new TextDecoder('utf-8', { fatal: false });
 let chapters: Chapter[] = [];
 let shown: Chapter[] = [];
 let matchedChapters: Chapter[] = [];
-type EntryListRow = { kind: 'chapter'; chapter: Chapter };
+type EntryListRow = { kind: 'group'; group: string; count: number } | { kind: 'chapter'; chapter: Chapter };
 let entryListRows: EntryListRow[] = [];
+const collapsedGroups = new Set<string>();
 let collectionGroups: string[] = [];
 let collectionSide: Side | undefined;
 const selected = new Set<number>();
@@ -82,6 +83,7 @@ interface UndoState {
   chapters: UndoChapterState[];
   groups: string[];
   colours: Record<string, string>;
+  collapsed: string[];
   side: Side | undefined;
   selected: number[];
   anchor: number | null;
@@ -102,6 +104,7 @@ function captureUndo(label: string, includeTree = false): UndoState {
     })),
     groups: [...collectionGroups],
     colours: { ...groupColours },
+    collapsed: [...collapsedGroups],
     side: collectionSide,
     selected: [...selected],
     anchor: selectionAnchor,
@@ -137,6 +140,8 @@ function undoLastAction(): void {
   if (state.editedTree && state.current) state.current.tree = state.editedTree;
   collectionGroups = [...state.groups];
   groupColours = { ...state.colours };
+  collapsedGroups.clear();
+  for (const group of state.collapsed) collapsedGroups.add(group);
   collectionSide = state.side;
   selected.clear();
   for (const id of state.selected) selected.add(id);
@@ -820,6 +825,25 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
     const listed = entryListRows[i];
+    if (listed.kind === 'group') {
+      const header = mk('button', `group-header${listed.group ? '' : ' ungrouped'}`);
+      header.style.height = `${CHAPTER_ROW}px`;
+      header.dataset.listGroup = listed.group || '__ungrouped__';
+      header.dataset.groupName = listed.group;
+      header.setAttribute('aria-expanded', String(!collapsedGroups.has(listed.group || '__ungrouped__')));
+      header.setAttribute('aria-label', `${listed.group || 'Ungrouped'}, ${listed.count} ${listed.count === 1 ? 'entry' : 'entries'}`);
+      const dot = mk('span', `group-header-dot${listed.group ? '' : ' neutral'}`);
+      if (listed.group) dot.style.background = groupColours[listed.group] ?? defaultGroupColour(listed.group);
+      header.appendChild(dot);
+      const chevron = mk('span', 'group-header-chevron');
+      chevron.innerHTML = icon('chevron');
+      header.append(
+        mk('span', 'group-header-name', listed.group || 'Ungrouped'),
+        mk('span', 'group-header-count', listed.count.toLocaleString()),
+        chevron,
+      );
+      return header;
+    }
     const c = listed.chapter;
     const row = mk('div', 'crow' + (c === current ? ' current' : '') + (selected.has(c.id) ? ' selected' : ''));
     row.style.height = `${CHAPTER_ROW}px`;
@@ -852,6 +876,20 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
 });
 
 el.chapContent.addEventListener('click', (e) => {
+  const groupHeader = (e.target as HTMLElement).closest<HTMLElement>('[data-list-group]');
+  if (groupHeader) {
+    const key = groupHeader.dataset.listGroup ?? '';
+    if (collapsedGroups.has(key)) collapsedGroups.delete(key);
+    else {
+      collapsedGroups.add(key);
+      const group = key === '__ungrouped__' ? '' : key;
+      for (const chapter of chapters) if (chapter.group === group) selected.delete(chapter.id);
+      if (selectionAnchor && chapters.find((chapter) => chapter.id === selectionAnchor)?.group === group) selectionAnchor = null;
+    }
+    applyFilter();
+    requestAnimationFrame(() => el.chapContent.querySelector<HTMLElement>(`[data-list-group="${CSS.escape(key)}"]`)?.focus());
+    return;
+  }
   const hit = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
   if (!hit) return;
   const c = chapters.find((x) => x.id === Number(hit.dataset.id));
@@ -882,6 +920,7 @@ function focusEntryListRow(rowIndex: number): void {
   requestAnimationFrame(() => {
     const row = entryListRows[rowIndex];
     if (row.kind === 'chapter') el.chapContent.querySelector<HTMLElement>(`[data-id="${row.chapter.id}"]`)?.focus();
+    else el.chapContent.querySelector<HTMLElement>(`[data-list-group="${CSS.escape(row.group || '__ungrouped__')}"]`)?.focus();
   });
 }
 
@@ -1031,6 +1070,19 @@ function applyFilter(): void {
     for (const chapter of matchedChapters) {
       shown.push(chapter);
       entryListRows.push({ kind: 'chapter', chapter });
+    }
+  } else {
+    const names = ['', ...knownGroups()];
+    for (const name of names) {
+      const inGroup = matchedChapters.filter((chapter) => chapter.group === name);
+      if (!name && !inGroup.length) continue;
+      if (q && !inGroup.length) continue;
+      entryListRows.push({ kind: 'group', group: name, count: inGroup.length });
+      if (collapsedGroups.has(name || '__ungrouped__')) continue;
+      for (const chapter of inGroup) {
+        shown.push(chapter);
+        entryListRows.push({ kind: 'chapter', chapter });
+      }
     }
   }
   chapterList.setCount(entryListRows.length);
