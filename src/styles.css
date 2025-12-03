@@ -61,6 +61,7 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 #listed { flex: none; }
 
 .crow { position: relative; cursor: pointer; }
+.group-header { position: relative; display: flex; align-items: center; width: 100%; text-align: left; }
 .crow-inner { position: relative; height: 100%; display: flex; align-items: center; }
 .ctext { min-width: 0; flex: 1; }
 .cname, .cmeta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -431,6 +432,37 @@ body {
 .crow[data-group="3"] .crow-inner::after { background: var(--group-color, var(--g3)); }
 .crow[data-group="4"] .crow-inner::after { background: var(--group-color, var(--g4)); }
 
+.group-header {
+  gap: 9px;
+  margin: 2px 6px;
+  padding: 0 12px;
+  width: calc(100% - 12px);
+  border-radius: var(--r-2);
+  color: var(--ink-2);
+  background: var(--paper-2);
+  border: 1px solid transparent;
+  font: 600 var(--t2)/1.2 var(--face);
+}
+.group-header:hover { background: var(--paper-3); }
+.group-header:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.group-header-dot { flex: none; width: 8px; height: 22px; border-radius: var(--pill); }
+.group-header-dot.neutral { height: 8px; border: 1.5px solid var(--quiet); background: transparent; }
+.group-header-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-header-count { flex: none; color: var(--quiet); font-weight: 500; font-variant-numeric: tabular-nums; }
+.group-header-chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--quiet);
+  border-radius: 50%;
+  transition: transform .16s var(--ease), background .16s var(--ease), color .16s var(--ease);
+}
+.group-header-chevron .i { width: 15px; height: 15px; stroke-width: 1.8; }
+.group-header:hover .group-header-chevron { color: var(--ink); background: var(--paper); }
+.group-header[aria-expanded="false"] .group-header-chevron { transform: rotate(-90deg); }
+.group-header.ungrouped { color: var(--ink-2); }
 .crow[data-group="5"] .crow-inner::after { background: var(--group-color, var(--g5)); }
 .cname { font: 500 var(--t3)/1.3 var(--face); letter-spacing: -.01em; }
 .cmeta { margin-top: 1px; font: 400 var(--t1)/1.35 var(--face); color: var(--quiet); }
