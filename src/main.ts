@@ -1036,8 +1036,42 @@ el.chapScroll.addEventListener('keydown', (e) => {
   const command = e.ctrlKey || e.metaKey;
   if ((command || ['Delete', 'F2', 'F10', 'ContextMenu'].includes(e.key))) return;
   const finish = (): void => { e.preventDefault(); e.stopPropagation(); };
+  const headerGroup = groupHeader
+    ? (groupHeader.dataset.listGroup === '__ungrouped__' ? '' : groupHeader.dataset.listGroup ?? '')
+    : undefined;
   if (groupHeader && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
     finish(); groupHeader.click(); return;
+  }
+  if (groupHeader && command && ['a', 'c', 'x', 'v'].includes(e.key.toLowerCase())) {
+    finish();
+    if (e.key.toLowerCase() === 'v') { void pasteEntries(headerGroup); return; }
+    const members = groupMembers(headerGroup!);
+    if (e.key.toLowerCase() === 'a') selectEntries(members);
+    else copyEntries(members, e.key.toLowerCase() === 'x');
+    return;
+  }
+  if (groupHeader && e.key === 'F2' && headerGroup) {
+    finish(); renameGroupDialog(headerGroup); return;
+  }
+  if (groupHeader && e.key === 'Delete') {
+    finish();
+    if (headerGroup) deleteGroupDialog(headerGroup);
+    else { selectEntries(groupMembers('')); confirmDelete(); }
+    return;
+  }
+  if (groupHeader && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+    finish();
+    const rect = groupHeader.getBoundingClientRect();
+    openGroupContextMenu(rect.left + 18, rect.bottom + 3, headerGroup!);
+    return;
+  }
+  if (groupHeader && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+    e.preventDefault(); e.stopPropagation();
+    const key = groupHeader.dataset.listGroup ?? '';
+    const at = entryListRows.findIndex((row) => row.kind === 'group' && (row.group || '__ungrouped__') === key);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? entryListRows.length - 1 : at + (e.key === 'ArrowDown' ? 1 : -1);
+    focusEntryListRow(Math.max(0, Math.min(entryListRows.length - 1, next)));
+    return;
   }
   const hit = target.closest<HTMLElement>('[data-id]');
   const c = shown.find((chapter) => chapter.id === Number(hit?.dataset.id))
