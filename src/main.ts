@@ -890,6 +890,33 @@ function colourChooser(initial: string): { element: HTMLElement; value: () => st
   return { element: wrap, value: () => chosen };
 }
 
+function openCreateGroup(): void {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const name = input('', 'e.g. Sicilian sidelines');
+  name.required = true;
+  const colours = colourChooser(GROUP_PALETTE[knownGroups().length % GROUP_PALETTE.length]);
+  const colourField = mk('div', 'group-picker');
+  colourField.append(mk('span', 'group-picker-label', 'Colour'), colours.element);
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const create = actionButton('Create group', 'primary');
+  cancel.addEventListener('click', closeModal);
+  create.type = 'submit';
+  actions.append(cancel, create);
+  form.append(field('Group name', name), colourField, actions);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const undo = captureUndo('group creation');
+    const made = ensureGroup(name.value, colours.value());
+    if (!made) return;
+    commitUndo(undo);
+    closeModal();
+    applyFilter();
+    toast(`Created “${made}”`);
+  });
+  openModal('Create group', form);
+}
+
 const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
   rowHeight: CHAPTER_ROW,
   renderRow: (i) => {
@@ -1570,6 +1597,7 @@ el.addEntry.addEventListener('click', (e) => {
     menuItem('Import PGN…', () => el.fileInput.click(), { icon: 'file' }),
     menuItem('Paste PGN…', openPastePgn, { icon: 'clipboard' }),
     menuSep(),
+    menuItem('Create group…', openCreateGroup, { icon: 'group' }),
   ], 'right');
 });
 
