@@ -748,3 +748,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 @media (max-width: 980px) {
   #chapters-pane { box-shadow: var(--lift-3); }
 }
+
+.crow.drop-before .crow-inner { box-shadow: inset 0 2px 0 var(--ink); }
+.crow.drop-after .crow-inner { box-shadow: inset 0 -2px 0 var(--ink); }
+.crow.dragging { opacity: .4; }

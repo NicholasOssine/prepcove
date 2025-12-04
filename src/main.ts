@@ -960,6 +960,7 @@ const chapterList = new VirtualList(el.chapScroll, el.chapContent, {
     const grip = mk('span', 'drag-handle', '⠿');
     grip.title = 'Drag entry';
     grip.setAttribute('aria-label', 'Drag entry');
+    grip.draggable = true;
     grip.addEventListener('click', (event) => event.stopPropagation());
     const text = mk('div', 'ctext');
     text.appendChild(mk('div', 'cname', c.title));
@@ -1183,6 +1184,65 @@ el.chapScroll.addEventListener('contextmenu', (event) => {
   showMenuAt(event.clientX, event.clientY, [
     menuItem('Paste entries', () => void pasteEntries(), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
   ]);
+});
+
+let draggedChapterId: number | null = null;
+
+function clearDropMarks(): void {
+  for (const node of el.chapContent.querySelectorAll('.drop-before, .drop-after')) {
+    node.classList.remove('drop-before', 'drop-after');
+  }
+}
+
+function moveChapterBeside(dragged: Chapter, target: Chapter, after: boolean): void {
+  if (dragged === target) return;
+  chapters.splice(chapters.indexOf(dragged), 1);
+  const targetIndex = chapters.indexOf(target);
+  dragged.group = target.group;
+  if (dragged.group) ensureGroup(dragged.group);
+  chapters.splice(targetIndex + (after ? 1 : 0), 0, dragged);
+  applyFilter();
+}
+
+el.chapContent.addEventListener('dragstart', (event) => {
+  const handle = (event.target as HTMLElement).closest<HTMLElement>('.drag-handle');
+  const row = handle?.closest<HTMLElement>('[data-id]');
+  if (!handle || !row) return;
+  draggedChapterId = Number(row.dataset.id);
+  event.dataTransfer?.setData('text/x-pgn-entry', String(draggedChapterId));
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  row.classList.add('dragging');
+  document.body.classList.add('entry-dragging');
+});
+
+el.chapContent.addEventListener('dragover', (event) => {
+  if (draggedChapterId === null) return;
+  const row = (event.target as HTMLElement).closest<HTMLElement>('[data-id]');
+  if (!row || Number(row.dataset.id) === draggedChapterId) return;
+  event.preventDefault();
+  event.stopPropagation();
+  clearDropMarks();
+  const after = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+  row.classList.add(after ? 'drop-after' : 'drop-before');
+});
+
+el.chapContent.addEventListener('drop', (event) => {
+  if (draggedChapterId === null) return;
+  const row = (event.target as HTMLElement).closest<HTMLElement>('[data-id]');
+  const dragged = chapters.find((chapter) => chapter.id === draggedChapterId);
+  const target = chapters.find((chapter) => chapter.id === Number(row?.dataset.id));
+  if (!row || !dragged || !target) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const after = event.clientY >= row.getBoundingClientRect().top + row.offsetHeight / 2;
+  moveChapterBeside(dragged, target, after);
+  clearDropMarks();
+});
+
+el.chapContent.addEventListener('dragend', () => {
+  draggedChapterId = null;
+  clearDropMarks();
+  document.body.classList.remove('entry-dragging');
 });
 
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
