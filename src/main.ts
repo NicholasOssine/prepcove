@@ -1137,6 +1137,20 @@ el.chapContent.addEventListener('contextmenu', (e) => {
   openChapterMenu(e.clientX, e.clientY, c);
 });
 
+el.chapScroll.addEventListener('contextmenu', (event) => {
+  if ((event.target as HTMLElement).closest('[data-id]')) return;
+  event.preventDefault();
+  const header = (event.target as HTMLElement).closest<HTMLElement>('[data-list-group]');
+  if (header) {
+    const key = header.dataset.listGroup ?? '';
+    openGroupContextMenu(event.clientX, event.clientY, key === '__ungrouped__' ? '' : key);
+    return;
+  }
+  showMenuAt(event.clientX, event.clientY, [
+    menuItem('Paste entries', () => void pasteEntries(), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
+  ]);
+});
+
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
 
 let hasGroups = false;
@@ -1334,6 +1348,57 @@ async function pasteEntries(destinationGroup?: string): Promise<void> {
   applyFilter();
   openChapter(made[0]);
   toast(`${made.length.toLocaleString()} ${made.length === 1 ? 'entry' : 'entries'} pasted`);
+}
+
+function groupMembers(group: string): Chapter[] {
+  return chapters.filter((chapter) => chapter.group === group);
+}
+
+function selectEntries(entries: Chapter[]): void {
+  selected.clear();
+  for (const chapter of entries) selected.add(chapter.id);
+  selectionAnchor = entries[0]?.id ?? null;
+  updateListed();
+}
+
+function openGroupContextMenu(x: number, y: number, group: string): void {
+  const members = groupMembers(group);
+  const count = members.length;
+  const label = group || 'Ungrouped';
+  const items: HTMLElement[] = [
+    menuItem(`Export ${count || ''} ${count === 1 ? 'entry' : 'entries'} as PGN`.replace('  ', ' '), () => void exportEntries(members, label), {
+      icon: 'download', disabled: !count,
+    }),
+    menuItem(`Copy ${count || ''} ${count === 1 ? 'entry' : 'entries'}`.replace('  ', ' '), () => copyEntries(members), {
+      icon: 'clipboard', shortcut: 'Ctrl+C', disabled: !count,
+    }),
+    menuItem(`Cut ${count || ''} ${count === 1 ? 'entry' : 'entries'}`.replace('  ', ' '), () => copyEntries(members, true), {
+      icon: 'scissors', shortcut: 'Ctrl+X', disabled: !count,
+    }),
+    menuItem(`Paste into ${label}`, () => void pasteEntries(group), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
+    menuSep(),
+    ...(count ? [] : []),
+    menuItem(count >= 2 ? `Merge ${count} entries…` : 'Merge entries', () => mergeSelected(members), {
+      icon: 'merge', disabled: count < 2,
+    }),
+    menuItem(count ? `Move ${count} ${count === 1 ? 'entry' : 'entries'} to group…` : 'Move entries to group…', () => addPickedToGroup(members), {
+      icon: 'group', disabled: !count,
+    }),
+  ];
+  if (group) {
+    items.push(
+      menuSep(),
+      menuItem('Rename group…', () => renameGroupDialog(group), { icon: 'pencil', shortcut: 'F2' }),
+      menuItem('Disband (keep entries)', () => disbandGroup(group), { icon: 'group' }),
+      menuItem('Delete group and entries…', () => deleteGroupDialog(group), { icon: 'trash', danger: true, shortcut: 'Delete' }),
+    );
+  } else {
+    items.push(menuSep(), menuItem(`Delete ${count} ${count === 1 ? 'entry' : 'entries'}…`, () => {
+      selectEntries(members);
+      confirmDelete();
+    }, { icon: 'trash', danger: true, disabled: !count, shortcut: 'Delete' }));
+  }
+  showMenuAt(x, y, items);
 }
 
 function openChapterMenu(x: number, y: number, context: Chapter): void {
