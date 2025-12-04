@@ -710,10 +710,23 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   font: 400 var(--t3)/1.5 var(--face);
 }
 .group-picker > input:focus { outline: none; border-color: var(--ink); }
+.colour-swatch, .colour-chooser input[type="color"] {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--line-2);
+  cursor: pointer;
+}
 
 @media (max-width: 560px) {
   .split-fields { grid-template-columns: 1fr; }
 }
+.colour-swatch.chosen { box-shadow: 0 0 0 2px var(--ink); }
+.colour-chooser input[type="color"] { overflow: hidden; background: none; }
+.colour-chooser input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
+.colour-chooser input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 
 #toast {
   max-width: min(560px, 90vw);

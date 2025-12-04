@@ -803,6 +803,8 @@ function defaultGroupColour(group: string): string {
   return HEX.test(value) ? value : '#888888';
 }
 
+const GROUP_PALETTE = ['#2f6df6', '#e0484d', '#f0a020', '#1f9d63', '#8b5cf6', '#e5559b'];
+
 function knownGroups(): string[] {
   const names = [...collectionGroups];
   for (const chapter of chapters) if (chapter.group && !names.includes(chapter.group)) names.push(chapter.group);
@@ -857,6 +859,33 @@ function groupPicker(initial = ''): GroupPicker {
   });
   if (chosen && !choices.includes(chosen)) custom.value = chosen;
   wrap.append(pills, custom);
+  sync();
+  return { element: wrap, value: () => chosen };
+}
+
+function colourChooser(initial: string): { element: HTMLElement; value: () => string } {
+  let chosen = HEX.test(initial) ? initial : GROUP_PALETTE[0];
+  const wrap = mk('div', 'colour-chooser');
+  const swatches: HTMLButtonElement[] = [];
+  const custom = document.createElement('input');
+  custom.type = 'color';
+  custom.value = chosen;
+  custom.setAttribute('aria-label', 'Custom group colour');
+  const sync = (): void => {
+    for (const swatch of swatches) swatch.classList.toggle('chosen', swatch.dataset.colour === chosen);
+    custom.value = chosen;
+  };
+  for (const colour of GROUP_PALETTE) {
+    const swatch = actionButton('', 'colour-swatch');
+    swatch.dataset.colour = colour;
+    swatch.style.background = colour;
+    swatch.setAttribute('aria-label', `Use ${colour}`);
+    swatch.addEventListener('click', () => { chosen = colour; sync(); });
+    swatches.push(swatch);
+    wrap.appendChild(swatch);
+  }
+  custom.addEventListener('input', () => { chosen = custom.value; sync(); });
+  wrap.appendChild(custom);
   sync();
   return { element: wrap, value: () => chosen };
 }
