@@ -1631,6 +1631,38 @@ el.addEntry.addEventListener('click', (e) => {
   ], 'right');
 });
 
+function renameGroupDialog(oldName: string, returnToManager = false): void {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const name = input(oldName);
+  name.required = true;
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const save = actionButton('Rename', 'primary');
+  save.type = 'submit';
+  actions.append(cancel, save);
+  form.append(field('Group name', name), actions);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const next = name.value.trim();
+    if (!next) return;
+    const conflict = knownGroups().some((group) => group !== oldName && group.toLocaleLowerCase() === next.toLocaleLowerCase());
+    if (conflict) { toast('That group already exists'); name.select(); return; }
+    rememberUndo('group rename');
+    for (const chapter of chapters) if (chapter.group === oldName) chapter.group = next;
+    collectionGroups = collectionGroups.map((group) => group === oldName ? next : group);
+    if (collapsedGroups.delete(oldName)) { collapsedGroups.add(next); }
+    if (oldName !== next && groupColours[oldName]) {
+      groupColours[next] = groupColours[oldName];
+      delete groupColours[oldName];
+      saveGroupColours();
+    }
+    applyFilter();
+    showEntryIdentity(current);
+    toast(`Group renamed to ${next}`);
+  });
+  openModal('Rename group', form);
+}
+
 function setEmpty(empty: boolean): void {
   el.welcome.hidden = !empty;
   el.moveScroll.hidden = empty;
