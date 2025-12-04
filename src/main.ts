@@ -1631,6 +1631,13 @@ el.addEntry.addEventListener('click', (e) => {
   ], 'right');
 });
 
+function forgetGroup(name: string): void {
+  collectionGroups = collectionGroups.filter((group) => group !== name);
+  collapsedGroups.delete(name);
+  delete groupColours[name];
+  saveGroupColours();
+}
+
 function renameGroupDialog(oldName: string, returnToManager = false): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const name = input(oldName);
@@ -1661,6 +1668,38 @@ function renameGroupDialog(oldName: string, returnToManager = false): void {
     toast(`Group renamed to ${next}`);
   });
   openModal('Rename group', form);
+}
+
+function disbandGroup(name: string, returnToManager = false): void {
+  rememberUndo('group disband');
+  for (const chapter of chapters) if (chapter.group === name) chapter.group = '';
+  forgetGroup(name);
+  applyFilter();
+  showEntryIdentity(current);
+  toast(`Disbanded ${name}`);
+}
+
+function deleteGroupDialog(name: string, returnToManager = false): void {
+  const members = chapters.filter((chapter) => chapter.group === name);
+  const wrap = mk('div', 'form-grid');
+  wrap.appendChild(mk('p', 'dialog-text', members.length
+    ? `Delete “${name}” and its ${members.length.toLocaleString()} ${members.length === 1 ? 'entry' : 'entries'}?`
+    : `Delete the empty group “${name}”?`));
+  const hint = mk('p', 'form-hint', 'Use Disband if you want to keep the entries.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const remove = actionButton(members.length ? 'Delete group and entries' : 'Delete group', 'danger');
+  remove.addEventListener('click', () => {
+    rememberUndo('group deletion');
+    if (members.length) removeEntries(members, false);
+    forgetGroup(name);
+    applyFilter();
+    showEntryIdentity(current);
+    toast(`Deleted ${name}`);
+  });
+  actions.append(cancel, remove);
+  wrap.append(hint, actions);
+  openModal('Delete group?', wrap);
 }
 
 function setEmpty(empty: boolean): void {
