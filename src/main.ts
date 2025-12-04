@@ -1344,6 +1344,7 @@ function openChapterMenu(x: number, y: number, context: Chapter): void {
   const picked = pickedChapters();
   const items: HTMLElement[] = [];
   if (picked.length === 1) items.push(menuItem('Rename…', () => renameChapter(picked[0]), { icon: 'pencil' }));
+  items.push(menuItem(picked.length === 1 ? 'Add to group…' : `Add ${picked.length} to group…`, () => addPickedToGroup(picked), { icon: 'group' }));
   items.push(menuItem(
     picked.length >= 2 ? `Merge ${picked.length}…` : 'Merge entries',
     () => mergeSelected(picked),
@@ -1381,6 +1382,33 @@ function renameChapter(chapter: Chapter): void {
     closeModal(); applyFilter(); openChapter(chapter);
   });
   openModal('Entry details', form);
+}
+
+function addPickedToGroup(picked: Chapter[]): void {
+  if (!picked.length) return;
+  const initial = picked.every((chapter) => chapter.group === picked[0].group) ? picked[0].group : '';
+  const picker = groupPicker(initial);
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const hint = mk('p', 'form-hint', picked.length === 1
+    ? 'Choose Ungrouped to move this entry out of its current group.'
+    : 'The same group will be applied to every selected entry.');
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const apply = actionButton('Apply', 'primary');
+  cancel.addEventListener('click', closeModal);
+  apply.type = 'submit';
+  actions.append(cancel, apply);
+  form.append(picker.element, hint, actions);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    rememberUndo('group assignment');
+    const group = picker.value() ? ensureGroup(picker.value()) : '';
+    for (const chapter of picked) chapter.group = group;
+    closeModal();
+    applyFilter();
+    showEntryIdentity(current);
+  });
+  openModal(picked.length === 1 ? 'Add to group' : `Group ${picked.length} entries`, form);
 }
 
 function mergeSelected(picked: Chapter[]): void {
