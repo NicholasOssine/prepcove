@@ -22,7 +22,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
-import { advanceSelection } from './entry-actions.js';
+import { advanceSelection, moveEntriesBeside, moveEntriesToGroup } from './entry-actions.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -1185,6 +1185,24 @@ el.chapScroll.addEventListener('contextmenu', (event) => {
     menuItem('Paste entries', () => void pasteEntries(), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
   ]);
 });
+
+function moveChaptersBeside(ids: number[], target: Chapter, after: boolean): void {
+  const undo = captureUndo('entry move');
+  if (!moveEntriesBeside(chapters, new Set(ids), target.id, after)) return;
+  commitUndo(undo);
+  if (target.group) ensureGroup(target.group);
+  applyFilter();
+  showEntryIdentity(current);
+}
+
+function moveChaptersToGroup(ids: number[], group: string): void {
+  const undo = captureUndo('group assignment');
+  const chosen = group ? ensureGroup(group) : '';
+  if (!moveEntriesToGroup(chapters, new Set(ids), chosen)) return;
+  commitUndo(undo);
+  applyFilter();
+  showEntryIdentity(current);
+}
 
 let draggedChapterId: number | null = null;
 
