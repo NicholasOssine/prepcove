@@ -404,6 +404,10 @@ body {
 
 #list-bar { gap: 10px; padding: 0 24px 8px; font: 500 var(--t1)/1.4 var(--face); color: var(--quiet); }
 #section-name { font-weight: 600; color: var(--ink-2); }
+.group-drop.drop-on, .group-header.drop-on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
 
 #chapters-scroll { padding: 0 8px 10px; }
 #chapters-scroll:focus { outline: none; }
@@ -422,6 +426,11 @@ body {
 .crow.current .cmeta { color: color-mix(in srgb, var(--on-accent) 62%, transparent); }
 .crow:hover .drag-handle, .crow:focus-within .drag-handle, body.entry-dragging .drag-handle { opacity: 1; }
 .crow.current .drag-handle { color: color-mix(in srgb, var(--on-accent) 60%, transparent); }
+.crow.drop-merge .crow-inner { box-shadow: inset 0 0 0 2px var(--ink); background: var(--paper-3); }
+.crow.current.drop-merge .crow-inner {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--on-accent);
+}
 .crow.grouped .crow-inner { padding-left: 32px; }
 .crow.grouped .drag-handle { left: 14px; }
 .crow.grouped .crow-inner::after {

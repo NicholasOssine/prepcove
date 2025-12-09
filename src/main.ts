@@ -22,7 +22,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
-import { advanceSelection, moveEntriesBeside, moveEntriesToGroup } from './entry-actions.js';
+import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup } from './entry-actions.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -30,6 +30,7 @@ const el = {
   filter: $<HTMLInputElement>('chapter-filter'),
   addEntry: $('add-entry'),
   listBar: $('list-bar'), sectionName: $('section-name'), listed: $('listed'),
+  groupDock: $('group-dock'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
@@ -1185,6 +1186,13 @@ el.chapScroll.addEventListener('contextmenu', (event) => {
   ]);
 });
 
+function clearDropMarks(): void {
+  for (const node of el.chapContent.querySelectorAll('.drop-before, .drop-after, .drop-merge')) {
+    node.classList.remove('drop-before', 'drop-after', 'drop-merge');
+  }
+  for (const node of el.groupDock.querySelectorAll('.drop-on')) node.classList.remove('drop-on');
+}
+
 function moveChaptersBeside(ids: number[], target: Chapter, after: boolean): void {
   const undo = captureUndo('entry move');
   if (!moveEntriesBeside(chapters, new Set(ids), target.id, after)) return;
@@ -1202,6 +1210,34 @@ function moveChaptersToGroup(ids: number[], group: string): void {
   applyFilter();
   showEntryIdentity(current);
 }
+
+interface EntryPointerDrag {
+  ids: number[];
+  active: boolean;
+}
+
+let entryPointerDrag: EntryPointerDrag | null = null;
+
+function markDraggedRows(): void {
+  if (!entryPointerDrag?.active) return;
+  for (const id of entryPointerDrag.ids) {
+    el.chapContent.querySelector<HTMLElement>(`[data-id="${id}"]`)?.classList.add('dragging');
+  }
+}
+
+el.chapContent.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return;
+  const handle = (event.target as HTMLElement).closest<HTMLElement>('.drag-handle');
+  const row = handle?.closest<HTMLElement>('[data-id]');
+  if (!handle || !row) return;
+  event.preventDefault();
+  const pickedId = Number(row.dataset.id);
+  entryPointerDrag = {
+    ids: draggedIds(chapters, pickedId, selected),
+    active: false,
+  };
+  handle.setPointerCapture(event.pointerId);
+});
 
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
 
