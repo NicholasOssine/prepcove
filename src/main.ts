@@ -2082,7 +2082,19 @@ function openGroupColours(): void {
         renderGroupDock();
       });
       picker.addEventListener('change', () => { if (colourUndo) commitUndo(colourUndo); colourUndo = null; });
-      row.append(handle, picker, mk('span', 'group-name', name));
+      const more = actionButton('•••', 'group-more');
+      more.setAttribute('aria-label', `Actions for ${name}`);
+      more.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const rect = more.getBoundingClientRect();
+        showMenuAt(rect.right, rect.bottom + 5, [
+          menuItem('Rename…', () => renameGroupDialog(name, true), { icon: 'pencil' }),
+          menuItem('Disband (keep entries)', () => disbandGroup(name, true), { icon: 'group' }),
+          menuSep(),
+          menuItem('Delete with entries…', () => deleteGroupDialog(name, true), { icon: 'trash', danger: true }),
+        ], 'right');
+      });
+      row.append(handle, picker, mk('span', 'group-name', name), more);
       out.push(row);
     }
     const foot = mk('div', 'group-reset');

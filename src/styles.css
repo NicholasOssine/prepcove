@@ -840,6 +840,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .group-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
 .group-row input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
 .group-row .btn { padding: 5px 12px; font-size: var(--t1); }
+.group-row .group-more { flex: none; min-width: 38px; padding-inline: 9px; letter-spacing: 1px; }
 
 .group-picker { gap: 7px; }
 .group-picker-label { color: var(--quiet); font: 500 var(--t1)/1.35 var(--face); }
