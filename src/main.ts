@@ -1186,6 +1186,8 @@ el.chapScroll.addEventListener('contextmenu', (event) => {
   ]);
 });
 
+let draggedChapterIds: number[] = [];
+
 function clearDropMarks(): void {
   for (const node of el.chapContent.querySelectorAll('.drop-before, .drop-after, .drop-merge')) {
     node.classList.remove('drop-before', 'drop-after', 'drop-merge');
@@ -1211,9 +1213,27 @@ function moveChaptersToGroup(ids: number[], group: string): void {
   showEntryIdentity(current);
 }
 
+type RowDrop = 'before' | 'merge' | 'after';
+
+function rowDropIntent(clientY: number, row: HTMLElement): RowDrop {
+  const ratio = (clientY - row.getBoundingClientRect().top) / Math.max(1, row.offsetHeight);
+  if (draggedChapterIds.length === 1 && ratio >= .22 && ratio <= .78) return 'merge';
+  return ratio < .5 ? 'before' : 'after';
+}
+
+type EntryPointerDrop =
+  | { kind: 'row'; target: Chapter; intent: RowDrop }
+  | { kind: 'group'; group: string };
+
 interface EntryPointerDrag {
+  pointerId: number;
+  handle: HTMLElement;
+  pickedId: number;
   ids: number[];
+  startX: number;
+  startY: number;
   active: boolean;
+  drop: EntryPointerDrop | null;
 }
 
 let entryPointerDrag: EntryPointerDrag | null = null;
@@ -1225,6 +1245,24 @@ function markDraggedRows(): void {
   }
 }
 
+function finishEntryPointerDrag(cancelled: boolean): void {
+  const drag = entryPointerDrag;
+  if (!drag) return;
+  entryPointerDrag = null;
+  draggedChapterIds = [];
+  clearDropMarks();
+  for (const node of el.chapContent.querySelectorAll('.dragging')) node.classList.remove('dragging');
+  document.body.classList.remove('entry-dragging');
+  try { if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId); }
+  catch {}
+  if (!drag.active || cancelled || !drag.drop) { if (drag.active) updateListed(); return; }
+
+  if (drag.drop.kind === 'group') {
+    moveChaptersToGroup(drag.ids, drag.drop.group);
+    return;
+  }
+}
+
 el.chapContent.addEventListener('pointerdown', (event) => {
   if (event.button !== 0) return;
   const handle = (event.target as HTMLElement).closest<HTMLElement>('.drag-handle');
@@ -1233,10 +1271,54 @@ el.chapContent.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   const pickedId = Number(row.dataset.id);
   entryPointerDrag = {
+    pointerId: event.pointerId, handle, pickedId,
     ids: draggedIds(chapters, pickedId, selected),
-    active: false,
+    startX: event.clientX, startY: event.clientY, active: false, drop: null,
   };
   handle.setPointerCapture(event.pointerId);
+});
+
+el.chapContent.addEventListener('pointermove', (event) => {
+  const drag = entryPointerDrag;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+  event.preventDefault();
+  if (!drag.active) {
+    drag.active = true;
+    draggedChapterIds = drag.ids;
+    if (!selected.has(drag.pickedId)) {
+      selected.clear(); selected.add(drag.pickedId); selectionAnchor = drag.pickedId;
+    }
+    document.body.classList.add('entry-dragging');
+  }
+
+  const scrollBox = el.chapScroll.getBoundingClientRect();
+  if (event.clientY < scrollBox.top + 28) el.chapScroll.scrollTop -= 18;
+  else if (event.clientY > scrollBox.bottom - 28) el.chapScroll.scrollTop += 18;
+
+  clearDropMarks();
+  markDraggedRows();
+  drag.drop = null;
+  const underPointer = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+  const groupTarget = underPointer?.closest<HTMLElement>('[data-group-name]');
+  if (groupTarget && (el.groupDock.contains(groupTarget) || groupTarget.matches('.group-header'))) {
+    groupTarget.classList.add('drop-on');
+    drag.drop = { kind: 'group', group: groupTarget.dataset.groupName ?? '' };
+    return;
+  }
+  const row = underPointer?.closest<HTMLElement>('[data-id]');
+  const target = chapters.find((chapter) => chapter.id === Number(row?.dataset.id));
+  if (!row || !target || drag.ids.includes(target.id)) return;
+  const intent = rowDropIntent(event.clientY, row);
+  row.classList.add(`drop-${intent}`);
+  drag.drop = { kind: 'row', target, intent };
+});
+
+el.chapContent.addEventListener('pointerup', (event) => {
+  if (entryPointerDrag?.pointerId === event.pointerId) finishEntryPointerDrag(false);
+});
+el.chapContent.addEventListener('pointercancel', (event) => {
+  if (entryPointerDrag?.pointerId === event.pointerId) finishEntryPointerDrag(true);
 });
 
 const narrow = (): boolean => window.matchMedia('(max-width: 980px)').matches;
