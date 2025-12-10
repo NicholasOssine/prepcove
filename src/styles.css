@@ -206,6 +206,7 @@ body.entry-dragging #group-dock { display: flex; }
 }
 .group-row input[type="color"] { flex: none; padding: 0; cursor: pointer; background: none; }
 .group-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.group-drag-handle { flex: none; cursor: grab; user-select: none; touch-action: none; }
 
 .group-picker { display: grid; }
 .group-pills, .colour-chooser { display: flex; flex-wrap: wrap; align-items: center; }
@@ -795,7 +796,29 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   background: var(--paper-2);
   overflow: hidden;
 }
+.group-drag-handle {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 30px;
+  color: var(--quiet);
+  font: 600 16px/1 var(--face);
+  border-radius: var(--r-1);
+}
+.group-drag-handle:hover { color: var(--ink); background: var(--paper-3); }
+.group-drag-handle:active { cursor: grabbing; }
 .group-row.dragging { opacity: .4; }
+.group-row.group-drop-before::before, .group-row.group-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: var(--pill);
+  background: var(--ink);
+}
+.group-row.group-drop-before::before { top: -4px; }
+.group-row.group-drop-after::after { bottom: -4px; }
 .group-row .group-name {
   flex: 1;
   min-width: 0;

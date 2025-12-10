@@ -22,7 +22,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
-import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup } from './entry-actions.js';
+import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -1989,11 +1989,83 @@ function openGroupColours(): void {
   collectionGroups = [...names];
   const wrap = mk('div', 'group-colours');
 
+  interface GroupPointerDrag {
+    pointerId: number;
+    handle: HTMLElement;
+    row: HTMLElement;
+    name: string;
+    startY: number;
+    active: boolean;
+    target: string;
+    after: boolean;
+  }
+  let groupDrag: GroupPointerDrag | null = null;
+
+  const clearGroupDrop = (): void => {
+    for (const node of wrap.querySelectorAll('.group-drop-before, .group-drop-after, .dragging')) {
+      node.classList.remove('group-drop-before', 'group-drop-after', 'dragging');
+    }
+  };
+
+  const finishGroupDrag = (cancelled: boolean): void => {
+    const drag = groupDrag;
+    if (!drag) return;
+    groupDrag = null;
+    try { if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId); }
+    catch {}
+    clearGroupDrop();
+    if (cancelled || !drag.active || !drag.target) return;
+    const undo = captureUndo('group reorder');
+    if (moveGroup(names, drag.name, drag.target, drag.after)) {
+      commitUndo(undo);
+      collectionGroups = [...names];
+      applyFilter();
+      wrap.replaceChildren(...rows());
+    }
+  };
+
   function rows(): HTMLElement[] {
     const out: HTMLElement[] = [mk('p', '', 'Drag groups into the order you want. The stripe beside each entry uses its colour.')];
     for (const name of names) {
       const row = mk('div', 'group-row');
       row.dataset.groupName = name;
+      const handle = mk('span', 'group-drag-handle', '⠿');
+      handle.title = `Drag ${name}`;
+      handle.setAttribute('role', 'button');
+      handle.setAttribute('aria-label', `Drag ${name}`);
+      handle.tabIndex = 0;
+      handle.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        groupDrag = {
+          pointerId: event.pointerId, handle, row, name,
+          startY: event.clientY, active: false, target: '', after: false,
+        };
+        handle.setPointerCapture(event.pointerId);
+      });
+      handle.addEventListener('pointermove', (event) => {
+        const drag = groupDrag;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        if (!drag.active && Math.abs(event.clientY - drag.startY) < 5) return;
+        event.preventDefault();
+        drag.active = true;
+        clearGroupDrop();
+        drag.row.classList.add('dragging');
+        drag.target = '';
+        const underPointer = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+        const targetRow = underPointer?.closest<HTMLElement>('.group-row');
+        const target = targetRow?.dataset.groupName ?? '';
+        if (!targetRow || !target || target === drag.name || !wrap.contains(targetRow)) return;
+        drag.target = target;
+        drag.after = event.clientY >= targetRow.getBoundingClientRect().top + targetRow.offsetHeight / 2;
+        targetRow.classList.add(drag.after ? 'group-drop-after' : 'group-drop-before');
+      });
+      handle.addEventListener('pointerup', (event) => {
+        if (groupDrag?.pointerId === event.pointerId) finishGroupDrag(false);
+      });
+      handle.addEventListener('pointercancel', (event) => {
+        if (groupDrag?.pointerId === event.pointerId) finishGroupDrag(true);
+      });
       const picker = document.createElement('input');
       picker.type = 'color';
       picker.value = groupColours[name] ?? defaultGroupColour(name);
@@ -2010,7 +2082,7 @@ function openGroupColours(): void {
         renderGroupDock();
       });
       picker.addEventListener('change', () => { if (colourUndo) commitUndo(colourUndo); colourUndo = null; });
-      row.append(picker, mk('span', 'group-name', name));
+      row.append(handle, picker, mk('span', 'group-name', name));
       out.push(row);
     }
     const foot = mk('div', 'group-reset');
