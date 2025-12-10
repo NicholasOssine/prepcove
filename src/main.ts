@@ -1348,6 +1348,27 @@ const emptyNote = mk('div', 'list-empty');
 emptyNote.hidden = true;
 el.chapScroll.appendChild(emptyNote);
 
+function renderGroupDock(): void {
+  const groups = knownGroups();
+  el.groupDock.hidden = !groups.length;
+  if (!groups.length) { el.groupDock.replaceChildren(); return; }
+  const frag = document.createDocumentFragment();
+  for (const name of ['', ...groups]) {
+    const button = actionButton(name || 'Ungrouped', 'group-drop');
+    button.dataset.groupName = name;
+    if (name) button.style.setProperty('--chip-color', groupColours[name] ?? defaultGroupColour(name));
+    button.title = name ? `Move entries to ${name}` : 'Remove entries from their group';
+    button.addEventListener('click', () => {
+      collapsedGroups.delete(name || '__ungrouped__');
+      applyFilter();
+      const index = shown.findIndex((chapter) => (chapter.group || '') === name);
+      if (index >= 0) focusChapter(index);
+    });
+    frag.appendChild(button);
+  }
+  el.groupDock.replaceChildren(frag);
+}
+
 function applyFilter(): void {
   const q = el.filter.value.trim().toLowerCase();
   groupOrder.clear();
@@ -1387,6 +1408,7 @@ function applyFilter(): void {
   }
   chapterList.setCount(entryListRows.length);
   updateListed();
+  renderGroupDock();
   syncSectionBar();
 }
 el.filter.addEventListener('input', applyFilter);
