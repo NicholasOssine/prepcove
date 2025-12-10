@@ -61,6 +61,7 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 #section-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #section-name:empty { display: none; }
 #listed { flex: none; }
+body.entry-dragging #group-dock { display: flex; }
 
 .crow { position: relative; cursor: pointer; }
 .group-header { position: relative; display: flex; align-items: center; width: 100%; text-align: left; }
@@ -69,6 +70,8 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 .cname, .cmeta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmeta:empty { display: none; }
 .pick-mark { flex: none; display: grid; place-items: center; }
+.drag-handle { flex: none; cursor: grab; user-select: none; }
+.drag-handle:active { cursor: grabbing; }
 
 #board-bar { display: flex; align-items: center; flex: none; }
 #game-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -424,12 +427,52 @@ body {
 .crow.current .crow-inner { background: var(--accent); }
 .crow.current .cname { color: var(--on-accent); }
 .crow.current .cmeta { color: color-mix(in srgb, var(--on-accent) 62%, transparent); }
+.drag-handle {
+  position: absolute;
+  left: 1px;
+  width: 17px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--quiet);
+  opacity: 0;
+  touch-action: none;
+  font: 600 16px/1 var(--face);
+  transition: opacity .14s var(--ease), color .14s var(--ease);
+}
 .crow:hover .drag-handle, .crow:focus-within .drag-handle, body.entry-dragging .drag-handle { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  .drag-handle { opacity: 1; }
+}
 .crow.current .drag-handle { color: color-mix(in srgb, var(--on-accent) 60%, transparent); }
+.crow.dragging { opacity: .35; }
+.crow.drop-before::before, .crow.drop-after::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: var(--pill);
+  background: var(--ink);
+}
+.crow.drop-before::before { top: 0; }
+.crow.drop-after::after { bottom: 0; }
 .crow.drop-merge .crow-inner { box-shadow: inset 0 0 0 2px var(--ink); background: var(--paper-3); }
 .crow.current.drop-merge .crow-inner {
   background: var(--accent);
   box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--on-accent);
+}
+.crow.drop-merge .crow-inner::before {
+  content: 'Merge?';
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  padding: 4px 9px;
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 600 var(--t1)/1 var(--face);
 }
 .crow.grouped .crow-inner { padding-left: 32px; }
 .crow.grouped .drag-handle { left: 14px; }
