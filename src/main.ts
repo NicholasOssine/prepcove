@@ -1221,6 +1221,20 @@ function rowDropIntent(clientY: number, row: HTMLElement): RowDrop {
   return ratio < .5 ? 'before' : 'after';
 }
 
+function proposeDropMerge(dragged: Chapter, target: Chapter): void {
+  const picked = [dragged, target].sort((a, b) => chapters.indexOf(a) - chapters.indexOf(b));
+  const wrap = mk('div', 'form-grid merge-proposal');
+  wrap.appendChild(mk('p', 'dialog-text', `“${dragged.title}” and “${target.title}” will become one entry.`));
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const review = actionButton('Review merge', 'primary');
+  cancel.addEventListener('click', closeModal);
+  review.addEventListener('click', () => { closeModal(); mergeSelected(picked); });
+  actions.append(cancel, review);
+  wrap.appendChild(actions);
+  openModal('Merge entries', wrap);
+}
+
 type EntryPointerDrop =
   | { kind: 'row'; target: Chapter; intent: RowDrop }
   | { kind: 'group'; group: string };
@@ -1261,6 +1275,12 @@ function finishEntryPointerDrag(cancelled: boolean): void {
     moveChaptersToGroup(drag.ids, drag.drop.group);
     return;
   }
+  const { target, intent } = drag.drop;
+  const dragged = drag.ids.length === 1
+    ? chapters.find((chapter) => chapter.id === drag.ids[0])
+    : undefined;
+  if (intent === 'merge' && dragged) proposeDropMerge(dragged, target);
+  else moveChaptersBeside(drag.ids, target, intent === 'after');
 }
 
 el.chapContent.addEventListener('pointerdown', (event) => {
