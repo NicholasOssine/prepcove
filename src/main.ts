@@ -1922,6 +1922,7 @@ function renameGroupDialog(oldName: string, returnToManager = false): void {
   const actions = mk('div', 'dialog-actions');
   const cancel = actionButton('Cancel');
   const save = actionButton('Rename', 'primary');
+  cancel.addEventListener('click', returnToManager ? openGroupColours : closeModal);
   save.type = 'submit';
   actions.append(cancel, save);
   form.append(field('Group name', name), actions);
@@ -1943,6 +1944,7 @@ function renameGroupDialog(oldName: string, returnToManager = false): void {
     applyFilter();
     showEntryIdentity(current);
     toast(`Group renamed to ${next}`);
+    if (returnToManager) openGroupColours(); else closeModal();
   });
   openModal('Rename group', form);
 }
@@ -1954,6 +1956,7 @@ function disbandGroup(name: string, returnToManager = false): void {
   applyFilter();
   showEntryIdentity(current);
   toast(`Disbanded ${name}`);
+  if (returnToManager) openGroupColours();
 }
 
 function deleteGroupDialog(name: string, returnToManager = false): void {
@@ -1966,6 +1969,7 @@ function deleteGroupDialog(name: string, returnToManager = false): void {
   const actions = mk('div', 'dialog-actions');
   const cancel = actionButton('Cancel');
   const remove = actionButton(members.length ? 'Delete group and entries' : 'Delete group', 'danger');
+  cancel.addEventListener('click', returnToManager ? openGroupColours : closeModal);
   remove.addEventListener('click', () => {
     rememberUndo('group deletion');
     if (members.length) removeEntries(members, false);
@@ -1973,10 +1977,51 @@ function deleteGroupDialog(name: string, returnToManager = false): void {
     applyFilter();
     showEntryIdentity(current);
     toast(`Deleted ${name}`);
+    if (returnToManager) openGroupColours(); else closeModal();
   });
   actions.append(cancel, remove);
   wrap.append(hint, actions);
   openModal('Delete group?', wrap);
+}
+
+function openGroupColours(): void {
+  let names = knownGroups();
+  collectionGroups = [...names];
+  const wrap = mk('div', 'group-colours');
+
+  function rows(): HTMLElement[] {
+    const out: HTMLElement[] = [mk('p', '', 'Drag groups into the order you want. The stripe beside each entry uses its colour.')];
+    for (const name of names) {
+      const row = mk('div', 'group-row');
+      row.dataset.groupName = name;
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.value = groupColours[name] ?? defaultGroupColour(name);
+      picker.setAttribute('aria-label', `Colour for ${name}`);
+      let colourUndo: UndoState | null = null;
+      const captureColourUndo = () => { if (!colourUndo) colourUndo = captureUndo('group colour'); };
+      picker.addEventListener('pointerdown', captureColourUndo);
+      picker.addEventListener('keydown', captureColourUndo);
+      picker.addEventListener('input', () => {
+        captureColourUndo();
+        groupColours[name] = picker.value;
+        saveGroupColours();
+        chapterList.refresh();
+        renderGroupDock();
+      });
+      picker.addEventListener('change', () => { if (colourUndo) commitUndo(colourUndo); colourUndo = null; });
+      row.append(picker, mk('span', 'group-name', name));
+      out.push(row);
+    }
+    const foot = mk('div', 'group-reset');
+    out.push(foot);
+    return out;
+  }
+
+  wrap.replaceChildren(...(names.length
+    ? rows()
+    : [mk('p', 'dialog-text', 'Give an entry a group and its colour appears here.')]));
+  openModal('Manage groups', wrap);
 }
 
 function setEmpty(empty: boolean): void {
