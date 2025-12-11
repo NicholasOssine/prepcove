@@ -1,0 +1,48 @@
+const sources = import.meta.glob('./styles/skin-*.css', {
+  query: '?inline', import: 'default', eager: true,
+}) as Record<string, string>;
+
+export interface Skin {
+  id: string;
+  name: string;
+  note: string;
+  swatch: [string, string, string];
+}
+
+export const SKINS: Skin[] = [
+  {
+    id: 'pebble',
+    name: 'Pebble',
+    note: 'Black and white, nothing square.',
+    swatch: ['#ffffff', '#000000', '#c3cfe7'],
+  },
+];
+
+const KEY = 'prepcove-skin';
+const DEFAULT = 'pebble';
+
+const cssFor = (id: string): string | undefined => sources[`./styles/skin-${id}.css`];
+
+const isKnown = (id: string | null): id is string => !!id && SKINS.some((s) => s.id === id);
+
+let active = DEFAULT;
+
+const tag = document.createElement('style');
+tag.id = 'skin';
+document.head.appendChild(tag);
+
+export const currentSkin = (): string => active;
+
+export function applySkin(id: string, remember = true): void {
+  active = id;
+  tag.textContent = cssFor(id) ?? '';
+  document.documentElement.dataset.skin = id;
+  if (!remember) return;
+  try { localStorage.setItem(KEY, id); } catch { }
+}
+
+export function restoreSkin(): void {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(KEY); } catch { }
+  applySkin(isKnown(saved) ? saved : DEFAULT, false);
+}

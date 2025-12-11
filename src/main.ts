@@ -22,7 +22,10 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
+import { restoreSkin } from './skins.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
+
+restoreSkin();
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
