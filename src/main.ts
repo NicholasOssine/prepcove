@@ -22,7 +22,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
-import { restoreSkin } from './skins.js';
+import { SKINS, applySkin, currentSkin, restoreSkin } from './skins.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 
 restoreSkin();
@@ -1899,6 +1899,33 @@ document.addEventListener('drop', (e) => {
 el.welcomeNew.addEventListener('click', openNewChapter);
 el.welcomePaste.addEventListener('click', openPastePgn);
 
+function openAppearance(): void {
+  const body = mk('div');
+  const wrap = mk('div', 'skin-list');
+  for (const skin of SKINS) {
+    const row = rowButton(`skin-row${skin.id === currentSkin() ? ' current' : ''}`);
+    const swatch = mk('span', 'skin-swatch');
+    for (const colour of skin.swatch) {
+      const band = mk('i');
+      band.style.background = colour;
+      swatch.appendChild(band);
+    }
+    const text = mk('span', 'skin-text');
+    text.append(mk('strong', '', skin.name), mk('small', '', skin.note));
+    row.append(swatch, text);
+    row.addEventListener('click', () => {
+      applySkin(skin.id);
+      for (const other of wrap.querySelectorAll('.skin-row')) other.classList.remove('current');
+      row.classList.add('current');
+      chapterList.refresh();
+      requestAnimationFrame(sizeBoard);
+    });
+    wrap.appendChild(row);
+  }
+  body.appendChild(wrap);
+  openModal('Appearance', body);
+}
+
 el.addEntry.addEventListener('click', (e) => {
   e.stopPropagation();
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1908,6 +1935,7 @@ el.addEntry.addEventListener('click', (e) => {
     menuItem('Paste PGN…', openPastePgn, { icon: 'clipboard' }),
     menuSep(),
     menuItem('Create group…', openCreateGroup, { icon: 'group' }),
+    menuItem('Appearance…', openAppearance, { icon: 'side' }),
   ], 'right');
 });
 
