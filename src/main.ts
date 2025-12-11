@@ -2097,7 +2097,17 @@ function openGroupColours(): void {
       row.append(handle, picker, mk('span', 'group-name', name), more);
       out.push(row);
     }
+    const reset = actionButton('Use the default colours');
+    reset.addEventListener('click', () => {
+      rememberUndo('group colour reset');
+      groupColours = {};
+      saveGroupColours();
+      chapterList.refresh();
+      renderGroupDock();
+      wrap.replaceChildren(...rows());
+    });
     const foot = mk('div', 'group-reset');
+    foot.appendChild(reset);
     out.push(foot);
     return out;
   }

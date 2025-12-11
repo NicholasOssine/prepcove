@@ -206,6 +206,7 @@ body.entry-dragging #group-dock { display: flex; }
 }
 .group-row input[type="color"] { flex: none; padding: 0; cursor: pointer; background: none; }
 .group-row input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+.group-reset { display: flex; justify-content: flex-start; }
 .group-drag-handle { flex: none; cursor: grab; user-select: none; touch-action: none; }
 
 .group-picker { display: grid; }
