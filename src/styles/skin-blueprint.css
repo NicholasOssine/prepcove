@@ -1,0 +1,69 @@
+:root {
+  color-scheme: light;
+  --field: #fbfaf6;
+  --field-2: #f2eee4;
+  --sheet: #ffffff;
+  --grid: #ece5d7;
+  --line: #a4937a;
+  --line-2: #6d5f4a;
+  --ink: #33291d;
+  --ink-2: #5c5040;
+  --quiet: #8b7d68;
+  --mark: #1e6f8f;
+  --mark-2: #145a76;
+  --mark-wash: #dfeef4;
+  --on-mark: #ffffff;
+  --alarm: #a8442a;
+
+  --g0: #1e6f8f; --g1: #a8442a; --g2: #7a6a2e;
+  --g3: #3f6b4c; --g4: #6a4a72; --g5: #4a5a6b;
+  --sq-light: #f6f2e9; --sq-dark: #dbd1be; --sq-coord: #8b7d68;
+
+  --mono: "Chivo Mono Variable", "Chivo Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text: "Chivo Variable", "Chivo", system-ui, sans-serif;
+  --t1: 10.5px; --t2: 12px; --t3: 13px; --t4: 14.5px; --t5: 17px; --t6: 23px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --field: #0d2840;
+    --field-2: #10304f;
+    --sheet: #123859;
+    --grid: #16405f;
+    --line: #4b83ab;
+    --line-2: #6ea6cc;
+    --ink: #e3eef6;
+    --ink-2: #b6d2e4;
+    --quiet: #7ba3bf;
+    --mark: #f0b429;
+    --mark-2: #ffc94d;
+    --mark-wash: #1c4666;
+    --on-mark: #0d2840;
+    --alarm: #ff8a73;
+
+    --g0: #f0b429; --g1: #ff8a73; --g2: #8fd3c1;
+    --g3: #9db8ff; --g4: #e39dd6; --g5: #cfe0ec;
+    --sq-light: #427aa3; --sq-dark: #2d5c85; --sq-coord: #d8ebf7;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --field: #0d2840;
+  --field-2: #10304f;
+  --sheet: #123859;
+  --grid: #16405f;
+  --line: #4b83ab;
+  --line-2: #6ea6cc;
+  --ink: #e3eef6;
+  --ink-2: #b6d2e4;
+  --quiet: #7ba3bf;
+  --mark: #f0b429;
+  --mark-2: #ffc94d;
+  --mark-wash: #1c4666;
+  --on-mark: #0d2840;
+  --alarm: #ff8a73;
+
+  --g0: #f0b429; --g1: #ff8a73; --g2: #8fd3c1;
+  --g3: #9db8ff; --g4: #e39dd6; --g5: #cfe0ec;
+  --sq-light: #427aa3; --sq-dark: #2d5c85; --sq-coord: #d8ebf7;
+}

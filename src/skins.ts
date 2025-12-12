@@ -16,6 +16,12 @@ export const SKINS: Skin[] = [
     note: 'Black and white, nothing square.',
     swatch: ['#ffffff', '#000000', '#c3cfe7'],
   },
+  {
+    id: 'blueprint',
+    name: 'Blueprint',
+    note: 'Cyanotype at night, whiteprint by day. All line, no fill.',
+    swatch: ['#0d2840', '#5e9cc9', '#f0b429'],
+  },
 ];
 
 const KEY = 'prepcove-skin';
