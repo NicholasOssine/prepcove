@@ -28,6 +28,12 @@ export const SKINS: Skin[] = [
     note: 'Cobalt on white, ruled like a reference volume.',
     swatch: ['#ffffff', '#1035a6', '#101014'],
   },
+  {
+    id: 'riso',
+    name: 'Riso',
+    note: 'Two-colour poster print: blue, fluorescent pink, no greys.',
+    swatch: ['#f2f0e6', '#0b4fa2', '#ff4b8b'],
+  },
 ];
 
 const KEY = 'prepcove-skin';
