@@ -23,7 +23,7 @@ import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
-import { getSource, listWorkspaces, storeSource, storeWorkspace } from './storage.js';
+import { getSource, listWorkspaces, storeSource, storeWorkspace, type StoredChapter } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -164,6 +164,7 @@ function undoLastAction(): void {
     if (nav && state.navNode > 0 && tree?.pathTo(state.navNode)[0] === 0) nav.goTo(state.navNode);
     render();
   } else clearViewer();
+  schedulePersist();
   toast(`Undid ${state.label}`);
 }
 
@@ -332,6 +333,7 @@ function playMove(
     revealedPath = new Set(nav.path);
     renderMoveList(nav.root);
     render();
+    schedulePersist();
   }
   return true;
 }
@@ -625,6 +627,7 @@ function commitTreeEdit(message: string): void {
   revealedPath = nav ? new Set(nav.path) : new Set();
   if (nav) renderMoveList(nav.root);
   render();
+  schedulePersist();
   toast(message);
 }
 
@@ -780,7 +783,7 @@ function openSplitDialog(node: number): void {
     selected.clear();
     for (const chapter of made) selected.add(chapter.id);
     selectionAnchor = made[0].id;
-    closeModal(); applyFilter(); openChapter(made[0]);
+    closeModal(); applyFilter(); openChapter(made[0]); schedulePersist();
     toast(`Split into ${made.length} entries`);
   });
   openModal('Split continuations', form);
@@ -923,6 +926,7 @@ function openCreateGroup(): void {
     commitUndo(undo);
     closeModal();
     applyFilter();
+    schedulePersist();
     toast(`Created “${made}”`);
   });
   openModal('Create group', form);
@@ -1212,6 +1216,7 @@ function moveChaptersBeside(ids: number[], target: Chapter, after: boolean): voi
   if (target.group) ensureGroup(target.group);
   applyFilter();
   showEntryIdentity(current);
+  schedulePersist();
 }
 
 function moveChaptersToGroup(ids: number[], group: string): void {
@@ -1221,6 +1226,7 @@ function moveChaptersToGroup(ids: number[], group: string): void {
   commitUndo(undo);
   applyFilter();
   showEntryIdentity(current);
+  schedulePersist();
 }
 
 type RowDrop = 'before' | 'merge' | 'after';
@@ -1501,6 +1507,7 @@ function removeEntries(picked: Chapter[], recordUndo = true): void {
     const next = chapters[Math.min(first, chapters.length - 1)];
     if (next) openChapter(next); else clearViewer();
   }
+  schedulePersist();
 }
 
 function copyEntries(picked: Chapter[], cut = false): void {
@@ -1569,6 +1576,7 @@ async function pasteEntries(destinationGroup?: string): Promise<void> {
   setEmpty(false);
   applyFilter();
   openChapter(made[0]);
+  schedulePersist();
   toast(`${made.length.toLocaleString()} ${made.length === 1 ? 'entry' : 'entries'} pasted`);
 }
 
@@ -1666,7 +1674,7 @@ function renameChapter(chapter: Chapter): void {
       chapter.tree.headers.White = chapter.title;
       chapter.tree.headers.Black = chapter.subtitle;
     }
-    closeModal(); applyFilter(); openChapter(chapter);
+    closeModal(); applyFilter(); openChapter(chapter); schedulePersist();
   });
   openModal('Entry details', form);
 }
@@ -1694,6 +1702,7 @@ function addPickedToGroup(picked: Chapter[]): void {
     closeModal();
     applyFilter();
     showEntryIdentity(current);
+    schedulePersist();
   });
   openModal(picked.length === 1 ? 'Add to group' : `Group ${picked.length} entries`, form);
 }
@@ -1732,7 +1741,7 @@ function mergeSelected(picked: Chapter[]): void {
       chapters = chapters.filter((chapter) => !mergedIds.has(chapter.id));
       chapters.splice(insertAt, 0, made);
       selected.clear(); selected.add(made.id); selectionAnchor = made.id;
-      closeModal(); applyFilter(); openChapter(made);
+      closeModal(); applyFilter(); openChapter(made); schedulePersist();
       toast(`Merged into “${madeTitle}”`);
     }, 0));
   });
@@ -1810,7 +1819,7 @@ function openNewChapter(): void {
     const at = current ? chapters.indexOf(current) + 1 : chapters.length;
     chapters.splice(at, 0, made);
     selected.clear(); selected.add(made.id); selectionAnchor = made.id;
-    closeModal(); setEmpty(false); applyFilter(); openChapter(made);
+    closeModal(); setEmpty(false); applyFilter(); openChapter(made); schedulePersist();
   });
   openModal('New entry', form);
 }
@@ -1851,7 +1860,7 @@ function openPastePgn(): void {
     const at = current ? chapters.indexOf(current) + 1 : chapters.length;
     chapters.splice(at, 0, ...made);
     selected.clear(); selected.add(made[0].id); selectionAnchor = made[0].id;
-    closeModal(); setEmpty(false); applyFilter(); openChapter(made[0]);
+    closeModal(); setEmpty(false); applyFilter(); openChapter(made[0]); schedulePersist();
     if (made.length > 1) toast(`${made.length.toLocaleString()} entries added`);
   });
   openModal('Paste PGN', form);
@@ -1867,7 +1876,7 @@ async function addStoredSource(id: string): Promise<void> {
   chapters.push(...made);
   setEmpty(false); applyFilter();
   if (!current && made[0]) openChapter(made[0]);
-  closeModal();
+  schedulePersist(); closeModal();
   toast(`${made.length.toLocaleString()} entries added`);
 }
 
@@ -1891,6 +1900,7 @@ async function importFiles(files: File[]): Promise<void> {
   selected.clear(); selectionAnchor = null; el.filter.value = '';
   setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
   if (!current && chapters[0]) openChapter(chapters[0]);
+  schedulePersist();
   const size = `${(totalBytes / 1048576).toFixed(1)} MB`;
   toast(persisted
     ? `${added.toLocaleString()} entries read from ${size}`
@@ -1972,6 +1982,7 @@ function renameGroupDialog(oldName: string, returnToManager = false): void {
     }
     applyFilter();
     showEntryIdentity(current);
+    schedulePersist();
     toast(`Group renamed to ${next}`);
     if (returnToManager) openGroupColours(); else closeModal();
   });
@@ -1984,6 +1995,7 @@ function disbandGroup(name: string, returnToManager = false): void {
   forgetGroup(name);
   applyFilter();
   showEntryIdentity(current);
+  schedulePersist();
   toast(`Disbanded ${name}`);
   if (returnToManager) openGroupColours();
 }
@@ -2005,6 +2017,7 @@ function deleteGroupDialog(name: string, returnToManager = false): void {
     forgetGroup(name);
     applyFilter();
     showEntryIdentity(current);
+    schedulePersist();
     toast(`Deleted ${name}`);
     if (returnToManager) openGroupColours(); else closeModal();
   });
@@ -2049,6 +2062,7 @@ function openGroupColours(): void {
       commitUndo(undo);
       collectionGroups = [...names];
       applyFilter();
+      schedulePersist();
       wrap.replaceChildren(...rows());
     }
   };
@@ -2150,6 +2164,45 @@ function openGroupColours(): void {
 function setEmpty(empty: boolean): void {
   el.welcome.hidden = !empty;
   el.moveScroll.hidden = empty;
+}
+
+let persistTimer = 0;
+let workspaceSaveFailed = false;
+function schedulePersist(): void {
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(() => {
+    persistTimer = 0;
+    pendingWorkspaceSave = persistWorkspace();
+  }, 250);
+}
+let pendingWorkspaceSave: Promise<void> = Promise.resolve();
+
+async function persistWorkspace(reportFailure = false): Promise<void> {
+  document.dispatchEvent(new CustomEvent('prepcove:saving'));
+  const saved: StoredChapter[] = [];
+  for (const chapter of chapters) {
+    if (chapter.sourceId && chapter.entry) {
+      saved.push({});
+    } else if (chapter.entry && chapter.source) {
+      saved.push({});
+    } else {
+      saved.push({});
+    }
+  }
+  try {
+    await storeWorkspace({
+      id: collectionId, name: collectionName, createdAt: collectionCreatedAt, updatedAt: Date.now(), pinned: collectionPinned,
+    }, true);
+    workspaceSaveFailed = false;
+    document.dispatchEvent(new CustomEvent('prepcove:saved', {
+      detail: { id: collectionId, name: collectionName, entries: chapters.length },
+    }));
+  } catch {
+    workspaceSaveFailed = true;
+    toast('Could not save this collection');
+    document.dispatchEvent(new CustomEvent('prepcove:save-error'));
+    if (reportFailure) throw new Error('The current collection could not be saved. Free space or export it as PGN before making a backup.');
+  }
 }
 
 async function initializeCollections(): Promise<void> {
@@ -2307,5 +2360,6 @@ document.addEventListener('keydown', (e) => {
 
 clearViewer();
 sizeBoard();
+void navigator.storage?.persist?.();
 
 window.addEventListener('prepcove:sharing-notice', (event) => toast((event as CustomEvent<string>).detail));

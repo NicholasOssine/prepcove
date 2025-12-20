@@ -3,6 +3,8 @@ export interface StoredSourceMeta {
   addedAt: number;
 }
 
+export interface StoredChapter {}
+
 export interface StoredWorkspace {
   id: string;
   name?: string;

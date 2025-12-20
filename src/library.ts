@@ -10,6 +10,7 @@ export interface Chapter {
   side?: 'white' | 'black';
   entry?: GameIndexEntry;
   tree?: GameTree;
+  sourceId?: string;
   source?: Uint8Array;
 }
 
