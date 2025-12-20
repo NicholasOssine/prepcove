@@ -415,6 +415,8 @@ body {
 .icon-btn:hover { background: var(--paper-3); color: var(--ink); }
 .i { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
+.chev { width: 15px; height: 15px; color: var(--quiet); }
+
 .pane-tools { gap: 8px; padding: 0 14px 10px; }
 .search .i { left: 14px; width: 15px; height: 15px; color: var(--quiet); }
 #chapter-filter {

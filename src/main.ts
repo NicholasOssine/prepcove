@@ -23,11 +23,12 @@ import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
-import { getSource, storeSource } from './storage.js';
+import { getSource, listWorkspaces, storeSource, storeWorkspace } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
   fileInput: $<HTMLInputElement>('file-input'),
+  collectionName: $('collection-name'),
   filter: $<HTMLInputElement>('chapter-filter'),
   addEntry: $('add-entry'),
   listBar: $('list-bar'), sectionName: $('section-name'), listed: $('listed'),
@@ -58,6 +59,10 @@ type EntryListRow = { kind: 'group'; group: string; count: number } | { kind: 'c
 let entryListRows: EntryListRow[] = [];
 const collapsedGroups = new Set<string>();
 let collectionGroups: string[] = [];
+let collectionId = 'current';
+let collectionName = 'My collection';
+let collectionCreatedAt = Date.now();
+let collectionPinned = false;
 let collectionSide: Side | undefined;
 const selected = new Set<number>();
 let selectionAnchor: number | null = null;
@@ -86,6 +91,7 @@ interface UndoState {
   groups: string[];
   colours: Record<string, string>;
   collapsed: string[];
+  collectionName: string;
   side: Side | undefined;
   selected: number[];
   anchor: number | null;
@@ -107,6 +113,7 @@ function captureUndo(label: string, includeTree = false): UndoState {
     groups: [...collectionGroups],
     colours: { ...groupColours },
     collapsed: [...collapsedGroups],
+    collectionName,
     side: collectionSide,
     selected: [...selected],
     anchor: selectionAnchor,
@@ -144,11 +151,13 @@ function undoLastAction(): void {
   groupColours = { ...state.colours };
   collapsedGroups.clear();
   for (const group of state.collapsed) collapsedGroups.add(group);
+  collectionName = state.collectionName;
   collectionSide = state.side;
   selected.clear();
   for (const id of state.selected) selected.add(id);
   selectionAnchor = state.anchor;
   saveGroupColours();
+  void refreshCollectionPicker();
   applyFilter();
   if (state.current && chapters.includes(state.current)) {
     openChapter(state.current);
@@ -1449,7 +1458,7 @@ const rawNoteFor = (t: GameTree, n: number): string => {
   return parts.join(' ').replace(/[{}]/g, '');
 };
 
-async function exportEntries(picked: Chapter[], filename = 'PrepCove'): Promise<void> {
+async function exportEntries(picked: Chapter[], filename = collectionName): Promise<void> {
   if (!picked.length) { toast('There are no entries to export'); return; }
   toast(`Preparing ${picked.length === 1 ? picked[0].title : `${picked.length.toLocaleString()} entries`}…`);
   const parts: BlobPart[] = [];
@@ -1919,6 +1928,15 @@ el.addEntry.addEventListener('click', (e) => {
   ], 'right');
 });
 
+const ACTIVE_COLLECTION = 'pgnreader-active-collection';
+
+async function refreshCollectionPicker(): Promise<void> {
+  el.collectionName.textContent = collectionName;
+  document.dispatchEvent(new CustomEvent('prepcove:collection', {
+    detail: { id: collectionId, name: collectionName, entries: chapters.length },
+  }));
+}
+
 function forgetGroup(name: string): void {
   collectionGroups = collectionGroups.filter((group) => group !== name);
   collapsedGroups.delete(name);
@@ -2132,6 +2150,34 @@ function openGroupColours(): void {
 function setEmpty(empty: boolean): void {
   el.welcome.hidden = !empty;
   el.moveScroll.hidden = empty;
+}
+
+async function initializeCollections(): Promise<void> {
+  try {
+    let workspaces = await listWorkspaces();
+    if (!workspaces.length) {
+      const now = Date.now();
+      await storeWorkspace({ id: 'current', name: 'My collection', createdAt: now, updatedAt: now, pinned: false });
+      workspaces = await listWorkspaces();
+    }
+    const routed = location.pathname.match(/^\/workspace\/([^/]+)/)?.[1];
+    const preferred = routed ? decodeURIComponent(routed) : localStorage.getItem(ACTIVE_COLLECTION);
+    const chosen = workspaces.find((w) => w.id === preferred) ?? workspaces[0];
+    collectionId = chosen.id;
+    collectionCreatedAt = chosen.createdAt ?? chosen.updatedAt ?? Date.now();
+    collectionPinned = chosen.pinned ?? false;
+    collectionName = chosen.name || (chosen.id === 'current' ? 'My collection' : 'Untitled collection');
+    localStorage.setItem(ACTIVE_COLLECTION, collectionId);
+    await refreshCollectionPicker();
+    document.dispatchEvent(new CustomEvent('prepcove:collection-opened', { detail: { id: collectionId } }));
+    await refreshCollectionPicker();
+    document.dispatchEvent(new CustomEvent('prepcove:ready', {
+      detail: { id: collectionId, name: collectionName, entries: chapters.length },
+    }));
+  } catch {
+    clearViewer();
+    toast('Local storage is unavailable here');
+  }
 }
 
 function showEntryIdentity(c: Chapter | null): void {

@@ -1,9 +1,13 @@
 export interface StoredSourceMeta {
+  id: string;
   addedAt: number;
 }
 
 export interface StoredWorkspace {
   id: string;
+  name?: string;
+  createdAt?: number;
+  updatedAt?: number;
   openedAt?: number;
   pinned?: boolean;
 }
@@ -45,13 +49,30 @@ const done = (tx: IDBTransaction): Promise<void> => new Promise((resolve, reject
 export async function storeSource(name: string, data: ArrayBuffer): Promise<string> {
   const db = await database();
   const id = crypto.randomUUID();
-  const meta: StoredSourceMeta = { addedAt: Date.now() };
+  const meta: StoredSourceMeta = { id, addedAt: Date.now() };
   const tx = db.transaction([SOURCES, META], 'readwrite');
   tx.objectStore(SOURCES).put({ id, data });
   tx.objectStore(META).put(meta);
   await done(tx);
   db.close();
   return id;
+}
+
+export async function storeImportedCollection(
+  workspace: StoredWorkspace,
+  sources: (StoredSourceMeta & { data: ArrayBuffer })[],
+): Promise<void> {
+  const db = await database();
+  try {
+    const tx = db.transaction([WORKSPACES, SOURCES, META], 'readwrite');
+    const complete = done(tx);
+    for (const { data, ...meta } of sources) {
+      tx.objectStore(SOURCES).add({ id: meta.id, data });
+      tx.objectStore(META).add(meta);
+    }
+    tx.objectStore(WORKSPACES).add(workspace);
+    await complete;
+  } finally { db.close(); }
 }
 
 export async function getSource(id: string): Promise<ArrayBuffer | undefined> {
@@ -85,6 +106,14 @@ export async function loadWorkspace(id = 'current'): Promise<StoredWorkspace | u
   const row = await request<StoredWorkspace | undefined>(tx.objectStore(WORKSPACES).get(id));
   db.close();
   return row;
+}
+
+export async function listWorkspaces(): Promise<StoredWorkspace[]> {
+  const db = await database();
+  const tx = db.transaction(WORKSPACES, 'readonly');
+  const rows = await request<StoredWorkspace[]>(tx.objectStore(WORKSPACES).getAll());
+  db.close();
+  return rows.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
 }
 
 export async function storeWorkspace(workspace: StoredWorkspace, preserveLibraryMetadata = false): Promise<void> {
