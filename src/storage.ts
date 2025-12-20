@@ -2,6 +2,12 @@ export interface StoredSourceMeta {
   addedAt: number;
 }
 
+export interface StoredWorkspace {
+  id: string;
+  openedAt?: number;
+  pinned?: boolean;
+}
+
 const GUEST_DB = 'pgnreader-local';
 const VERSION = 3;
 const DB = 'pgnreader-local';
@@ -71,4 +77,24 @@ export async function removeSource(id: string): Promise<void> {
   tx.objectStore(META).delete(id);
   await done(tx);
   db.close();
+}
+
+export async function loadWorkspace(id = 'current'): Promise<StoredWorkspace | undefined> {
+  const db = await database();
+  const tx = db.transaction(WORKSPACES, 'readonly');
+  const row = await request<StoredWorkspace | undefined>(tx.objectStore(WORKSPACES).get(id));
+  db.close();
+  return row;
+}
+
+export async function storeWorkspace(workspace: StoredWorkspace, preserveLibraryMetadata = false): Promise<void> {
+  const db = await database();
+  try {
+    const tx = db.transaction(WORKSPACES, 'readwrite');
+    const complete = done(tx);
+    const store = tx.objectStore(WORKSPACES);
+    const previous = preserveLibraryMetadata ? await request<StoredWorkspace | undefined>(store.get(workspace.id)) : undefined;
+    store.put(previous ? { ...workspace, openedAt: previous.openedAt, pinned: previous.pinned } : workspace);
+    await complete;
+  } finally { db.close(); }
 }
