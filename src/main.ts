@@ -23,6 +23,7 @@ import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
+import { getSource, storeSource } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -1848,9 +1849,17 @@ function openPastePgn(): void {
 }
 
 async function addStoredSource(id: string): Promise<void> {
+  const buffer = await getSource(id);
+  if (!buffer) { toast('That file is no longer available'); return; }
+  const source = new Uint8Array(buffer);
+  const made = chaptersFrom(scanGames(source), source, id);
+  if (!made.length) { toast('No games found'); return; }
   rememberUndo('stored-file import');
+  chapters.push(...made);
   setEmpty(false); applyFilter();
+  if (!current && made[0]) openChapter(made[0]);
   closeModal();
+  toast(`${made.length.toLocaleString()} entries added`);
 }
 
 async function importFiles(files: File[]): Promise<void> {
@@ -1861,6 +1870,8 @@ async function importFiles(files: File[]): Promise<void> {
     const buffer = await file.arrayBuffer();
     totalBytes += buffer.byteLength;
     let sourceId: string | undefined;
+    try { sourceId = await storeSource(file.name, buffer.slice(0)); }
+    catch { persisted = false; }
     const source = new Uint8Array(buffer);
     const made = chaptersFrom(scanGames(source), source, sourceId);
     const group = ensureGroup(file.name.replace(/\.pgn$/i, ''));

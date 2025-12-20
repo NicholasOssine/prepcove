@@ -1,3 +1,7 @@
+export interface StoredSourceMeta {
+  addedAt: number;
+}
+
 const GUEST_DB = 'pgnreader-local';
 const VERSION = 3;
 const DB = 'pgnreader-local';
@@ -31,3 +35,31 @@ const done = (tx: IDBTransaction): Promise<void> => new Promise((resolve, reject
   tx.onerror = () => reject(tx.error);
   tx.onabort = () => reject(tx.error);
 });
+
+export async function storeSource(name: string, data: ArrayBuffer): Promise<string> {
+  const db = await database();
+  const id = crypto.randomUUID();
+  const meta: StoredSourceMeta = { addedAt: Date.now() };
+  const tx = db.transaction([SOURCES, META], 'readwrite');
+  tx.objectStore(SOURCES).put({ id, data });
+  tx.objectStore(META).put(meta);
+  await done(tx);
+  db.close();
+  return id;
+}
+
+export async function getSource(id: string): Promise<ArrayBuffer | undefined> {
+  const db = await database();
+  const tx = db.transaction(SOURCES, 'readonly');
+  const row = await request<{ id: string; data: ArrayBuffer } | undefined>(tx.objectStore(SOURCES).get(id));
+  db.close();
+  return row?.data;
+}
+
+export async function listSources(): Promise<StoredSourceMeta[]> {
+  const db = await database();
+  const tx = db.transaction(META, 'readonly');
+  const rows = await request<StoredSourceMeta[]>(tx.objectStore(META).getAll());
+  db.close();
+  return rows.sort((a, b) => b.addedAt - a.addedAt);
+}
