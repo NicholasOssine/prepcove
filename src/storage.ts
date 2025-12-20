@@ -63,3 +63,12 @@ export async function listSources(): Promise<StoredSourceMeta[]> {
   db.close();
   return rows.sort((a, b) => b.addedAt - a.addedAt);
 }
+
+export async function removeSource(id: string): Promise<void> {
+  const db = await database();
+  const tx = db.transaction([SOURCES, META], 'readwrite');
+  tx.objectStore(SOURCES).delete(id);
+  tx.objectStore(META).delete(id);
+  await done(tx);
+  db.close();
+}
