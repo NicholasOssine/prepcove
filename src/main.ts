@@ -23,7 +23,10 @@ import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
-import { getSource, listWorkspaces, storeSource, storeWorkspace, type StoredChapter } from './storage.js';
+import {
+  getSource, listWorkspaces, loadWorkspace, storeSource, storeWorkspace, type StoredChapter,
+  type StoredWorkspace,
+} from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -64,6 +67,8 @@ let collectionName = 'My collection';
 let collectionCreatedAt = Date.now();
 let collectionPinned = false;
 let collectionSide: Side | undefined;
+let collectionAttribution: StoredWorkspace['attribution'];
+let collectionOnline: StoredWorkspace['online'];
 const selected = new Set<number>();
 let selectionAnchor: number | null = null;
 let current: Chapter | null = null;
@@ -2182,16 +2187,26 @@ async function persistWorkspace(reportFailure = false): Promise<void> {
   const saved: StoredChapter[] = [];
   for (const chapter of chapters) {
     if (chapter.sourceId && chapter.entry) {
-      saved.push({});
+      saved.push({
+        uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side,
+        sourceId: chapter.sourceId, entryIndex: chapter.entry.index,
+      });
     } else if (chapter.entry && chapter.source) {
-      saved.push({});
+      saved.push({
+        uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side,
+        pgn: decoder.decode(chapter.source.subarray(chapter.entry.start, chapter.entry.end)),
+      });
     } else {
-      saved.push({});
+      const t = treeOf(chapter);
+      saved.push({ uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side, pgn: writeGame(t, (n) => rawNoteFor(t, n)) });
     }
   }
   try {
     await storeWorkspace({
-      id: collectionId, name: collectionName, createdAt: collectionCreatedAt, updatedAt: Date.now(), pinned: collectionPinned,
+      id: collectionId, name: collectionName, groups: knownGroups(), chapters: saved,
+      createdAt: collectionCreatedAt, updatedAt: Date.now(), pinned: collectionPinned,
+      side: collectionSide,
+      attribution: collectionAttribution, online: collectionOnline,
     }, true);
     workspaceSaveFailed = false;
     document.dispatchEvent(new CustomEvent('prepcove:saved', {
@@ -2205,12 +2220,55 @@ async function persistWorkspace(reportFailure = false): Promise<void> {
   }
 }
 
+async function restoreWorkspace(id = collectionId): Promise<void> {
+  try {
+    const saved = await loadWorkspace(id);
+    collectionAttribution = saved?.attribution;
+    collectionOnline = saved?.online;
+    if (saved?.name) collectionName = saved.name;
+    collectionCreatedAt = saved?.createdAt ?? saved?.updatedAt ?? Date.now();
+    collectionPinned = saved?.pinned ?? false;
+    collectionGroups = saved?.groups ? [...saved.groups] : [];
+    collectionSide = saved?.side;
+    if (!saved?.chapters.length) { applyFilter(); clearViewer(); return; }
+    const sourceCache = new Map<string, { source: Uint8Array; games: ReturnType<typeof scanGames> }>();
+    for (const stored of saved.chapters) {
+      if (stored.sourceId && stored.entryIndex !== undefined) {
+        let cached = sourceCache.get(stored.sourceId);
+        if (!cached) {
+          const buffer = await getSource(stored.sourceId);
+          if (!buffer) continue;
+          const source = new Uint8Array(buffer);
+          cached = { source, games: scanGames(source) };
+          sourceCache.set(stored.sourceId, cached);
+        }
+        const entry = cached.games[stored.entryIndex];
+        if (entry) chapters.push({
+          ...makeChapter(stored.title, stored.subtitle, undefined, stored.group ?? ''), ...(stored.uid ? { uid: stored.uid } : {}),
+          entry, source: cached.source, sourceId: stored.sourceId, side: stored.side,
+        });
+      } else if (stored.pgn) {
+        const source = new TextEncoder().encode(stored.pgn);
+        const entry = scanGames(source)[0];
+        if (!entry) continue;
+        const parsed = chaptersFrom([entry], source)[0];
+        chapters.push({ ...parsed, ...(stored.uid ? { uid: stored.uid } : {}), title: stored.title, subtitle: stored.subtitle, group: stored.group ?? '', side: stored.side });
+      }
+    }
+    if (!chapters.length) { clearViewer(); return; }
+    setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
+  } catch {
+    clearViewer();
+    toast('Could not restore this collection');
+  }
+}
+
 async function initializeCollections(): Promise<void> {
   try {
     let workspaces = await listWorkspaces();
     if (!workspaces.length) {
       const now = Date.now();
-      await storeWorkspace({ id: 'current', name: 'My collection', createdAt: now, updatedAt: now, pinned: false });
+      await storeWorkspace({ id: 'current', name: 'My collection', groups: [], chapters: [], createdAt: now, updatedAt: now, pinned: false });
       workspaces = await listWorkspaces();
     }
     const routed = location.pathname.match(/^\/workspace\/([^/]+)/)?.[1];
@@ -2222,6 +2280,7 @@ async function initializeCollections(): Promise<void> {
     collectionName = chosen.name || (chosen.id === 'current' ? 'My collection' : 'Untitled collection');
     localStorage.setItem(ACTIVE_COLLECTION, collectionId);
     await refreshCollectionPicker();
+    await restoreWorkspace(collectionId);
     document.dispatchEvent(new CustomEvent('prepcove:collection-opened', { detail: { id: collectionId } }));
     await refreshCollectionPicker();
     document.dispatchEvent(new CustomEvent('prepcove:ready', {

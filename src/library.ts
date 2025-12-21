@@ -4,6 +4,7 @@ import { rootPosition, applyNode, sanOf } from './position.js';
 
 export interface Chapter {
   id: number;
+  uid?: string;
   title: string;
   subtitle: string;
   group: string;
@@ -19,7 +20,7 @@ let nextId = 1;
 export const newUid = (): string => crypto.randomUUID();
 
 export const makeChapter = (title: string, subtitle: string, tree?: GameTree, group = ''): Chapter =>
-  ({ id: nextId++, title, subtitle, group, tree });
+  ({ id: nextId++, uid: newUid(), title, subtitle, group, tree });
 
 export const chaptersFrom = (games: GameIndexEntry[], source: Uint8Array, sourceId?: string, group = ''): Chapter[] =>
   games.map((entry) => ({ id: nextId++, uid: newUid(), title: entry.title, subtitle: entry.subtitle, group, entry, source, sourceId }));

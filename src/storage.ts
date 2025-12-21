@@ -3,16 +3,32 @@ export interface StoredSourceMeta {
   addedAt: number;
 }
 
-export interface StoredChapter {}
+export interface StoredChapter {
+  uid?: string;
+  title: string;
+  subtitle: string;
+  group?: string;
+  sourceId?: string;
+  entryIndex?: number;
+  pgn?: string;
+  side?: 'white' | 'black';
+}
 
 export interface StoredWorkspace {
   id: string;
   name?: string;
+  groups?: string[];
+  side?: 'white' | 'black';
+  chapters: StoredChapter[];
   createdAt?: number;
   updatedAt?: number;
   openedAt?: number;
   pinned?: boolean;
+  attribution?: { collectionId: string; author: string; title: string; revision: number };
+  online?: OnlineLink;
 }
+
+export interface OnlineLink {}
 
 const GUEST_DB = 'pgnreader-local';
 const VERSION = 3;

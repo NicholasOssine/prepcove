@@ -6,6 +6,7 @@ import { opposite } from 'chessops/util';
 import { FLAG_FORCE_VARIATION, GameTree, promoCode } from './store.js';
 
 export interface GameIndexEntry {
+  index: number;
   start: number;
   end: number;
   headers: Record<string, string>;
@@ -68,6 +69,7 @@ export function scanGames(bytes: Uint8Array): GameIndexEntry[] {
     const subtitle = black && black !== '?' ? black : '';
 
     out.push({
+      index: g,
       start,
       end,
       headers,
