@@ -24,8 +24,8 @@ import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
-  getSource, listWorkspaces, loadWorkspace, storeSource, storeWorkspace, type StoredChapter,
-  type StoredWorkspace,
+  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, storeSource, storeWorkspace,
+  type StoredChapter, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -1885,6 +1885,26 @@ async function addStoredSource(id: string): Promise<void> {
   toast(`${made.length.toLocaleString()} entries added`);
 }
 
+async function openLibrary(): Promise<void> {
+  const wrap = mk('div', 'library-list');
+  const sources = await listSources();
+  if (!sources.length) wrap.appendChild(mk('p', 'dialog-text', 'Nothing stored yet.'));
+  for (const source of sources) {
+    const row = mk('div', 'library-row');
+    const meta = mk('div', 'library-meta');
+    meta.append(mk('div', 'library-name', source.name), mk('div', 'library-detail', `${(source.size / 1048576).toFixed(1)} MB`));
+    const add = actionButton('Add');
+    add.addEventListener('click', () => void addStoredSource(source.id));
+    const forget = actionButton('Forget');
+    forget.addEventListener('click', async () => {
+      if (chapters.some((c) => c.sourceId === source.id)) { toast('Remove its entries first'); return; }
+      await removeSource(source.id); row.remove();
+    });
+    row.append(meta, add, forget); wrap.appendChild(row);
+  }
+  openModal('Stored files', wrap);
+}
+
 async function importFiles(files: File[]): Promise<void> {
   if (!files.length) return;
   const undo = captureUndo('PGN import');
@@ -1940,6 +1960,7 @@ el.addEntry.addEventListener('click', (e) => {
     menuItem('Paste PGN…', openPastePgn, { icon: 'clipboard' }),
     menuSep(),
     menuItem('Create group…', openCreateGroup, { icon: 'group' }),
+    menuItem('Stored files…', () => void openLibrary(), { icon: 'archive' }),
   ], 'right');
 });
 

@@ -195,6 +195,11 @@ body.entry-dragging #group-dock { display: flex; }
 .field textarea { resize: vertical; }
 .dialog-actions { display: flex; justify-content: flex-end; }
 
+.library-list { display: grid; min-width: 0; }
+.library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+.library-meta { min-width: 0; }
+.library-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .group-colours { display: grid; }
 .group-row { display: flex; align-items: center; }
 .group-row .group-name {
@@ -244,6 +249,8 @@ body.entry-dragging #group-dock { display: flex; }
   #moves-pane { margin-left: 0; max-height: 62dvh; min-height: 260px; }
   #board-pane { height: auto; }
   .row { grid-template-columns: 30px 1fr 1fr; }
+  .library-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .library-row .library-meta { grid-column: 1 / -1; }
 }
 
 :root {
@@ -784,6 +791,16 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .dialog-text { font: 400 var(--t3)/1.6 var(--face); color: var(--ink-2); }
 .dialog-actions { gap: 9px; margin-top: 4px; }
 .split-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.library-list, .collection-list { gap: 8px; }
+.library-row { gap: 10px; padding: 12px 16px; border-radius: var(--r-2); background: var(--paper-2); }
+.library-row .btn { padding: 7px 14px; font-size: var(--t2); }
+.library-name { font: 500 var(--t3)/1.3 var(--face); }
+.library-detail {
+  color: var(--quiet);
+  font: 400 var(--t1)/1.4 var(--face);
+  font-variant-numeric: tabular-nums;
+}
 
 .group-colours { display: grid; gap: 8px; margin-top: 18px; }
 .group-colours h3 { margin: 0 0 2px; font: 600 var(--t2)/1.4 var(--face); color: var(--ink); }

@@ -1,5 +1,7 @@
 export interface StoredSourceMeta {
   id: string;
+  name: string;
+  size: number;
   addedAt: number;
 }
 
@@ -67,7 +69,7 @@ const done = (tx: IDBTransaction): Promise<void> => new Promise((resolve, reject
 export async function storeSource(name: string, data: ArrayBuffer): Promise<string> {
   const db = await database();
   const id = crypto.randomUUID();
-  const meta: StoredSourceMeta = { id, addedAt: Date.now() };
+  const meta: StoredSourceMeta = { id, name, size: data.byteLength, addedAt: Date.now() };
   const tx = db.transaction([SOURCES, META], 'readwrite');
   tx.objectStore(SOURCES).put({ id, data });
   tx.objectStore(META).put(meta);
