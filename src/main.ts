@@ -1917,8 +1917,6 @@ async function importFiles(files: File[]): Promise<void> {
     catch { persisted = false; }
     const source = new Uint8Array(buffer);
     const made = chaptersFrom(scanGames(source), source, sourceId);
-    const group = ensureGroup(file.name.replace(/\.pgn$/i, ''));
-    for (const chapter of made) chapter.group = group;
     chapters.push(...made); added += made.length;
   }
   if (added) commitUndo(undo);
