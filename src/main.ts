@@ -1971,6 +1971,23 @@ async function refreshCollectionPicker(): Promise<void> {
   }));
 }
 
+async function switchCollection(id: string, saveCurrent = true): Promise<void> {
+  if (saveCurrent) await persistWorkspace();
+  window.clearTimeout(persistTimer);
+  undoStack.length = 0;
+  chapters = []; shown = []; matchedChapters = []; entryListRows = []; collectionGroups = []; selected.clear(); selectionAnchor = null; current = null;
+  collectionId = id;
+  const saved = await loadWorkspace(id);
+  collectionName = saved?.name || (id === 'current' ? 'My collection' : 'Untitled collection');
+  collectionCreatedAt = saved?.createdAt ?? saved?.updatedAt ?? Date.now();
+  collectionPinned = saved?.pinned ?? false;
+  localStorage.setItem(ACTIVE_COLLECTION, id);
+  el.filter.value = '';
+  applyFilter(); clearViewer(); await refreshCollectionPicker(); await restoreWorkspace(id);
+  document.dispatchEvent(new CustomEvent('prepcove:collection-opened', { detail: { id } }));
+  await refreshCollectionPicker();
+}
+
 function forgetGroup(name: string): void {
   collectionGroups = collectionGroups.filter((group) => group !== name);
   collapsedGroups.delete(name);
@@ -2439,5 +2456,14 @@ document.addEventListener('keydown', (e) => {
 clearViewer();
 sizeBoard();
 void navigator.storage?.persist?.();
+
+export async function flushLocalWorkspace(): Promise<void> {
+  await pendingWorkspaceSave;
+  if ((persistTimer || workspaceSaveFailed)) {
+    window.clearTimeout(persistTimer);
+    persistTimer = 0;
+    await persistWorkspace(true);
+  }
+}
 
 window.addEventListener('prepcove:sharing-notice', (event) => toast((event as CustomEvent<string>).detail));
