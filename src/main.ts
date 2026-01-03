@@ -31,7 +31,7 @@ import {
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
   fileInput: $<HTMLInputElement>('file-input'),
-  collectionName: $('collection-name'),
+  collectionBrowser: $('collection-browser'), collectionName: $('collection-name'),
   filter: $<HTMLInputElement>('chapter-filter'),
   addEntry: $('add-entry'),
   listBar: $('list-bar'), sectionName: $('section-name'), listed: $('listed'),
@@ -1971,6 +1971,29 @@ async function refreshCollectionPicker(): Promise<void> {
   }));
 }
 
+async function openCollectionBrowser(): Promise<void> {
+  await persistWorkspace();
+  const workspaces = await listWorkspaces();
+  const wrap = mk('div', 'collection-list');
+  const intro = mk('div', 'collection-browser-head');
+  intro.append(actionButton('New collection', 'primary'));
+  intro.lastElementChild!.addEventListener('click', () => { closeModal(); newCollectionDialog(); });
+  wrap.appendChild(intro);
+  for (const workspace of workspaces) {
+    const name = workspace.name || (workspace.id === 'current' ? 'My collection' : 'Untitled collection');
+    const row = rowButton(`collection-row${workspace.id === collectionId ? ' current' : ''}`);
+    const text = mk('span', 'collection-row-text');
+    text.append(mk('strong', '', name), mk('small', '', `${workspace.chapters.length.toLocaleString()} entries`));
+    row.append(text, mk('span', 'collection-open', workspace.id === collectionId ? 'Current' : 'Open'));
+    row.addEventListener('click', async () => {
+      if (workspace.id === collectionId) { closeModal(); return; }
+      closeModal(); await switchCollection(workspace.id, false);
+    });
+    wrap.appendChild(row);
+  }
+  openModal('Collections', wrap);
+}
+
 function newCollectionDialog(): void {
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const name = input('New collection');
@@ -2010,6 +2033,8 @@ async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   document.dispatchEvent(new CustomEvent('prepcove:collection-opened', { detail: { id } }));
   await refreshCollectionPicker();
 }
+
+el.collectionBrowser.addEventListener('click', () => void openCollectionBrowser());
 
 function forgetGroup(name: string): void {
   collectionGroups = collectionGroups.filter((group) => group !== name);

@@ -47,7 +47,10 @@ aside, main { min-width: 0; min-height: 0; display: flex; flex-direction: column
 #comment-composer { position: absolute; z-index: 18; left: 12px; right: 12px; bottom: 12px; display: grid; }
 #comment-composer[hidden] { display: none; }
 
+.pane-top { display: flex; align-items: center; }
 #chapters-close { display: none; }
+#collection-browser { flex: 1; min-width: 0; display: flex; align-items: center; }
+#collection-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .pane-tools { display: flex; }
 .search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
@@ -199,6 +202,13 @@ body.entry-dragging #group-dock { display: flex; }
 .library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .library-meta { min-width: 0; }
 .library-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.collection-list { display: grid; }
+.collection-browser-head { display: flex; justify-content: flex-end; }
+.collection-row { display: flex; align-items: center; width: 100%; text-align: left; }
+.collection-row-text { flex: 1; min-width: 0; display: grid; }
+.collection-row-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collection-open { flex: none; }
 
 .group-colours { display: grid; }
 .group-row { display: flex; align-items: center; }
@@ -422,6 +432,17 @@ body {
 .icon-btn:hover { background: var(--paper-3); color: var(--ink); }
 .i { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
+.pane-top { gap: 4px; padding: 14px 14px 8px; }
+#collection-browser {
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: var(--pill);
+  color: var(--ink);
+  font: 600 var(--t4)/1.25 var(--face);
+  letter-spacing: -.015em;
+  transition: background .16s var(--ease);
+}
+#collection-browser:hover { background: var(--paper-3); }
 .chev { width: 15px; height: 15px; color: var(--quiet); }
 
 .pane-tools { gap: 8px; padding: 0 14px 10px; }
@@ -802,6 +823,21 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   font-variant-numeric: tabular-nums;
 }
 
+.collection-row {
+  gap: 13px;
+  padding: 13px 16px;
+  border-radius: var(--r-2);
+  background: var(--paper-2);
+  border: 1px solid transparent;
+  transition: border-color .16s var(--ease), background .16s var(--ease);
+}
+.collection-row:hover { border-color: var(--line-2); }
+.collection-row.current { background: var(--paper-3); border-color: var(--ink); }
+.collection-row-text { gap: 2px; }
+.collection-row-text strong { font: 600 var(--t3)/1.3 var(--face); letter-spacing: -.01em; }
+.collection-row-text small { color: var(--quiet); font: 400 var(--t1)/1.45 var(--face); }
+.collection-open { color: var(--quiet); font: 500 var(--t1)/1.4 var(--face); }
+.collection-row.current .collection-open { color: var(--ink); }
 .group-colours { display: grid; gap: 8px; margin-top: 18px; }
 .group-colours h3 { margin: 0 0 2px; font: 600 var(--t2)/1.4 var(--face); color: var(--ink); }
 .group-colours p { color: var(--quiet); font: 400 var(--t1)/1.45 var(--face); }
