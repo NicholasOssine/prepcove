@@ -32,6 +32,10 @@ export interface StoredWorkspace {
 
 export interface OnlineLink {}
 
+export interface DeletedWorkspace extends StoredWorkspace {
+  deletedAt: number;
+}
+
 const GUEST_DB = 'pgnreader-local';
 const VERSION = 3;
 const DB = 'pgnreader-local';
@@ -146,4 +150,43 @@ export async function storeWorkspace(workspace: StoredWorkspace, preserveLibrary
     store.put(previous ? { ...workspace, openedAt: previous.openedAt, pinned: previous.pinned } : workspace);
     await complete;
   } finally { db.close(); }
+}
+
+export async function trashWorkspace(id: string): Promise<void> {
+  const db = await database();
+  const tx = db.transaction([WORKSPACES, TRASH], 'readwrite');
+  const workspace = await request<StoredWorkspace | undefined>(tx.objectStore(WORKSPACES).get(id));
+  if (workspace) {
+    tx.objectStore(TRASH).put({ ...workspace, deletedAt: Date.now() } satisfies DeletedWorkspace);
+    tx.objectStore(WORKSPACES).delete(id);
+  }
+  await done(tx);
+  db.close();
+}
+
+export const TRASH_DAYS = 30;
+
+export async function listDeletedWorkspaces(now = Date.now()): Promise<DeletedWorkspace[]> {
+  const db = await database();
+  const tx = db.transaction(TRASH, 'readwrite');
+  const store = tx.objectStore(TRASH);
+  const rows = await request<DeletedWorkspace[]>(store.getAll());
+  const kept = rows.filter((row) => now - row.deletedAt < TRASH_DAYS * 86_400_000);
+  for (const row of rows) if (!kept.includes(row)) store.delete(row.id);
+  await done(tx);
+  db.close();
+  return kept.sort((a, b) => b.deletedAt - a.deletedAt);
+}
+
+export async function restoreDeletedWorkspace(id: string): Promise<void> {
+  const db = await database();
+  const tx = db.transaction([WORKSPACES, TRASH], 'readwrite');
+  const deleted = await request<DeletedWorkspace | undefined>(tx.objectStore(TRASH).get(id));
+  if (deleted) {
+    const { deletedAt: _deletedAt, ...workspace } = deleted;
+    tx.objectStore(WORKSPACES).put({ ...workspace, updatedAt: Date.now() });
+    tx.objectStore(TRASH).delete(id);
+  }
+  await done(tx);
+  db.close();
 }
