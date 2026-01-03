@@ -1971,6 +1971,29 @@ async function refreshCollectionPicker(): Promise<void> {
   }));
 }
 
+function newCollectionDialog(): void {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const name = input('New collection');
+  name.required = true;
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const create = actionButton('Create collection', 'primary');
+  cancel.addEventListener('click', closeModal);
+  create.type = 'submit'; actions.append(cancel, create);
+  form.append(field('Collection name', name), actions);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await persistWorkspace();
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await storeWorkspace({ id, name: name.value.trim() || 'New collection', groups: [], chapters: [], createdAt: now, updatedAt: now, pinned: false });
+    closeModal();
+    await switchCollection(id, false);
+    document.dispatchEvent(new CustomEvent('prepcove:collection-created', { detail: { id } }));
+  });
+  openModal('New collection', form);
+}
+
 async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   if (saveCurrent) await persistWorkspace();
   window.clearTimeout(persistTimer);
