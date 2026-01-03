@@ -2018,6 +2018,30 @@ function newCollectionDialog(): void {
   openModal('New collection', form);
 }
 
+async function collectionSettingsDialog(): Promise<void> {
+  const form = mk('form', 'form-grid') as HTMLFormElement;
+  const name = input(collectionName);
+  name.required = true;
+  const side = document.createElement('select');
+  const sideField = field('Board side', side);
+  const describe = () => {};
+  side.addEventListener('change', describe);
+  describe();
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const save = actionButton('Save', 'primary');
+  cancel.addEventListener('click', closeModal);
+  save.type = 'submit'; actions.append(cancel, save);
+  form.append(field('Name', name), sideField, actions);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    rememberUndo('collection settings');
+    collectionName = name.value.trim() || 'Untitled collection';
+    closeModal(); showEntryIdentity(current); await persistWorkspace(); await refreshCollectionPicker();
+  });
+  openModal('Collection settings', form);
+}
+
 async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   if (saveCurrent) await persistWorkspace();
   window.clearTimeout(persistTimer);
@@ -2046,6 +2070,7 @@ function openCollectionMenu(e: Event): void {
     menuItem('Visibility…', () => document.dispatchEvent(new Event('prepcove:visibility')), { icon: 'share' }),
     menuSep(),
     menuItem('New collection…', newCollectionDialog, { icon: 'plus' }),
+    menuItem('Collection settings…', () => void collectionSettingsDialog(), { icon: 'pencil' }),
     menuSep(),
     menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),
     menuItem('Manage groups…', openGroupColours, { icon: 'palette' }),
