@@ -32,6 +32,7 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const el = {
   fileInput: $<HTMLInputElement>('file-input'),
   collectionBrowser: $('collection-browser'), collectionName: $('collection-name'),
+  collectionMenu: $('collection-menu'), collectionCrumb: $('workspace-collection'),
   filter: $<HTMLInputElement>('chapter-filter'),
   addEntry: $('add-entry'),
   listBar: $('list-bar'), sectionName: $('section-name'), listed: $('listed'),
@@ -2035,6 +2036,24 @@ async function switchCollection(id: string, saveCurrent = true): Promise<void> {
 }
 
 el.collectionBrowser.addEventListener('click', () => void openCollectionBrowser());
+
+function openCollectionMenu(e: Event): void {
+  e.stopPropagation();
+  const anchor = e.currentTarget as HTMLElement;
+  const r = anchor.getBoundingClientRect();
+  const fromCrumb = anchor === el.collectionCrumb;
+  showMenuAt(fromCrumb ? r.left : r.right, r.bottom + 6, [
+    menuItem('Visibility…', () => document.dispatchEvent(new Event('prepcove:visibility')), { icon: 'share' }),
+    menuSep(),
+    menuItem('New collection…', newCollectionDialog, { icon: 'plus' }),
+    menuSep(),
+    menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),
+    menuItem('Manage groups…', openGroupColours, { icon: 'palette' }),
+    menuSep(),
+  ], fromCrumb ? 'left' : 'right');
+}
+el.collectionMenu.addEventListener('click', openCollectionMenu);
+el.collectionCrumb.addEventListener('click', (e) => { openCollectionMenu(e); });
 
 function forgetGroup(name: string): void {
   collectionGroups = collectionGroups.filter((group) => group !== name);
