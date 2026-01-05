@@ -24,8 +24,8 @@ import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
-  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, storeSource, storeWorkspace,
-  type StoredChapter, type StoredWorkspace,
+  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, storeSource,
+  storeWorkspace, type StoredChapter, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -2042,6 +2042,30 @@ async function collectionSettingsDialog(): Promise<void> {
   openModal('Collection settings', form);
 }
 
+function deleteCollectionDialog(): void {
+  const wrap = mk('div', 'form-grid');
+  wrap.appendChild(mk('p', 'dialog-text', `Move “${collectionName}” to Trash? You can restore it from My Cove for 30 days.`));
+  const actions = mk('div', 'dialog-actions');
+  const cancel = actionButton('Cancel');
+  const remove = actionButton('Move to Trash', 'danger');
+  cancel.addEventListener('click', closeModal);
+  remove.addEventListener('click', async () => {
+    closeModal();
+    const oldId = collectionId;
+    const remaining = (await listWorkspaces()).filter((w) => w.id !== oldId);
+    await trashWorkspace(oldId);
+    if (remaining[0]) await switchCollection(remaining[0].id, false);
+    else {
+      const id = crypto.randomUUID();
+      const now = Date.now();
+      await storeWorkspace({ id, name: 'My collection', groups: [], chapters: [], createdAt: now, updatedAt: now, pinned: false });
+      await switchCollection(id, false);
+    }
+  });
+  actions.append(cancel, remove); wrap.appendChild(actions);
+  openModal('Move to Trash', wrap);
+}
+
 async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   if (saveCurrent) await persistWorkspace();
   window.clearTimeout(persistTimer);
@@ -2075,6 +2099,7 @@ function openCollectionMenu(e: Event): void {
     menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),
     menuItem('Manage groups…', openGroupColours, { icon: 'palette' }),
     menuSep(),
+    menuItem('Move to Trash…', deleteCollectionDialog, { icon: 'trash', danger: true }),
   ], fromCrumb ? 'left' : 'right');
 }
 el.collectionMenu.addEventListener('click', openCollectionMenu);
