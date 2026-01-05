@@ -162,7 +162,7 @@ function undoLastAction(): void {
   selected.clear();
   for (const id of state.selected) selected.add(id);
   selectionAnchor = state.anchor;
-  saveGroupColours();
+  saveGroupColours(); saveCollapsedGroups();
   void refreshCollectionPicker();
   applyFilter();
   if (state.current && chapters.includes(state.current)) {
@@ -1003,6 +1003,7 @@ el.chapContent.addEventListener('click', (e) => {
       for (const chapter of chapters) if (chapter.group === group) selected.delete(chapter.id);
       if (selectionAnchor && chapters.find((chapter) => chapter.id === selectionAnchor)?.group === group) selectionAnchor = null;
     }
+    saveCollapsedGroups();
     applyFilter();
     requestAnimationFrame(() => el.chapContent.querySelector<HTMLElement>(`[data-list-group="${CSS.escape(key)}"]`)?.focus());
     return;
@@ -1964,6 +1965,20 @@ el.addEntry.addEventListener('click', (e) => {
 });
 
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
+const COLLAPSED_GROUPS_PREFIX = 'pgnreader-collapsed-groups:';
+
+function loadCollapsedGroups(): void {
+  collapsedGroups.clear();
+  try {
+    const saved = JSON.parse(localStorage.getItem(`${COLLAPSED_GROUPS_PREFIX}${collectionId}`) ?? '[]');
+    if (Array.isArray(saved)) for (const name of saved) if (typeof name === 'string') collapsedGroups.add(name);
+  } catch {}
+}
+
+function saveCollapsedGroups(): void {
+  try { localStorage.setItem(`${COLLAPSED_GROUPS_PREFIX}${collectionId}`, JSON.stringify([...collapsedGroups])); }
+  catch {}
+}
 
 async function refreshCollectionPicker(): Promise<void> {
   el.collectionName.textContent = collectionName;
@@ -2072,6 +2087,7 @@ async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   undoStack.length = 0;
   chapters = []; shown = []; matchedChapters = []; entryListRows = []; collectionGroups = []; selected.clear(); selectionAnchor = null; current = null;
   collectionId = id;
+  loadCollapsedGroups();
   const saved = await loadWorkspace(id);
   collectionName = saved?.name || (id === 'current' ? 'My collection' : 'Untitled collection');
   collectionCreatedAt = saved?.createdAt ?? saved?.updatedAt ?? Date.now();
@@ -2108,6 +2124,7 @@ el.collectionCrumb.addEventListener('click', (e) => { openCollectionMenu(e); });
 function forgetGroup(name: string): void {
   collectionGroups = collectionGroups.filter((group) => group !== name);
   collapsedGroups.delete(name);
+  saveCollapsedGroups();
   delete groupColours[name];
   saveGroupColours();
 }
@@ -2132,7 +2149,7 @@ function renameGroupDialog(oldName: string, returnToManager = false): void {
     rememberUndo('group rename');
     for (const chapter of chapters) if (chapter.group === oldName) chapter.group = next;
     collectionGroups = collectionGroups.map((group) => group === oldName ? next : group);
-    if (collapsedGroups.delete(oldName)) { collapsedGroups.add(next); }
+    if (collapsedGroups.delete(oldName)) { collapsedGroups.add(next); saveCollapsedGroups(); }
     if (oldName !== next && groupColours[oldName]) {
       groupColours[next] = groupColours[oldName];
       delete groupColours[oldName];
@@ -2430,6 +2447,7 @@ async function initializeCollections(): Promise<void> {
     collectionId = chosen.id;
     collectionCreatedAt = chosen.createdAt ?? chosen.updatedAt ?? Date.now();
     collectionPinned = chosen.pinned ?? false;
+    loadCollapsedGroups();
     collectionName = chosen.name || (chosen.id === 'current' ? 'My collection' : 'Untitled collection');
     localStorage.setItem(ACTIVE_COLLECTION, collectionId);
     await refreshCollectionPicker();
