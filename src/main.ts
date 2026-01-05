@@ -1966,6 +1966,17 @@ el.addEntry.addEventListener('click', (e) => {
 
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
 const COLLAPSED_GROUPS_PREFIX = 'pgnreader-collapsed-groups:';
+const RESUME_PREFIX = 'prepcove-resume:';
+let rememberedPosition = '';
+
+function resumePosition(id: string): { entry: number; path: string } | undefined {
+  try {
+    const data = JSON.parse(localStorage.getItem(RESUME_PREFIX + id) ?? 'null');
+    if (data && Number.isSafeInteger(data.entry) && data.entry >= 0 &&
+        typeof data.path === 'string' && data.path.length <= 2048 &&
+        /^(?:\d{1,5}(?:\.\d{1,5})*)?$/.test(data.path)) return data;
+  } catch {}
+}
 
 function loadCollapsedGroups(): void {
   collapsedGroups.clear();
@@ -2025,7 +2036,7 @@ function newCollectionDialog(): void {
     await persistWorkspace();
     const id = crypto.randomUUID();
     const now = Date.now();
-    await storeWorkspace({ id, name: name.value.trim() || 'New collection', groups: [], chapters: [], createdAt: now, updatedAt: now, pinned: false });
+    await storeWorkspace({ id, name: name.value.trim() || 'New collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false });
     closeModal();
     await switchCollection(id, false);
     document.dispatchEvent(new CustomEvent('prepcove:collection-created', { detail: { id } }));
@@ -2073,7 +2084,7 @@ function deleteCollectionDialog(): void {
     else {
       const id = crypto.randomUUID();
       const now = Date.now();
-      await storeWorkspace({ id, name: 'My collection', groups: [], chapters: [], createdAt: now, updatedAt: now, pinned: false });
+      await storeWorkspace({ id, name: 'My collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false });
       await switchCollection(id, false);
     }
   });
@@ -2374,6 +2385,7 @@ async function persistWorkspace(reportFailure = false): Promise<void> {
   try {
     await storeWorkspace({
       id: collectionId, name: collectionName, groups: knownGroups(), chapters: saved,
+      currentIndex: Math.max(0, current ? chapters.indexOf(current) : 0),
       createdAt: collectionCreatedAt, updatedAt: Date.now(), pinned: collectionPinned,
       side: collectionSide,
       attribution: collectionAttribution, online: collectionOnline,
@@ -2427,6 +2439,8 @@ async function restoreWorkspace(id = collectionId): Promise<void> {
     }
     if (!chapters.length) { clearViewer(); return; }
     setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
+    const resume = resumePosition(id);
+    openChapter(chapters[Math.min(resume?.entry ?? saved.currentIndex, chapters.length - 1)]);
   } catch {
     clearViewer();
     toast('Could not restore this collection');
@@ -2438,7 +2452,7 @@ async function initializeCollections(): Promise<void> {
     let workspaces = await listWorkspaces();
     if (!workspaces.length) {
       const now = Date.now();
-      await storeWorkspace({ id: 'current', name: 'My collection', groups: [], chapters: [], createdAt: now, updatedAt: now, pinned: false });
+      await storeWorkspace({ id: 'current', name: 'My collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false });
       workspaces = await listWorkspaces();
     }
     const routed = location.pathname.match(/^\/workspace\/([^/]+)/)?.[1];
@@ -2511,7 +2525,18 @@ function render(): void {
     currentEl = elOfNode.get(node) ?? null;
   }
   if (currentEl) { currentEl.classList.add('on'); keepVisible(currentEl); }
-  if (current && !$('workspace-view').hidden) {}
+  if (current && !$('workspace-view').hidden) {
+    const entry = chapters.indexOf(current);
+    const path = currentPositionPath();
+    const bookmark = JSON.stringify({ entry, path });
+    const key = RESUME_PREFIX + collectionId;
+    if (entry >= 0 && path.length <= 2048 && rememberedPosition !== key + bookmark) {
+      try {
+        localStorage.setItem(key, bookmark);
+        rememberedPosition = key + bookmark;
+      } catch {}
+    }
+  }
 
   renderForks(node, pos);
 }
@@ -2599,6 +2624,11 @@ export async function flushLocalWorkspace(): Promise<void> {
     persistTimer = 0;
     await persistWorkspace(true);
   }
+}
+
+function currentPositionPath(): string {
+  return tree && nav ? nav.path.slice(1).map((node, index) =>
+    tree!.childrenOf(nav!.path[index]).indexOf(node)).join('.') : '';
 }
 
 window.addEventListener('prepcove:sharing-notice', (event) => toast((event as CustomEvent<string>).detail));

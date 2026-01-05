@@ -22,6 +22,7 @@ export interface StoredWorkspace {
   groups?: string[];
   side?: 'white' | 'black';
   chapters: StoredChapter[];
+  currentIndex: number;
   createdAt?: number;
   updatedAt?: number;
   openedAt?: number;
