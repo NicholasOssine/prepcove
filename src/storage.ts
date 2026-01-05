@@ -152,6 +152,14 @@ export async function storeWorkspace(workspace: StoredWorkspace, preserveLibrary
   } finally { db.close(); }
 }
 
+export async function removeWorkspace(id: string): Promise<void> {
+  const db = await database();
+  const tx = db.transaction(WORKSPACES, 'readwrite');
+  tx.objectStore(WORKSPACES).delete(id);
+  await done(tx);
+  db.close();
+}
+
 export async function trashWorkspace(id: string): Promise<void> {
   const db = await database();
   const tx = db.transaction([WORKSPACES, TRASH], 'readwrite');
@@ -178,6 +186,14 @@ export async function listDeletedWorkspaces(now = Date.now()): Promise<DeletedWo
   return kept.sort((a, b) => b.deletedAt - a.deletedAt);
 }
 
+export async function emptyTrash(): Promise<void> {
+  const db = await database();
+  const tx = db.transaction(TRASH, 'readwrite');
+  tx.objectStore(TRASH).clear();
+  await done(tx);
+  db.close();
+}
+
 export async function restoreDeletedWorkspace(id: string): Promise<void> {
   const db = await database();
   const tx = db.transaction([WORKSPACES, TRASH], 'readwrite');
@@ -187,6 +203,14 @@ export async function restoreDeletedWorkspace(id: string): Promise<void> {
     tx.objectStore(WORKSPACES).put({ ...workspace, updatedAt: Date.now() });
     tx.objectStore(TRASH).delete(id);
   }
+  await done(tx);
+  db.close();
+}
+
+export async function permanentlyRemoveWorkspace(id: string): Promise<void> {
+  const db = await database();
+  const tx = db.transaction(TRASH, 'readwrite');
+  tx.objectStore(TRASH).delete(id);
   await done(tx);
   db.close();
 }
