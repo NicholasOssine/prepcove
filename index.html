@@ -66,6 +66,12 @@
     </main>
 
     <aside id="moves-pane">
+      <div class="pane-tabs" role="tablist" aria-label="Position tools">
+        <button id="moves-tab" type="button" role="tab" aria-selected="true">Moves</button>
+        <button id="explorer-tab" type="button" role="tab" aria-selected="false">Explorer</button>
+        <button id="engine-tab" type="button" role="tab" aria-selected="false">Engine</button>
+        <button id="train-tab" type="button" role="tab" aria-selected="false">Train</button>
+      </div>
 
       <form id="comment-composer" role="dialog" aria-modal="false" aria-labelledby="comment-heading" hidden>
         <header class="comment-head">
@@ -97,6 +103,13 @@
         <div id="moves-scroll" class="vscroll"><div id="moves"></div></div>
       </div>
 
+      <div id="explorer-view" class="pane-view" hidden>
+      </div>
+
+      <div id="engine-view" class="pane-view" hidden>
+      </div>
+
+      <section id="training-panel" class="pane-view" hidden aria-label="Train"></section>
     </aside>
   </div>
   </section>

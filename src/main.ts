@@ -40,6 +40,8 @@ const el = {
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
   boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
+  movesTab: $('moves-tab'), explorerTab: $('explorer-tab'), engineTab: $('engine-tab'), trainTab: $('train-tab'),
+  movesView: $('moves-view'), explorerView: $('explorer-view'), engineView: $('engine-view'), trainView: $('training-panel'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), commentMove: $('comment-move'),
   commentText: $<HTMLTextAreaElement>('comment-text'), commentClose: $('comment-close'),
@@ -2498,6 +2500,27 @@ function openChapter(c: Chapter): void {
   const bad = tree.parseErrors.length;
   if (bad) toast(`${bad} move${bad === 1 ? '' : 's'} could not be read`);
 }
+
+type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
+let activePane: PositionPane = 'moves';
+
+function setPositionPane(pane: PositionPane): void {
+  activePane = pane;
+  el.movesView.hidden = pane !== 'moves';
+  el.explorerView.hidden = pane !== 'explorer';
+  el.engineView.hidden = pane !== 'engine';
+  el.movesTab.setAttribute('aria-selected', String(pane === 'moves'));
+  el.explorerTab.setAttribute('aria-selected', String(pane === 'explorer'));
+  el.engineTab.setAttribute('aria-selected', String(pane === 'engine'));
+  el.trainView.hidden = pane !== 'train';
+  el.trainTab.setAttribute('aria-selected', String(pane === 'train'));
+}
+
+el.movesTab.addEventListener('click', () => setPositionPane('moves'));
+document.addEventListener('prepcove:set-pane', (event) => {
+  const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
+  if (pane) setPositionPane(pane);
+});
 
 let sounded: { tree: GameTree; node: number } | null = null;
 
