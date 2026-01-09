@@ -116,6 +116,7 @@ body.entry-dragging #group-dock { display: flex; }
 #forks[hidden] { display: none; }
 .fork { flex: none; }
 
+.pane-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); }
 #comment-composer {
   gap: 10px;
   padding: 15px;
@@ -655,6 +656,22 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .fork .fig { font-size: 1.15em; }
 .fork-empty { padding-left: 8px; color: var(--quiet); font: 400 var(--t2)/1.4 var(--face); }
 
+.pane-tabs {
+  gap: 3px;
+  margin: 12px 14px 6px;
+  padding: 4px;
+  background: var(--sunk);
+  border-radius: var(--pill);
+}
+.pane-tabs button {
+  padding: 8px;
+  border-radius: var(--pill);
+  color: var(--quiet);
+  font: 500 var(--t2)/1 var(--face);
+  transition: background .18s var(--ease), color .18s var(--ease);
+}
+.pane-tabs button:hover { color: var(--ink-2); }
+.pane-tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
 #moves { padding: 6px 10px 44px; }
 
 #welcome { padding: 32px 26px; }
