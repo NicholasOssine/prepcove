@@ -5,5 +5,6 @@ const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.ur
 export default defineConfig({
   base: '/',
   define: { __PREPCOVE_VERSION__: JSON.stringify(version) },
+  worker: { format: 'es' },
   build: { target: 'es2022' },
 });
