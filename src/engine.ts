@@ -7,7 +7,9 @@ export interface EngineUpdate {
 }
 
 interface Request {
+  fen: string;
   lines: number;
+  depth: number;
   whiteToMove: boolean;
 }
 
@@ -17,9 +19,33 @@ export class LocalEngine {
   private searching = false;
   private accepting = false;
   private request: Request | null = null;
+  private queued: Request | null = null;
   private lines = new Map<number, EngineLine>();
 
   constructor(private readonly update: (value: EngineUpdate) => void) {}
+
+  analyse(fen: string, lines: number, depth: number): void {
+    const request: Request = {
+      fen,
+      lines: Math.max(1, Math.min(5, Math.round(lines))),
+      depth: Math.max(10, Math.min(22, Math.round(depth))),
+      whiteToMove: fen.split(/\s+/)[1] !== 'b',
+    };
+    this.queued = request;
+    this.ensureWorker();
+    if (!this.ready) return;
+    if (this.searching) {
+      this.accepting = false;
+      this.worker!.postMessage('stop');
+    }
+    else this.startQueued();
+  }
+
+  stop(): void {
+    this.queued = null;
+    if (this.searching) this.worker?.postMessage('stop');
+    this.update({ state: 'ready' });
+  }
 
   destroy(): void {
     this.worker?.postMessage('quit');
@@ -54,10 +80,13 @@ export class LocalEngine {
       return;
     }
     if (line === 'readyok') {
+      this.startQueued();
       return;
     }
     if (line.startsWith('bestmove')) {
       this.searching = false;
+      if (this.queued) this.startQueued();
+      else this.publish('ready');
       return;
     }
     if (!this.searching || !this.accepting || !this.request || !line.startsWith('info ')) return;
@@ -72,6 +101,19 @@ export class LocalEngine {
     if (!this.request.whiteToMove) value = -value;
     const prior = this.lines.get(rank);
     if (!prior || depth >= prior.depth) this.lines.set(rank, { depth });
+    this.publish('analysing');
+  }
+
+  private startQueued(): void {
+    if (!this.worker || !this.ready || this.searching || !this.queued) return;
+    this.request = this.queued;
+    this.queued = null;
+    this.lines.clear();
+    this.searching = true;
+    this.accepting = true;
+    this.worker.postMessage(`setoption name MultiPV value ${this.request.lines}`);
+    this.worker.postMessage(`position fen ${this.request.fen}`);
+    this.worker.postMessage(`go depth ${this.request.depth}`);
     this.publish('analysing');
   }
 
