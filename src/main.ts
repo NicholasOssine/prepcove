@@ -50,7 +50,8 @@ const el = {
   commentText: $<HTMLTextAreaElement>('comment-text'), commentClose: $('comment-close'),
   commentCancel: $('comment-cancel'), commentRemove: $('comment-remove'),
   groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  engineStatus: $('engine-status'),
+  engineToggle: $('engine-toggle'), engineStatus: $('engine-status'),
+  engineLines: $<HTMLSelectElement>('engine-lines'), engineDepth: $<HTMLSelectElement>('engine-depth'),
   engineLinesList: $('engine-lines-list'),
   welcome: $('welcome'), welcomePaste: $('welcome-paste'), welcomeNew: $('welcome-new'),
   menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
@@ -2508,10 +2509,30 @@ function openChapter(c: Chapter): void {
 
 type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
 let activePane: PositionPane = 'moves';
+const ENGINE_SETTINGS_KEY = 'pgnreader-engine-settings';
+let engineEnabled = true;
+let engineLineCount = 3;
+let engineDepth = 16;
 let engineFen = '';
 let engineTimer = 0;
 let pendingEngineUpdate: EngineUpdate | null = null;
 let enginePaint = 0;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(ENGINE_SETTINGS_KEY) ?? '{}') as Record<string, unknown>;
+  engineEnabled = saved.enabled !== false;
+  if (typeof saved.lines === 'number') engineLineCount = Math.max(1, Math.min(5, saved.lines));
+  if (typeof saved.depth === 'number') engineDepth = [12, 16, 20].includes(saved.depth) ? saved.depth : 16;
+} catch {}
+
+el.engineLines.value = String(engineLineCount);
+el.engineDepth.value = String(engineDepth);
+
+function saveEngineSettings(): void {
+  try {
+    localStorage.setItem(ENGINE_SETTINGS_KEY, JSON.stringify({ enabled: engineEnabled, lines: engineLineCount, depth: engineDepth }));
+  } catch {}
+}
 
 function scoreText(score: EngineScore): string {
   if (score.kind === 'mate') return `${score.value < 0 ? '−' : ''}M${Math.abs(score.value)}`;
@@ -2531,6 +2552,13 @@ function scoreDescription(score: EngineScore): string {
 
 function updateEvalBar(line?: EngineLine, state: EngineUpdate['state'] = 'ready'): void {
   el.evalBar.classList.remove('advantage-white', 'advantage-black', 'waiting');
+  if (!engineEnabled) {
+    el.evalWhite.style.height = '50%';
+    el.evalValue.textContent = '';
+    el.evalBar.title = 'Engine off';
+    el.evalBar.setAttribute('aria-label', 'Engine off');
+    return;
+  }
   if (!line) {
     el.evalWhite.style.height = '50%';
     el.evalValue.textContent = state === 'error' ? '!' : '…';
@@ -2605,10 +2633,19 @@ function paintEngine(update: EngineUpdate): void {
         : first ? `Depth ${first.depth}` : 'Ready';
 
   const frag = document.createDocumentFragment();
-  for (const line of update.lines) {
-    const row = mk('div', 'engine-line');
-    row.append(mk('strong', 'engine-score', scoreText(line.score)), pvElement(line, makeFen(nav!.position.toSetup())));
-    frag.appendChild(row);
+  if (!engineEnabled) {
+    frag.appendChild(mk('p', 'engine-empty', 'Turn the engine on to analyse this position.'));
+  } else if (!update.lines.length) {
+    frag.appendChild(mk('p', 'engine-empty', update.message ?? (update.state === 'loading' ? 'Loading Stockfish…' : 'Analysing…')));
+  } else {
+    const baseFen = engineFen;
+    for (const line of update.lines) {
+      const row = mk('div', 'engine-line');
+      const score = mk('strong', 'engine-score', scoreText(line.score));
+      score.title = scoreDescription(line.score);
+      row.append(score, pvElement(line, baseFen));
+      frag.appendChild(row);
+    }
   }
   el.engineLinesList.replaceChildren(frag);
 }
@@ -2626,10 +2663,11 @@ const localEngine = new LocalEngine(queueEnginePaint);
 
 function scheduleEngine(immediate = false): void {
   window.clearTimeout(engineTimer);
-  if (!nav) return;
+  if (!engineEnabled || !nav) return;
   engineTimer = window.setTimeout(() => {
-    if (!nav) return;
+    if (!nav || !engineEnabled) return;
     engineFen = makeFen(nav.position.toSetup());
+    localEngine.analyse(engineFen, engineLineCount, engineDepth);
   }, immediate ? 0 : 140);
 }
 
@@ -2652,6 +2690,24 @@ document.addEventListener('prepcove:set-pane', (event) => {
   const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
   if (pane) setPositionPane(pane);
 });
+el.engineToggle.addEventListener('click', () => {
+  engineEnabled = !engineEnabled;
+  el.engineToggle.setAttribute('aria-checked', String(engineEnabled));
+  saveEngineSettings();
+  if (engineEnabled) scheduleEngine(true);
+  else { localEngine.stop(); paintEngine({ state: 'ready', lines: [] }); }
+});
+el.engineLines.addEventListener('change', () => {
+  engineLineCount = Number(el.engineLines.value);
+  saveEngineSettings();
+  scheduleEngine(true);
+});
+el.engineDepth.addEventListener('change', () => {
+  engineDepth = Number(el.engineDepth.value);
+  saveEngineSettings();
+  scheduleEngine(true);
+});
+el.engineToggle.setAttribute('aria-checked', String(engineEnabled));
 
 let sounded: { tree: GameTree; node: number } | null = null;
 

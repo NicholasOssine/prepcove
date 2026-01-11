@@ -114,6 +114,19 @@
             <strong>Stockfish 17.1</strong>
             <span id="engine-status">Local analysis</span>
           </div>
+          <button id="engine-toggle" class="engine-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle engine"><span></span></button>
+        </div>
+        <div class="engine-settings">
+          <label>Lines
+            <select id="engine-lines" aria-label="Engine lines">
+              <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+            </select>
+          </label>
+          <label>Depth
+            <select id="engine-depth" aria-label="Engine depth">
+              <option value="12">Quick</option><option value="16" selected>Balanced</option><option value="20">Deep</option>
+            </select>
+          </label>
         </div>
         <div id="engine-lines-list" class="vscroll" aria-live="polite"></div>
       </div>
