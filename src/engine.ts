@@ -1,5 +1,10 @@
+export type EngineScore =
+  | { kind: 'cp'; value: number }
+  | { kind: 'mate'; value: number };
+
 export interface EngineLine {
   depth: number;
+  score: EngineScore;
 }
 
 export interface EngineUpdate {
@@ -99,8 +104,11 @@ export class LocalEngine {
 
     let value = Number(scoreMatch[2]);
     if (!this.request.whiteToMove) value = -value;
+    const score: EngineScore = scoreMatch[1] === 'mate'
+      ? { kind: 'mate', value }
+      : { kind: 'cp', value };
     const prior = this.lines.get(rank);
-    if (!prior || depth >= prior.depth) this.lines.set(rank, { depth });
+    if (!prior || depth >= prior.depth) this.lines.set(rank, { depth, score });
     this.publish('analysing');
   }
 

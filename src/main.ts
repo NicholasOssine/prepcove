@@ -21,6 +21,7 @@ import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLa
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
+import { type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -39,7 +40,8 @@ const el = {
   groupDock: $('group-dock'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
-  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), forks: $('forks'),
+  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), evalWhite: $('eval-white'), evalValue: $('eval-value'),
+  forks: $('forks'),
   movesTab: $('moves-tab'), explorerTab: $('explorer-tab'), engineTab: $('engine-tab'), trainTab: $('train-tab'),
   movesView: $('moves-view'), explorerView: $('explorer-view'), engineView: $('engine-view'), trainView: $('training-panel'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
@@ -2503,6 +2505,46 @@ function openChapter(c: Chapter): void {
 
 type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
 let activePane: PositionPane = 'moves';
+
+function scoreText(score: EngineScore): string {
+  if (score.kind === 'mate') return `${score.value < 0 ? '−' : ''}M${Math.abs(score.value)}`;
+  const pawns = score.value / 100;
+  if (Math.abs(pawns) < 0.005) return '0.00';
+  return `${pawns > 0 ? '+' : '−'}${Math.abs(pawns).toFixed(2)}`;
+}
+
+function scoreDescription(score: EngineScore): string {
+  if (score.kind === 'mate') return score.value > 0
+    ? `White can force mate in ${Math.abs(score.value)}`
+    : `Black can force mate in ${Math.abs(score.value)}`;
+  if (Math.abs(score.value) < 12) return 'The position is approximately equal';
+  const side = score.value > 0 ? 'White' : 'Black';
+  return `${side} is better by ${Math.abs(score.value / 100).toFixed(2)} pawns`;
+}
+
+function updateEvalBar(line?: EngineLine, state: EngineUpdate['state'] = 'ready'): void {
+  el.evalBar.classList.remove('advantage-white', 'advantage-black', 'waiting');
+  if (!line) {
+    el.evalWhite.style.height = '50%';
+    el.evalValue.textContent = state === 'error' ? '!' : '…';
+    el.evalBar.classList.add('waiting');
+    el.evalBar.title = state === 'loading' ? 'Loading local engine' : 'Analysing position';
+    el.evalBar.setAttribute('aria-label', el.evalBar.title);
+    return;
+  }
+  const equivalentCp = line.score.kind === 'mate'
+    ? (line.score.value > 0 ? 100000 : -100000)
+    : line.score.value;
+  const white = Math.max(2, Math.min(98, 100 / (1 + Math.exp(-equivalentCp / 360))));
+  const text = scoreText(line.score);
+  const description = `${scoreDescription(line.score)} · depth ${line.depth}`;
+  el.evalWhite.style.height = `${white}%`;
+  el.evalValue.textContent = text;
+  el.evalBar.classList.add(equivalentCp >= 0 ? 'advantage-white' : 'advantage-black');
+  el.evalBar.title = text;
+  el.evalBar.setAttribute('aria-label', `Engine evaluation: ${description}`);
+  el.evalBar.setAttribute('aria-valuenow', String(Math.max(-100, Math.min(100, equivalentCp / 10))));
+}
 
 function setPositionPane(pane: PositionPane): void {
   activePane = pane;
