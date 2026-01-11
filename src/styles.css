@@ -178,9 +178,16 @@ body.entry-dragging #group-dock { display: flex; }
 }
 .note-more { display: block; }
 
+.engine-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
+.engine-head > div { display: grid; }
+.engine-settings { flex: none; display: grid; grid-template-columns: 1fr 1fr; }
+.engine-settings label { display: grid; }
+.engine-settings select { width: 100%; }
 #engine-lines-list { min-height: 0; }
 .engine-line { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .engine-pv { overflow-wrap: anywhere; }
+.engine-switch { position: relative; flex: none; }
+.engine-switch span { position: absolute; }
 
 #menu { position: fixed; z-index: 90; }
 #menu[hidden] { display: none; }
@@ -784,6 +791,44 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .note-more { margin-top: 5px; color: var(--ink); font: 600 var(--t1)/1 var(--face); }
 .note-more:hover { text-decoration: underline; }
 
+.engine-head { gap: 12px; padding: 10px 18px 14px; }
+.engine-head strong { font: 600 var(--t4)/1.3 var(--face); letter-spacing: -.015em; }
+.engine-head span { margin-top: 2px; color: var(--quiet); font: 400 var(--t1)/1.4 var(--face); }
+.engine-switch {
+  width: 42px;
+  height: 24px;
+  border-radius: var(--pill);
+  background: var(--line-2);
+  transition: background .16s var(--ease);
+}
+.engine-switch span {
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--lift-1);
+  transition: transform .18s var(--ease);
+}
+.engine-switch[aria-checked="true"] { background: var(--accent); }
+.engine-switch[aria-checked="true"] span { transform: translateX(18px); }
+.engine-settings { gap: 8px; padding: 0 14px 12px; }
+.engine-settings label {
+  gap: 6px;
+  text-indent: 4px;
+  color: var(--quiet);
+  font: 500 var(--t1)/1.3 var(--face);
+}
+.engine-settings select {
+  padding: 10px 38px 10px 14px;
+  border: 1px solid var(--line-2);
+  text-indent: 0;
+  border-radius: var(--pill);
+  background-color: var(--paper);
+  color: var(--ink);
+  font: 500 var(--t2)/1.2 var(--face);
+}
 #engine-lines-list { padding: 2px 14px 16px; }
 .engine-line {
   gap: 11px;
