@@ -3,12 +3,16 @@ export type EngineScore =
   | { kind: 'mate'; value: number };
 
 export interface EngineLine {
+  rank: number;
   depth: number;
   score: EngineScore;
+  pv: string[];
 }
 
 export interface EngineUpdate {
   state: 'loading' | 'analysing' | 'ready' | 'error';
+  lines: EngineLine[];
+  message?: string;
 }
 
 interface Request {
@@ -49,7 +53,7 @@ export class LocalEngine {
   stop(): void {
     this.queued = null;
     if (this.searching) this.worker?.postMessage('stop');
-    this.update({ state: 'ready' });
+    this.update({ state: 'ready', lines: [...this.lines.values()].sort((a, b) => a.rank - b.rank) });
   }
 
   destroy(): void {
@@ -62,7 +66,7 @@ export class LocalEngine {
 
   private ensureWorker(): void {
     if (this.worker) return;
-    this.update({ state: 'loading' });
+    this.update({ state: 'loading', lines: [] });
     const url = new URL(`${import.meta.env.BASE_URL}engine/stockfish-17.1-lite-single-03e3232.js`, location.origin);
     this.worker = new Worker(url);
     this.worker.addEventListener('message', (event: MessageEvent<unknown>) => {
@@ -72,7 +76,7 @@ export class LocalEngine {
       this.worker?.terminate();
       this.worker = null;
       this.ready = this.searching = false;
-      this.update({ state: 'error' });
+      this.update({ state: 'error', lines: [], message: 'The local engine could not start.' });
     });
     this.worker.postMessage('uci');
   }
@@ -108,7 +112,7 @@ export class LocalEngine {
       ? { kind: 'mate', value }
       : { kind: 'cp', value };
     const prior = this.lines.get(rank);
-    if (!prior || depth >= prior.depth) this.lines.set(rank, { depth, score });
+    if (!prior || depth >= prior.depth) this.lines.set(rank, { rank, depth, score, pv });
     this.publish('analysing');
   }
 
@@ -126,6 +130,6 @@ export class LocalEngine {
   }
 
   private publish(state: EngineUpdate['state']): void {
-    this.update({ state });
+    this.update({ state, lines: [...this.lines.values()].sort((a, b) => a.rank - b.rank) });
   }
 }

@@ -12,7 +12,8 @@ import type { Key } from 'chessground/types';
 import type { DrawShape } from 'chessground/draw';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
-import { parseSquare } from 'chessops/util';
+import { parseSquare, parseUci } from 'chessops/util';
+import { makeSanAndPlay } from 'chessops/san';
 import { Chess } from 'chessops/chess';
 
 import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo, promoCode } from './store.js';
@@ -49,6 +50,8 @@ const el = {
   commentText: $<HTMLTextAreaElement>('comment-text'), commentClose: $('comment-close'),
   commentCancel: $('comment-cancel'), commentRemove: $('comment-remove'),
   groupTitle: $('group-title'), entryTitle: $('entry-title'),
+  engineStatus: $('engine-status'),
+  engineLinesList: $('engine-lines-list'),
   welcome: $('welcome'), welcomePaste: $('welcome-paste'), welcomeNew: $('welcome-new'),
   menu: $('menu'), scrim: $('scrim'), toast: $('toast'),
   modal: $('modal'), modalTitle: $('modal-title'),
@@ -2550,11 +2553,43 @@ function updateEvalBar(line?: EngineLine, state: EngineUpdate['state'] = 'ready'
   el.evalBar.setAttribute('aria-valuenow', String(Math.max(-100, Math.min(100, equivalentCp / 10))));
 }
 
+function pvAsSan(pv: string[], fen: string): string {
+  const parsed = parseFen(fen).unwrap();
+  const position = Chess.fromSetup(parsed).unwrap();
+  const parts: string[] = [];
+  for (let index = 0; index < pv.length && index < 12; index++) {
+    const move = parseUci(pv[index]);
+    if (!move || !position.isLegal(move)) break;
+    if (position.turn === 'white') parts.push(`${position.fullmoves}.`);
+    else if (index === 0) parts.push(`${position.fullmoves}…`);
+    parts.push(makeSanAndPlay(position, move));
+  }
+  return parts.join(' ');
+}
+
+function paintEngine(update: EngineUpdate): void {
+  const first = update.lines[0];
+  updateEvalBar(first, update.state);
+  el.engineStatus.textContent = update.state === 'loading' ? 'Loading locally…'
+    : update.state === 'analysing' ? (first ? `Depth ${first.depth}` : 'Analysing…')
+      : update.state === 'error' ? (update.message ?? 'Engine unavailable')
+        : first ? `Depth ${first.depth}` : 'Ready';
+
+  const frag = document.createDocumentFragment();
+  for (const line of update.lines) {
+    const row = mk('div', 'engine-line');
+    row.append(mk('strong', 'engine-score', scoreText(line.score)), mk('span', 'engine-pv', pvAsSan(line.pv, makeFen(nav!.position.toSetup()))));
+    frag.appendChild(row);
+  }
+  el.engineLinesList.replaceChildren(frag);
+}
+
 function queueEnginePaint(update: EngineUpdate): void {
   pendingEngineUpdate = update;
   if (enginePaint) return;
   enginePaint = requestAnimationFrame(() => {
     enginePaint = 0;
+    if (pendingEngineUpdate) paintEngine(pendingEngineUpdate);
   });
 }
 
@@ -2583,6 +2618,7 @@ function setPositionPane(pane: PositionPane): void {
 }
 
 el.movesTab.addEventListener('click', () => setPositionPane('moves'));
+el.engineTab.addEventListener('click', () => setPositionPane('engine'));
 document.addEventListener('prepcove:set-pane', (event) => {
   const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
   if (pane) setPositionPane(pane);
