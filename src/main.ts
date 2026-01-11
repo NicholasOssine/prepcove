@@ -21,7 +21,7 @@ import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLa
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
-import { type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
+import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
 import { type Side } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -2505,6 +2505,10 @@ function openChapter(c: Chapter): void {
 
 type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
 let activePane: PositionPane = 'moves';
+let engineFen = '';
+let engineTimer = 0;
+let pendingEngineUpdate: EngineUpdate | null = null;
+let enginePaint = 0;
 
 function scoreText(score: EngineScore): string {
   if (score.kind === 'mate') return `${score.value < 0 ? '−' : ''}M${Math.abs(score.value)}`;
@@ -2546,6 +2550,25 @@ function updateEvalBar(line?: EngineLine, state: EngineUpdate['state'] = 'ready'
   el.evalBar.setAttribute('aria-valuenow', String(Math.max(-100, Math.min(100, equivalentCp / 10))));
 }
 
+function queueEnginePaint(update: EngineUpdate): void {
+  pendingEngineUpdate = update;
+  if (enginePaint) return;
+  enginePaint = requestAnimationFrame(() => {
+    enginePaint = 0;
+  });
+}
+
+const localEngine = new LocalEngine(queueEnginePaint);
+
+function scheduleEngine(immediate = false): void {
+  window.clearTimeout(engineTimer);
+  if (!nav) return;
+  engineTimer = window.setTimeout(() => {
+    if (!nav) return;
+    engineFen = makeFen(nav.position.toSetup());
+  }, immediate ? 0 : 140);
+}
+
 function setPositionPane(pane: PositionPane): void {
   activePane = pane;
   el.movesView.hidden = pane !== 'moves';
@@ -2556,6 +2579,7 @@ function setPositionPane(pane: PositionPane): void {
   el.engineTab.setAttribute('aria-selected', String(pane === 'engine'));
   el.trainView.hidden = pane !== 'train';
   el.trainTab.setAttribute('aria-selected', String(pane === 'train'));
+  if (pane === 'engine') scheduleEngine(true);
 }
 
 el.movesTab.addEventListener('click', () => setPositionPane('moves'));
@@ -2604,6 +2628,7 @@ function render(): void {
   }
 
   renderForks(node, pos);
+  scheduleEngine();
 }
 
 let liveDriver: (() => void) | null = null;
