@@ -2690,6 +2690,10 @@ document.addEventListener('prepcove:set-pane', (event) => {
   const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
   if (pane) setPositionPane(pane);
 });
+el.evalBar.addEventListener('click', () => setPositionPane('engine'));
+el.evalBar.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPositionPane('engine'); }
+});
 el.engineToggle.addEventListener('click', () => {
   engineEnabled = !engineEnabled;
   el.engineToggle.setAttribute('aria-checked', String(engineEnabled));
