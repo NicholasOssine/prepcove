@@ -2553,18 +2553,47 @@ function updateEvalBar(line?: EngineLine, state: EngineUpdate['state'] = 'ready'
   el.evalBar.setAttribute('aria-valuenow', String(Math.max(-100, Math.min(100, equivalentCp / 10))));
 }
 
-function pvAsSan(pv: string[], fen: string): string {
-  const parsed = parseFen(fen).unwrap();
-  const position = Chess.fromSetup(parsed).unwrap();
-  const parts: string[] = [];
-  for (let index = 0; index < pv.length && index < 12; index++) {
-    const move = parseUci(pv[index]);
-    if (!move || !position.isLegal(move)) break;
-    if (position.turn === 'white') parts.push(`${position.fullmoves}.`);
-    else if (index === 0) parts.push(`${position.fullmoves}…`);
-    parts.push(makeSanAndPlay(position, move));
+function playEnginePrefix(pv: string[], through: number, baseFen: string): void {
+  if (!nav || !tree) return;
+  if (makeFen(nav.position.toSetup()) !== baseFen) {
+    toast('The position changed — choose a refreshed engine line');
+    return;
   }
-  return parts.join(' ');
+  const undo = captureUndo('engine continuation', true);
+  let added = false;
+  for (let index = 0; index <= through; index++) {
+    const from = parseSquare(pv[index].slice(0, 2) as Key);
+    const to = parseSquare(pv[index].slice(2, 4) as Key);
+    if (from === undefined || to === undefined) break;
+    const promotion = ({ n: 'knight', b: 'bishop', r: 'rook', q: 'queen' } as const)[pv[index][4] as 'n' | 'b' | 'r' | 'q'];
+    added = playMove(from, to, promotion, { recordUndo: false, finalize: false }) || added;
+  }
+  if (added) commitUndo(undo);
+  revealedPath = new Set(nav.path);
+  renderMoveList(nav.root);
+  render();
+  schedulePersist();
+  setPositionPane('moves');
+}
+
+function pvElement(line: EngineLine, baseFen: string): HTMLElement {
+  const parsed = parseFen(baseFen).unwrap();
+  const position = Chess.fromSetup(parsed).unwrap();
+  const out = mk('span', 'engine-pv');
+  for (let index = 0; index < line.pv.length && index < 12; index++) {
+    const move = parseUci(line.pv[index]);
+    if (!move || !position.isLegal(move)) break;
+    const prefix = position.turn === 'white' ? `${position.fullmoves}. ` : index === 0 ? `${position.fullmoves}… ` : '';
+    const san = makeSanAndPlay(position, move);
+    const button = rowButton('engine-move');
+    button.textContent = `${prefix}${san}`;
+    button.title = `Add line through ${san}`;
+    button.dataset.fen = makeFen(position.toSetup());
+    button.dataset.uci = line.pv[index];
+    button.addEventListener('click', () => playEnginePrefix(line.pv, index, baseFen));
+    out.appendChild(button);
+  }
+  return out;
 }
 
 function paintEngine(update: EngineUpdate): void {
@@ -2578,7 +2607,7 @@ function paintEngine(update: EngineUpdate): void {
   const frag = document.createDocumentFragment();
   for (const line of update.lines) {
     const row = mk('div', 'engine-line');
-    row.append(mk('strong', 'engine-score', scoreText(line.score)), mk('span', 'engine-pv', pvAsSan(line.pv, makeFen(nav!.position.toSetup()))));
+    row.append(mk('strong', 'engine-score', scoreText(line.score)), pvElement(line, makeFen(nav!.position.toSetup())));
     frag.appendChild(row);
   }
   el.engineLinesList.replaceChildren(frag);
