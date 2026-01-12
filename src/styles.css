@@ -1089,4 +1089,12 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   #chapters-pane { box-shadow: var(--lift-3); }
 }
 
+.pv-peek { position: fixed; z-index: 140; width: 232px; height: 232px; pointer-events: none; }
+.pv-peek[hidden] { display: none; }
+.pv-peek cg-container {
+  overflow: hidden;
+  border-radius: var(--r-1);
+  box-shadow: var(--lift-3), 0 0 0 1px var(--line-2);
+}
+
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }

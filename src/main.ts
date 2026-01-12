@@ -2624,6 +2624,46 @@ function pvElement(line: EngineLine, baseFen: string): HTMLElement {
   return out;
 }
 
+const peek = mk('div', 'pv-peek');
+peek.hidden = true;
+peek.setAttribute('aria-hidden', 'true');
+document.body.append(peek);
+let peekBoard: Api | null = null;
+let pointer = { x: -1, y: -1 };
+function showPeek(button: HTMLElement): void {
+  const fen = button.dataset.fen, uci = button.dataset.uci;
+  if (!fen || !uci) return hidePeek();
+  const config = {
+    fen, orientation: board.state.orientation, lastMove: [uci.slice(0, 2), uci.slice(2, 4)] as Key[],
+    viewOnly: true, coordinates: false, animation: { enabled: false },
+  };
+  peek.hidden = false;
+  if (peekBoard) peekBoard.set(config);
+  else peekBoard = Chessground(peek, config);
+  const r = button.getBoundingClientRect(), size = peek.offsetWidth;
+  const left = r.left - size - 14 > 8 ? r.left - size - 14 : Math.min(r.right + 14, innerWidth - size - 8);
+  peek.style.left = `${left}px`;
+  peek.style.top = `${Math.max(8, Math.min(r.top + r.height / 2 - size / 2, innerHeight - size - 8))}px`;
+}
+function hidePeek(): void { peek.hidden = true; }
+function peekAgain(): void {
+  if (peek.hidden) return;
+  const under = document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('.engine-move');
+  if (under && el.engineLinesList.contains(under)) showPeek(under); else hidePeek();
+}
+if (matchMedia('(hover: hover)').matches) {
+  el.engineLinesList.addEventListener('pointerover', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    pointer = { x: event.clientX, y: event.clientY };
+    const move = (event.target as HTMLElement).closest<HTMLElement>('.engine-move');
+    if (move) showPeek(move); else hidePeek();
+  });
+  el.engineLinesList.addEventListener('pointermove', (event) => { pointer = { x: event.clientX, y: event.clientY }; });
+  el.engineLinesList.addEventListener('pointerleave', hidePeek);
+  el.engineLinesList.addEventListener('click', hidePeek);
+  el.engineLinesList.addEventListener('scroll', hidePeek, { passive: true });
+}
+
 function paintEngine(update: EngineUpdate): void {
   const first = update.lines[0];
   updateEvalBar(first, update.state);
@@ -2648,6 +2688,7 @@ function paintEngine(update: EngineUpdate): void {
     }
   }
   el.engineLinesList.replaceChildren(frag);
+  peekAgain();
 }
 
 function queueEnginePaint(update: EngineUpdate): void {
