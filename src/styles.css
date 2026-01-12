@@ -1098,3 +1098,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }
+
+#explorer-auth { display: grid; justify-items: start; gap: 10px; padding: 14px 18px; font: 400 var(--t2)/1.5 var(--face); }
+#explorer-auth[hidden] { display: none; }
+#explorer-token { width: 100%; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: var(--r-1); }

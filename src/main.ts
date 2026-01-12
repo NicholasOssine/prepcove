@@ -50,6 +50,8 @@ const el = {
   commentText: $<HTMLTextAreaElement>('comment-text'), commentClose: $('comment-close'),
   commentCancel: $('comment-cancel'), commentRemove: $('comment-remove'),
   groupTitle: $('group-title'), entryTitle: $('entry-title'),
+  explorerTabs: $('explorer-tabs'), openingName: $('opening-name'), explorerResults: $('explorer-results'),
+  explorerAuth: $('explorer-auth'), explorerToken: $<HTMLInputElement>('explorer-token'), explorerConnect: $('explorer-connect'),
   engineToggle: $('engine-toggle'), engineStatus: $('engine-status'),
   engineLines: $<HTMLSelectElement>('engine-lines'), engineDepth: $<HTMLSelectElement>('engine-depth'),
   engineLinesList: $('engine-lines-list'),
@@ -2507,8 +2509,13 @@ function openChapter(c: Chapter): void {
   if (bad) toast(`${bad} move${bad === 1 ? '' : 's'} could not be read`);
 }
 
+interface ExplorerResponse {}
+
 type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
 let activePane: PositionPane = 'moves';
+let explorerTimer = 0;
+let explorerRequest: AbortController | null = null;
+const explorerCache = new Map<string, ExplorerResponse>();
 const ENGINE_SETTINGS_KEY = 'pgnreader-engine-settings';
 let engineEnabled = true;
 let engineLineCount = 3;
@@ -2722,10 +2729,12 @@ function setPositionPane(pane: PositionPane): void {
   el.engineTab.setAttribute('aria-selected', String(pane === 'engine'));
   el.trainView.hidden = pane !== 'train';
   el.trainTab.setAttribute('aria-selected', String(pane === 'train'));
+  if (pane === 'explorer') scheduleExplorer();
   if (pane === 'engine') scheduleEngine(true);
 }
 
 el.movesTab.addEventListener('click', () => setPositionPane('moves'));
+el.explorerTab.addEventListener('click', () => setPositionPane('explorer'));
 el.engineTab.addEventListener('click', () => setPositionPane('engine'));
 document.addEventListener('prepcove:set-pane', (event) => {
   const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
@@ -2753,6 +2762,34 @@ el.engineDepth.addEventListener('change', () => {
   scheduleEngine(true);
 });
 el.engineToggle.setAttribute('aria-checked', String(engineEnabled));
+
+const EXPLORER_TOKEN = 'prepcove-lichess-token';
+el.explorerConnect.addEventListener('click', () => {
+  const token = el.explorerToken.value.trim();
+  if (!token) return;
+  sessionStorage.setItem(EXPLORER_TOKEN, token);
+  el.explorerToken.value = '';
+  scheduleExplorer(true);
+});
+
+function scheduleExplorer(immediate = false): void {
+  if (activePane !== 'explorer' || !nav) return;
+  window.clearTimeout(explorerTimer);
+  explorerTimer = window.setTimeout(() => void loadExplorer(), immediate ? 0 : 180);
+}
+
+async function loadExplorer(): Promise<void> {
+  if (!nav || activePane !== 'explorer') return;
+  const token = sessionStorage.getItem(EXPLORER_TOKEN);
+  el.explorerAuth.hidden = Boolean(token);
+  if (!token) return;
+  el.explorerTabs.hidden = false;
+  $('explorer-privacy').hidden = false;
+  explorerRequest?.abort();
+  explorerRequest = new AbortController();
+  el.openingName.textContent = 'Loading…';
+  el.explorerResults.replaceChildren();
+}
 
 let sounded: { tree: GameTree; node: number } | null = null;
 
@@ -2794,6 +2831,7 @@ function render(): void {
   }
 
   renderForks(node, pos);
+  scheduleExplorer();
   scheduleEngine();
 }
 

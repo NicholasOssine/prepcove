@@ -106,6 +106,22 @@
       </div>
 
       <div id="explorer-view" class="pane-view" hidden>
+        <div class="explorer-head">
+          <div id="explorer-tabs" role="group" aria-label="Database">
+            <button type="button" data-source="masters" aria-pressed="false"><b>Masters</b><span> database</span></button>
+            <button type="button" data-source="lichess" aria-pressed="true"><b>Lichess</b><span> database</span></button>
+          </div>
+          <span id="opening-name"></span>
+        </div>
+        <div id="explorer-auth" hidden>
+          <strong>Connect to Lichess</strong>
+          <p>The explorer needs a token. Create one with no permissions selected.</p>
+          <a href="https://lichess.org/account/oauth/token" target="_blank" rel="noreferrer">Create a token&nbsp;↗</a>
+          <input id="explorer-token" type="password" autocomplete="off" placeholder="Access token">
+          <button id="explorer-connect" class="btn primary" type="button">Connect</button>
+        </div>
+        <div id="explorer-results" class="vscroll"></div>
+        <p class="explorer-privacy" id="explorer-privacy">Positions are sent to Lichess.</p>
       </div>
 
       <div id="engine-view" class="pane-view" hidden>
