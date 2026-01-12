@@ -791,6 +791,8 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .note-more { margin-top: 5px; color: var(--ink); font: 600 var(--t1)/1 var(--face); }
 .note-more:hover { text-decoration: underline; }
 
+.in-entry { box-shadow: inset 3px 0 0 var(--accent); }
+.in-entry .explorer-san { font-weight: 700; }
 .engine-head { gap: 12px; padding: 10px 18px 14px; }
 .engine-head strong { font: 600 var(--t4)/1.3 var(--face); letter-spacing: -.015em; }
 .engine-head span { margin-top: 2px; color: var(--quiet); font: 400 var(--t1)/1.4 var(--face); }

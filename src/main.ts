@@ -2509,7 +2509,22 @@ function openChapter(c: Chapter): void {
   if (bad) toast(`${bad} move${bad === 1 ? '' : 's'} could not be read`);
 }
 
-interface ExplorerResponse {}
+interface ExplorerMove {
+  uci: string;
+  san: string;
+  white: number;
+  draws: number;
+  black: number;
+  averageRating?: number;
+}
+
+interface ExplorerResponse {
+  white: number;
+  draws: number;
+  black: number;
+  opening?: { eco?: string; name?: string };
+  moves: ExplorerMove[];
+}
 
 type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
 let activePane: PositionPane = 'moves';
@@ -2776,6 +2791,65 @@ function scheduleExplorer(immediate = false): void {
   if (activePane !== 'explorer' || !nav) return;
   window.clearTimeout(explorerTimer);
   explorerTimer = window.setTimeout(() => void loadExplorer(), immediate ? 0 : 180);
+}
+
+function explorerMoveIsLocal(uci: string): boolean {
+  if (!tree || !nav) return false;
+  const from = parseSquare(uci.slice(0, 2) as Key);
+  const to = parseSquare(uci.slice(2, 4) as Key);
+  if (from === undefined || to === undefined) return false;
+  return tree.childrenOf(nav.node).some((n) => moveFrom(tree!.move[n]) === from && moveTo(tree!.move[n]) === to);
+}
+
+const shortCount = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const countText = (count: number): string => count < 1000 ? String(count) : shortCount.format(count >= 1e7 ? Math.round(count / 1e6) * 1e6 : count >= 1e4 && count < 1e6 ? Math.round(count / 1e3) * 1e3 : count);
+
+function resultBar(result: { white: number; draws: number; black: number }): HTMLElement {
+  const total = result.white + result.draws + result.black;
+  const bar = mk('div', 'result-bar');
+  const share = (count: number) => total ? count / total * 100 : 0;
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', `White wins ${Math.round(share(result.white))}%, draws ${Math.round(share(result.draws))}%, Black wins ${Math.round(share(result.black))}%`);
+  bar.title = bar.getAttribute('aria-label')!;
+  for (const [cls, count] of [['white', result.white], ['draws', result.draws], ['black', result.black]] as const) {
+    const percent = share(count);
+    if (!percent) continue;
+    const part = mk('span', cls, percent >= 20 ? `${Math.round(percent)}%` : percent >= 12 ? String(Math.round(percent)) : '');
+    part.style.flexGrow = String(percent);
+    bar.appendChild(part);
+  }
+  return bar;
+}
+
+function renderExplorer(data: ExplorerResponse): void {
+  const total = data.white + data.draws + data.black;
+  el.openingName.textContent = data.opening?.name
+    ? `${data.opening.eco ? `${data.opening.eco} ` : ''}${data.opening.name}`
+    : '';
+  if (!total) {
+    el.explorerResults.replaceChildren(mk('p', 'explorer-empty', 'No games here.'));
+    return;
+  }
+  const white = nav!.position.turn === 'white';
+  const frag = document.createDocumentFragment();
+  const head = mk('div', 'explorer-row explorer-columns');
+  head.append(mk('span', '', 'Move'), mk('span', 'explorer-count', 'Games'), mk('span', '', 'White / Draw / Black'));
+  frag.appendChild(head);
+  for (const move of data.moves) {
+    const games = move.white + move.draws + move.black;
+    const row = rowButton('explorer-row explorer-move');
+    const name = mk('span', 'explorer-san');
+    name.appendChild(sanNode(move.san, white));
+    if (explorerMoveIsLocal(move.uci)) { row.classList.add('in-entry'); row.title = 'In this entry'; }
+    row.append(name, mk('span', 'explorer-share', `${Math.round(games / total * 100)}%`), mk('span', 'explorer-number', countText(games)), resultBar(move));
+    frag.appendChild(row);
+  }
+  const sum = mk('div', 'explorer-row explorer-sum');
+  const sigma = mk('span', 'explorer-san', 'Σ');
+  sigma.title = 'All games from this position';
+  sum.append(sigma, mk('span', 'explorer-share', '100%'), mk('span', 'explorer-number', countText(total)), resultBar(data));
+  frag.appendChild(sum);
+  el.explorerResults.replaceChildren(frag);
 }
 
 async function loadExplorer(): Promise<void> {
