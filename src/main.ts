@@ -2518,12 +2518,22 @@ interface ExplorerMove {
   averageRating?: number;
 }
 
+interface ExplorerGame {
+  winner?: 'white' | 'black' | null;
+  white: { name: string; rating: number };
+  black: { name: string; rating: number };
+  year?: number;
+  month?: string;
+}
+
 interface ExplorerResponse {
   white: number;
   draws: number;
   black: number;
   opening?: { eco?: string; name?: string };
   moves: ExplorerMove[];
+  topGames?: ExplorerGame[];
+  recentGames?: ExplorerGame[];
 }
 
 type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
@@ -2821,6 +2831,31 @@ function resultBar(result: { white: number; draws: number; black: number }): HTM
   return bar;
 }
 
+function explorerGames(title: string, games: ExplorerGame[]): HTMLElement {
+  const section = mk('section', 'explorer-games');
+  section.appendChild(mk('h3', '', title));
+  for (const game of games) {
+    const link = document.createElement('a');
+    link.className = 'explorer-game';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const pair = (cls: string, one: string, two: string) => {
+      const both = mk('span', cls);
+      both.append(mk('span', '', one), mk('span', '', two));
+      return both;
+    };
+    const result = game.winner === 'white' ? '1-0' : game.winner === 'black' ? '0-1' : '½-½';
+    link.append(
+      pair('ratings', String(game.white.rating || ''), String(game.black.rating || '')),
+      pair('players', game.white.name, game.black.name),
+      mk('span', `result ${game.winner ?? 'draws'}`, result),
+      mk('span', 'date', game.month ?? String(game.year ?? '')),
+    );
+    section.appendChild(link);
+  }
+  return section;
+}
+
 function renderExplorer(data: ExplorerResponse): void {
   const total = data.white + data.draws + data.black;
   el.openingName.textContent = data.opening?.name
@@ -2856,6 +2891,8 @@ function renderExplorer(data: ExplorerResponse): void {
   sigma.title = 'All games from this position';
   sum.append(sigma, mk('span', 'explorer-share', '100%'), mk('span', 'explorer-number', countText(total)), resultBar(data));
   frag.appendChild(sum);
+  if (data.topGames?.length) frag.appendChild(explorerGames('Top games', data.topGames));
+  if (data.recentGames?.length) frag.appendChild(explorerGames('Recent games', data.recentGames));
   el.explorerResults.replaceChildren(frag);
 }
 
