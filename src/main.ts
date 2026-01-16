@@ -2842,6 +2842,13 @@ function renderExplorer(data: ExplorerResponse): void {
     name.appendChild(sanNode(move.san, white));
     if (explorerMoveIsLocal(move.uci)) { row.classList.add('in-entry'); row.title = 'In this entry'; }
     row.append(name, mk('span', 'explorer-share', `${Math.round(games / total * 100)}%`), mk('span', 'explorer-number', countText(games)), resultBar(move));
+    row.addEventListener('click', () => {
+      const from = parseSquare(move.uci.slice(0, 2) as Key);
+      const to = parseSquare(move.uci.slice(2, 4) as Key);
+      if (from === undefined || to === undefined) return;
+      const promotion = ({ n: 'knight', b: 'bishop', r: 'rook', q: 'queen' } as const)[move.uci[4] as 'n' | 'b' | 'r' | 'q'];
+      playMove(from, to, promotion);
+    });
     frag.appendChild(row);
   }
   const sum = mk('div', 'explorer-row explorer-sum');
