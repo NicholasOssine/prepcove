@@ -50,7 +50,8 @@ const el = {
   commentText: $<HTMLTextAreaElement>('comment-text'), commentClose: $('comment-close'),
   commentCancel: $('comment-cancel'), commentRemove: $('comment-remove'),
   groupTitle: $('group-title'), entryTitle: $('entry-title'),
-  explorerTabs: $('explorer-tabs'), openingName: $('opening-name'), explorerResults: $('explorer-results'),
+  explorerTabs: $('explorer-tabs'), explorerFilters: $('explorer-filters'),
+  openingName: $('opening-name'), explorerResults: $('explorer-results'),
   explorerAuth: $('explorer-auth'), explorerToken: $<HTMLInputElement>('explorer-token'), explorerConnect: $('explorer-connect'),
   engineToggle: $('engine-toggle'), engineStatus: $('engine-status'),
   engineLines: $<HTMLSelectElement>('engine-lines'), engineDepth: $<HTMLSelectElement>('engine-depth'),
@@ -2895,6 +2896,7 @@ function renderExplorer(data: ExplorerResponse): void {
   if (data.recentGames?.length) frag.appendChild(explorerGames('Recent games', data.recentGames));
   el.explorerResults.replaceChildren(frag);
 }
+
 
 async function loadExplorer(): Promise<void> {
   if (!nav || activePane !== 'explorer') return;

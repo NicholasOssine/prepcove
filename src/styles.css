@@ -178,6 +178,7 @@ body.entry-dragging #group-dock { display: flex; }
 }
 .note-more { display: block; }
 
+.explorer-head, #explorer-filters, .explorer-privacy { flex: none; }
 #explorer-results { min-height: 0; }
 .explorer-row {
   display: grid;
@@ -871,6 +872,15 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .explorer-game .result.white { background: #ccc; color: #222; box-shadow: 0 0 0 1px rgb(0 0 0 / .12); }
 .explorer-game .result.black { background: #333; color: #e4e4e4; }
 .explorer-game .result.draws { background: #666; color: #fff; }
+.explorer-privacy { padding: 8px 18px 12px; color: var(--quiet); font: 400 var(--t1)/1.4 var(--face); }
+.explorer-connect { padding: 6px 14px 18px; display: grid; justify-items: start; gap: 14px; }
+.explorer-connect .explorer-error { padding: 0; }
+.explorer-connect small { color: var(--quiet); font: 400 var(--t1)/1.5 var(--face); }
+.explorer-error, .explorer-empty {
+  padding: 18px 14px;
+  color: var(--quiet);
+  font: 400 var(--t2)/1.5 var(--face);
+}
 .engine-head { gap: 12px; padding: 10px 18px 14px; }
 .engine-head strong { font: 600 var(--t4)/1.3 var(--face); letter-spacing: -.015em; }
 .engine-head span { margin-top: 2px; color: var(--quiet); font: 400 var(--t1)/1.4 var(--face); }
