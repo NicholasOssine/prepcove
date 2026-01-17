@@ -2520,6 +2520,7 @@ interface ExplorerMove {
 }
 
 interface ExplorerGame {
+  id: string;
   winner?: 'white' | 'black' | null;
   white: { name: string; rating: number };
   black: { name: string; rating: number };
@@ -2812,6 +2813,34 @@ function explorerMoveIsLocal(uci: string): boolean {
   return tree.childrenOf(nav.node).some((n) => moveFrom(tree!.move[n]) === from && moveTo(tree!.move[n]) === to);
 }
 
+const EXPLORER_SETTINGS_KEY = 'prepcove-explorer';
+const explorerSettings = {
+  source: 'lichess' as 'lichess' | 'masters',
+};
+try {
+  const kept = JSON.parse(localStorage.getItem(EXPLORER_SETTINGS_KEY) ?? '{}') as Partial<typeof explorerSettings>;
+  if (kept.source === 'masters') explorerSettings.source = 'masters';
+} catch {}
+
+function showExplorerSettings(): void {
+  try { localStorage.setItem(EXPLORER_SETTINGS_KEY, JSON.stringify(explorerSettings)); } catch {}
+  for (const button of el.explorerTabs.querySelectorAll<HTMLButtonElement>('[data-source]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.source === explorerSettings.source));
+  }
+  const masters = explorerSettings.source === 'masters';
+  const config = $('explorer-config');
+  config.hidden = masters;
+  if (masters) { el.explorerFilters.hidden = true; config.setAttribute('aria-expanded', 'false'); }
+}
+el.explorerTabs.addEventListener('click', (event) => {
+  const source = (event.target as HTMLElement).closest<HTMLElement>('[data-source]')?.dataset.source;
+  if (!source) return;
+  explorerSettings.source = source as 'lichess' | 'masters';
+  showExplorerSettings();
+  scheduleExplorer(true);
+});
+showExplorerSettings();
+
 const shortCount = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const countText = (count: number): string => count < 1000 ? String(count) : shortCount.format(count >= 1e7 ? Math.round(count / 1e6) * 1e6 : count >= 1e4 && count < 1e6 ? Math.round(count / 1e3) * 1e3 : count);
 
@@ -2838,6 +2867,7 @@ function explorerGames(title: string, games: ExplorerGame[]): HTMLElement {
   for (const game of games) {
     const link = document.createElement('a');
     link.className = 'explorer-game';
+    link.href = explorerSettings.source === 'masters' ? `https://lichess.org/import/master/${encodeURIComponent(game.id)}/white` : `https://lichess.org/${encodeURIComponent(game.id)}`;
     link.target = '_blank';
     link.rel = 'noopener';
     const pair = (cls: string, one: string, two: string) => {
@@ -2905,10 +2935,37 @@ async function loadExplorer(): Promise<void> {
   if (!token) return;
   el.explorerTabs.hidden = false;
   $('explorer-privacy').hidden = false;
+  const { source } = explorerSettings;
+  const url = new URL(`https://explorer.lichess.org/${source}`);
+  url.searchParams.set('variant', 'standard');
+  url.searchParams.set('fen', makeFen(nav.position.toSetup()));
+  const key = url.toString();
+  const cached = explorerCache.get(key);
+  if (cached) { renderExplorer(cached); return; }
   explorerRequest?.abort();
   explorerRequest = new AbortController();
   el.openingName.textContent = 'Loading…';
   el.explorerResults.replaceChildren();
+  try {
+    const response = await fetch(url, {
+      signal: explorerRequest.signal,
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (response.status === 401) {
+      sessionStorage.removeItem(EXPLORER_TOKEN);
+      el.openingName.textContent = '';
+      el.explorerAuth.hidden = false;
+      return;
+    }
+    if (!response.ok) throw new Error(response.status === 429 ? 'Rate limited — try again shortly.' : `Request failed (${response.status}).`);
+    const data = await response.json() as ExplorerResponse;
+    explorerCache.set(key, data);
+    renderExplorer(data);
+  } catch (error) {
+    if ((error as DOMException).name === 'AbortError') return;
+    el.openingName.textContent = 'Explorer unavailable';
+    el.explorerResults.replaceChildren(mk('p', 'explorer-error', error instanceof Error ? error.message : 'Could not reach Lichess.'));
+  }
 }
 
 let sounded: { tree: GameTree; node: number } | null = null;
