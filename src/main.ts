@@ -2814,12 +2814,19 @@ function explorerMoveIsLocal(uci: string): boolean {
 }
 
 const EXPLORER_SETTINGS_KEY = 'prepcove-explorer';
+const EXPLORER_SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
+const EXPLORER_RATINGS = [400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 const explorerSettings = {
   source: 'lichess' as 'lichess' | 'masters',
+  speeds: EXPLORER_SPEEDS.slice(1), ratings: EXPLORER_RATINGS.slice(1),
 };
 try {
   const kept = JSON.parse(localStorage.getItem(EXPLORER_SETTINGS_KEY) ?? '{}') as Partial<typeof explorerSettings>;
   if (kept.source === 'masters') explorerSettings.source = 'masters';
+  const speeds = EXPLORER_SPEEDS.filter((speed) => kept.speeds?.includes(speed));
+  const ratings = EXPLORER_RATINGS.filter((rating) => kept.ratings?.includes(rating));
+  if (speeds.length) explorerSettings.speeds = speeds;
+  if (ratings.length) explorerSettings.ratings = ratings;
 } catch {}
 
 function showExplorerSettings(): void {
@@ -2839,6 +2846,38 @@ el.explorerTabs.addEventListener('click', (event) => {
   showExplorerSettings();
   scheduleExplorer(true);
 });
+$('explorer-config').addEventListener('click', () => {
+  const open = el.explorerFilters.hidden;
+  el.explorerFilters.hidden = !open;
+  $('explorer-config').setAttribute('aria-expanded', String(open));
+});
+function filterChips<T extends string | number>(label: string, all: readonly T[], chosen: 'speeds' | 'ratings', name: (value: T) => string): HTMLElement {
+  const group = mk('div', 'explorer-chips');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', label);
+  group.appendChild(mk('span', '', label));
+  const list = explorerSettings[chosen] as T[];
+  for (const value of all) {
+    const chip = mk('button', 'explorer-chip', name(value)) as HTMLButtonElement;
+    chip.type = 'button';
+    chip.setAttribute('aria-pressed', String(list.includes(value)));
+    chip.addEventListener('click', () => {
+      const at = list.indexOf(value);
+      if (at >= 0 && list.length === 1) return;
+      if (at >= 0) list.splice(at, 1); else list.push(value);
+      chip.setAttribute('aria-pressed', String(at < 0));
+      showExplorerSettings();
+      window.clearTimeout(explorerTimer);
+      explorerTimer = window.setTimeout(() => void loadExplorer(), 500);
+    });
+    group.appendChild(chip);
+  }
+  return group;
+}
+el.explorerFilters.append(
+  filterChips('Speeds', EXPLORER_SPEEDS, 'speeds', (speed) => speed === 'ultraBullet' ? 'UltraBullet' : speed[0].toUpperCase() + speed.slice(1)),
+  filterChips('Average rating', EXPLORER_RATINGS, 'ratings', (rating) => rating === 400 ? 'Under 1000' : rating === 2500 ? '2500+' : String(rating)),
+);
 showExplorerSettings();
 
 const shortCount = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
@@ -2939,6 +2978,10 @@ async function loadExplorer(): Promise<void> {
   const url = new URL(`https://explorer.lichess.org/${source}`);
   url.searchParams.set('variant', 'standard');
   url.searchParams.set('fen', makeFen(nav.position.toSetup()));
+  if (source === 'lichess') {
+    url.searchParams.set('speeds', explorerSettings.speeds.join(','));
+    url.searchParams.set('ratings', explorerSettings.ratings.join(','));
+  }
   const key = url.toString();
   const cached = explorerCache.get(key);
   if (cached) { renderExplorer(cached); return; }
