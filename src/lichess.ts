@@ -1,9 +1,10 @@
+const TOKEN = 'pgnreader-lichess-token';
 const PENDING = 'prepcove-lichess-signin';
 const LICHESS = 'https://lichess.org';
 const CLIENT_ID = 'prepcove';
 const RETURN_PATH = '/lichess';
 
-interface Pending { verifier: string; state: string; signin?: boolean }
+interface Pending { verifier: string; state: string; from: string; signin?: boolean }
 
 const base64url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -13,8 +14,14 @@ export async function challengeFor(verifier: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
 
+function setToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN, token);
+  else localStorage.removeItem(TOKEN);
+  document.dispatchEvent(new Event('prepcove:lichess-changed'));
+}
+
 export async function connectLichess(): Promise<void> {
-  await leaveFor({ verifier: random(), state: random() });
+  await leaveFor({ verifier: random(), state: random(), from: location.pathname + location.search + location.hash });
 }
 
 async function leaveFor(pending: Pending): Promise<void> {
@@ -26,3 +33,37 @@ async function leaveFor(pending: Pending): Promise<void> {
     ...(pending.signin ? { scope: 'email:read' } : {}),
   })}`);
 }
+
+export interface Landing {}
+
+async function finish(answer: URLSearchParams, pending: Pending | null): Promise<Landing> {
+  const failed = (message: string): Landing => ({});
+  if (!pending || answer.get('state') !== pending.state) return failed('That Lichess sign-in expired. Try connecting again.');
+  const code = answer.get('code');
+  if (!code) return failed('Lichess was not connected.');
+  try {
+    const response = await fetch(`${LICHESS}/api/token`, {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code, code_verifier: pending.verifier,
+        redirect_uri: location.origin + RETURN_PATH, client_id: CLIENT_ID,
+      }),
+    });
+    const data = await response.json().catch(() => null) as { access_token?: string } | null;
+    if (!response.ok || !data?.access_token) return failed('Lichess did not accept the sign-in. Try connecting again.');
+    setToken(data.access_token);
+    return { connected: true, message: 'Lichess connected' };
+  } catch { return failed('Could not reach Lichess. Try connecting again.'); }
+}
+
+export const lichessLanding: Promise<Landing> | null = (() => {
+  if (typeof location === 'undefined' || location.pathname !== RETURN_PATH) return null;
+  const answer = new URLSearchParams(location.search);
+  let pending: Pending | null = null;
+  try {
+    pending = JSON.parse(sessionStorage.getItem(PENDING) ?? 'null') as Pending | null;
+    sessionStorage.removeItem(PENDING);
+  } catch {}
+  history.replaceState({}, '', pending?.from ?? '/settings');
+  return finish(answer, pending);
+})();
