@@ -1796,6 +1796,7 @@ function clearViewer(): void {
   renderMoveList(nav.root);
   render();
   setEmpty(true);
+  faceSide();
 }
 
 function openNewChapter(): void {
@@ -2506,6 +2507,7 @@ function openChapter(c: Chapter): void {
   renderMoveList(root);
   chapterList.refresh();
   showEntryIdentity(c);
+  faceSide();
   el.moveScroll.scrollTop = 0;
   render();
   const bad = tree.parseErrors.length;
@@ -3133,6 +3135,7 @@ async function learnSides(): Promise<void> {
     const members = votes.filter(([chapter]) => chapter.group === group);
     if (group && members.length > 1) agreedByGroup.set(group, agreedSide(members.map(([, vote]) => vote)));
   }
+  faceSide();
 }
 
 function inheritedSide(chapter: Chapter): Side {
@@ -3142,6 +3145,10 @@ function inheritedSide(chapter: Chapter): Side {
   return agreed ?? agreedByGroup.get(chapter.group) ?? (vote.lines > 1 || chapters.length === 1 ? vote.side : undefined) ?? 'white';
 }
 const sideOf = (chapter: Chapter): Side => chapter.side ?? inheritedSide(chapter);
+
+function faceSide(): void {
+  if (current && board.state.orientation !== sideOf(current)) flipBoard();
+}
 
 let boardFlipped = false;
 function flipBoard(): void {
