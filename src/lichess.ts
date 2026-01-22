@@ -14,11 +14,17 @@ export async function challengeFor(verifier: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
 
+export function lichessToken(): string | null {
+  try { return localStorage.getItem(TOKEN); } catch { return null; }
+}
+
 function setToken(token: string | null): void {
   if (token) localStorage.setItem(TOKEN, token);
   else localStorage.removeItem(TOKEN);
   document.dispatchEvent(new Event('prepcove:lichess-changed'));
 }
+
+export const forgetLichess = (): void => localStorage.removeItem(TOKEN);
 
 export async function connectLichess(): Promise<void> {
   await leaveFor({ verifier: random(), state: random(), from: location.pathname + location.search + location.hash });
@@ -32,6 +38,16 @@ async function leaveFor(pending: Pending): Promise<void> {
     code_challenge_method: 'S256', code_challenge: await challengeFor(pending.verifier), state: pending.state,
     ...(pending.signin ? { scope: 'email:read' } : {}),
   })}`);
+}
+
+export async function disconnectLichess(): Promise<boolean> {
+  const token = lichessToken();
+  setToken(null);
+  if (!token) return true;
+  try {
+    const response = await fetch(`${LICHESS}/api/token`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    return response.ok || response.status === 401;
+  } catch { return false; }
 }
 
 export interface Landing {}
