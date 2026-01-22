@@ -4,7 +4,7 @@ import type { Move } from 'chessops/types';
 type MoveEvent = 'move' | 'capture' | 'castle' | 'check';
 
 let audio: AudioContext | undefined;
-let hiss: AudioBuffer | undefined;
+const ready = new Map<MoveEvent, AudioBuffer>();
 
 export function eventOf(before: Chess, move: Move): MoveEvent {
   const played = normalizeMove(before, move);
@@ -21,52 +21,65 @@ export function moveSound(before: Chess, move: Move): void {
   play(eventOf(before, move));
 }
 
-function knock(ctx: AudioContext, at: number, tone: number, bright: number, length: number, loud: number): void {
-  if (!hiss) {
-    hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate / 4), ctx.sampleRate);
-    const data = hiss.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
-  const fade = (level: number, time: number): GainNode => {
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(level, at);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + time);
-    gain.connect(ctx.destination);
-    return gain;
+const WOOD = {
+  tones: [[392, 0.8, 34], [587, 1, 26], [931, 0.5, 15], [1480, 0.22, 8]], tap: [0.5, 3, 0.72], level: 0.5,
+};
+const STRIKES: Record<MoveEvent, [number, number, number][]> = {
+  move: [[0, 1, 1]],
+  capture: [[0, 1.32, 0.9], [34, 1.08, 1]],
+  castle: [[0, 1, 0.9], [105, 0.92, 1]],
+  check: [[0, 1.19, 1]],
+};
+
+export function synthesise(event: MoveEvent, rate: number): Float32Array<ArrayBuffer> {
+  const { tones, tap, level } = WOOD;
+  const out = new Float32Array(Math.ceil(rate * 0.34));
+  const ring = (from: number, hertz: number, strength: number, fall: number): void => {
+    const loss = Math.LN10 / (fall / 1000 * rate);
+    for (let i = from; i < out.length; i++) {
+      const t = i - from;
+      out[i] += strength * Math.exp(-loss * t) * Math.sin(2 * Math.PI * hertz * t / rate);
+    }
   };
-  const contact = ctx.createBufferSource();
-  contact.buffer = hiss;
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.value = bright;
-  filter.Q.value = 1.1;
-  contact.connect(filter).connect(fade(loud, length * 0.45));
-  contact.start(at);
-  contact.stop(at + length);
-  const body = ctx.createOscillator();
-  body.frequency.setValueAtTime(tone * 1.5, at);
-  body.frequency.exponentialRampToValueAtTime(tone, at + 0.02);
-  body.connect(fade(loud * 0.7, length));
-  body.start(at);
-  body.stop(at + length);
+  let seed = 7;
+  for (const [ms, pitch, strength] of STRIKES[event]) {
+    const from = Math.round(ms / 1000 * rate);
+    for (const [hertz, loud, fall] of tones) ring(from, hertz * pitch, loud * strength, fall);
+    const loss = Math.LN10 / (tap[1] / 1000 * rate);
+    let smooth = 0;
+    for (let i = from; i < out.length; i++) {
+      seed = (seed * 16807) % 2147483647;
+      smooth += (1 - tap[2]) * ((seed / 1073741824 - 1) - smooth);
+      out[i] += tap[0] * strength * 2 * Math.exp(-loss * (i - from)) * smooth;
+    }
+  }
+  if (event === 'check') {
+    const base = tones[1][0] * 2;
+    ring(0, base, 0.3, 90);
+    ring(Math.round(rate * 0.055), base * 1.5, 0.26, 110);
+  }
+  let peak = 0;
+  for (const value of out) peak = Math.max(peak, Math.abs(value));
+  const fade = rate * 0.02;
+  for (let i = 0; i < out.length; i++) out[i] *= level / peak * Math.min(1, i / (rate * 0.0004)) * Math.min(1, (out.length - i) / fade);
+  return out;
 }
 
 function play(event: MoveEvent): void {
   if (typeof AudioContext === 'undefined') return;
   try {
-    audio ??= new AudioContext();
-    const ctx = audio;
+    const ctx = audio ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
-    const now = ctx.currentTime + 0.005;
-    const tone = 210, bright = 1500, length = 0.09;
-    if (event === 'capture') {
-      knock(ctx, now, tone * 1.2, bright * 1.5, length, 0.55);
-      knock(ctx, now + 0.045, tone * 0.8, bright * 0.8, length * 1.2, 0.5);
-    } else if (event === 'castle') {
-      knock(ctx, now, tone, bright, length, 0.5);
-      knock(ctx, now + 0.11, tone * 0.9, bright, length, 0.45);
-    } else if (event === 'check') {
-      knock(ctx, now, tone * 1.6, bright * 1.3, length * 1.6, 0.6);
-    } else knock(ctx, now, tone, bright, length, 0.5);
-  } catch { }
+    let buffer = ready.get(event);
+    if (!buffer) {
+      const samples = synthesise(event, ctx.sampleRate);
+      buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      ready.set(event, buffer);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start();
+  } catch {}
 }
