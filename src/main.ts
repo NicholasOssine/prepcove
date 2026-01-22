@@ -18,13 +18,13 @@ import { makeSanAndPlay } from 'chessops/san';
 import { Chess } from 'chessops/chess';
 
 import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo, promoCode } from './store.js';
-import { scanGames, parseComment, formatCp, type Annotation } from './parser.js';
+import { scanGames, parseGame, parseComment, formatCp, type Annotation } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
-import { type Side } from './side.js';
+import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
   getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, storeSource,
@@ -2366,6 +2366,7 @@ function setEmpty(empty: boolean): void {
 let persistTimer = 0;
 let workspaceSaveFailed = false;
 function schedulePersist(): void {
+  if (!collectionSide) void learnSides();
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(() => {
     persistTimer = 0;
@@ -2449,6 +2450,7 @@ async function restoreWorkspace(id = collectionId): Promise<void> {
       }
     }
     if (!chapters.length) { clearViewer(); return; }
+    if (!collectionSide) await learnSides();
     setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
     const resume = resumePosition(id);
     openChapter(chapters[Math.min(resume?.entry ?? saved.currentIndex, chapters.length - 1)]);
@@ -3096,6 +3098,50 @@ function renderForks(node: number, pos: Chess): void {
   }
   el.forks.replaceChildren(frag);
 }
+
+const sideVotes = new WeakMap<Chapter, SideVote>();
+let agreed: Side | undefined;
+const agreedByGroup = new Map<string, Side | undefined>();
+let sideRun = 0;
+
+function sideVote(chapter: Chapter): SideVote {
+  const known = chapter.entry && sideVotes.get(chapter);
+  if (known) return known;
+  const source = chapter.tree ?? (chapter.source && chapter.entry ? parseGame(chapter.source, chapter.entry).tree : treeOf(chapter));
+  const vote = voteOf(source);
+  sideVotes.set(chapter, vote);
+  return vote;
+}
+
+async function learnSides(): Promise<void> {
+  const mine = ++sideRun;
+  const step = Math.max(1, Math.ceil(chapters.length / 200));
+  const sample = chapters.filter((_, i) => i % step === 0);
+  const votes: [Chapter, SideVote][] = [];
+  let slice = performance.now();
+  for (const chapter of sample) {
+    try { votes.push([chapter, sideVote(chapter)]); } catch {}
+    if (performance.now() - slice > 12) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (mine !== sideRun) return;
+      slice = performance.now();
+    }
+  }
+  agreed = agreedSide(votes.map(([, vote]) => vote));
+  agreedByGroup.clear();
+  for (const group of new Set(votes.map(([chapter]) => chapter.group))) {
+    const members = votes.filter(([chapter]) => chapter.group === group);
+    if (group && members.length > 1) agreedByGroup.set(group, agreedSide(members.map(([, vote]) => vote)));
+  }
+}
+
+function inheritedSide(chapter: Chapter): Side {
+  if (collectionSide) return collectionSide;
+  const vote = sideVote(chapter);
+  if (vote.declared && vote.side) return vote.side;
+  return agreed ?? agreedByGroup.get(chapter.group) ?? (vote.lines > 1 || chapters.length === 1 ? vote.side : undefined) ?? 'white';
+}
+const sideOf = (chapter: Chapter): Side => chapter.side ?? inheritedSide(chapter);
 
 let boardFlipped = false;
 function flipBoard(): void {
