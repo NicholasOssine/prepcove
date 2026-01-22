@@ -50,10 +50,10 @@ export async function disconnectLichess(): Promise<boolean> {
   } catch { return false; }
 }
 
-export interface Landing {}
+export interface Landing { connected: boolean; message: string; }
 
 async function finish(answer: URLSearchParams, pending: Pending | null): Promise<Landing> {
-  const failed = (message: string): Landing => ({});
+  const failed = (message: string): Landing => ({ connected: false, message });
   if (!pending || answer.get('state') !== pending.state) return failed('That Lichess sign-in expired. Try connecting again.');
   const code = answer.get('code');
   if (!code) return failed('Lichess was not connected.');

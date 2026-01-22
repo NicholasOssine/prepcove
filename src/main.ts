@@ -10,6 +10,7 @@ import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import type { DrawShape } from 'chessground/draw';
+import { connectLichess, forgetLichess, lichessLanding, lichessToken } from './lichess.js';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
 import { parseSquare, parseUci } from 'chessops/util';
@@ -52,7 +53,6 @@ const el = {
   groupTitle: $('group-title'), entryTitle: $('entry-title'),
   explorerTabs: $('explorer-tabs'), explorerFilters: $('explorer-filters'),
   openingName: $('opening-name'), explorerResults: $('explorer-results'),
-  explorerAuth: $('explorer-auth'), explorerToken: $<HTMLInputElement>('explorer-token'), explorerConnect: $('explorer-connect'),
   engineToggle: $('engine-toggle'), engineStatus: $('engine-status'),
   engineLines: $<HTMLSelectElement>('engine-lines'), engineDepth: $<HTMLSelectElement>('engine-depth'),
   engineLinesList: $('engine-lines-list'),
@@ -2790,15 +2790,6 @@ el.engineDepth.addEventListener('change', () => {
 });
 el.engineToggle.setAttribute('aria-checked', String(engineEnabled));
 
-const EXPLORER_TOKEN = 'prepcove-lichess-token';
-el.explorerConnect.addEventListener('click', () => {
-  const token = el.explorerToken.value.trim();
-  if (!token) return;
-  sessionStorage.setItem(EXPLORER_TOKEN, token);
-  el.explorerToken.value = '';
-  scheduleExplorer(true);
-});
-
 function scheduleExplorer(immediate = false): void {
   if (activePane !== 'explorer' || !nav) return;
   window.clearTimeout(explorerTimer);
@@ -2966,12 +2957,32 @@ function renderExplorer(data: ExplorerResponse): void {
   el.explorerResults.replaceChildren(frag);
 }
 
+function offerLichess(message = 'Lichess asks for an account to use its opening statistics.'): void {
+  explorerRequest?.abort();
+  el.explorerTabs.hidden = true;
+  el.explorerFilters.hidden = true;
+  $('explorer-privacy').hidden = true;
+  el.openingName.textContent = '';
+  const text = mk('p', 'explorer-error', message);
+  const button = actionButton('Connect Lichess', 'btn primary');
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    void flushLocalWorkspace().then(() => {
+      sessionStorage.setItem(EXPLORER_RETURN, '1');
+      return connectLichess();
+    }).catch((error: Error) => { text.textContent = error.message; button.disabled = false; });
+  });
+  const offer = mk('div', 'explorer-connect');
+  offer.append(text, button, mk('small', '', 'PrepCove asks for no permissions on your Lichess account.'));
+  el.explorerResults.replaceChildren(offer);
+}
+const EXPLORER_RETURN = 'prepcove-explorer-return';
+document.addEventListener('prepcove:lichess-changed', () => scheduleExplorer(true));
 
 async function loadExplorer(): Promise<void> {
   if (!nav || activePane !== 'explorer') return;
-  const token = sessionStorage.getItem(EXPLORER_TOKEN);
-  el.explorerAuth.hidden = Boolean(token);
-  if (!token) return;
+  const token = lichessToken();
+  if (!token) { offerLichess(); return; }
   el.explorerTabs.hidden = false;
   $('explorer-privacy').hidden = false;
   const { source } = explorerSettings;
@@ -2995,9 +3006,8 @@ async function loadExplorer(): Promise<void> {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (response.status === 401) {
-      sessionStorage.removeItem(EXPLORER_TOKEN);
-      el.openingName.textContent = '';
-      el.explorerAuth.hidden = false;
+      forgetLichess();
+      offerLichess('Your Lichess connection has ended. Connect again to see opening statistics.');
       return;
     }
     if (!response.ok) throw new Error(response.status === 429 ? 'Rate limited — try again shortly.' : `Request failed (${response.status}).`);
@@ -3130,6 +3140,12 @@ document.addEventListener('keydown', (e) => {
 clearViewer();
 sizeBoard();
 void navigator.storage?.persist?.();
+void lichessLanding?.then(async ({ connected, message }) => {
+  const toExplorer = sessionStorage.getItem(EXPLORER_RETURN);
+  sessionStorage.removeItem(EXPLORER_RETURN);
+  if (toExplorer) setPositionPane('explorer');
+  toast(connected ? `${message}.` : message);
+});
 
 export async function flushLocalWorkspace(): Promise<void> {
   await pendingWorkspaceSave;
