@@ -24,6 +24,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
+import { moveSound } from './sounds.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -3049,6 +3050,9 @@ function render(): void {
   if (!nav || !tree) return;
   const node = nav.node;
   const pos = nav.position;
+  if (sounded?.tree === tree && node !== 0 && tree.parent[node] === sounded.node && nav.positionBefore && !isNullMove(tree, node)) {
+    moveSound(nav.positionBefore, nodeMove(tree, node));
+  }
   sounded = { tree, node };
   const last = node === 0 || isNullMove(tree, node) ? undefined : nodeMove(tree, node);
 
