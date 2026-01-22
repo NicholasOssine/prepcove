@@ -42,7 +42,7 @@ const el = {
   groupDock: $('group-dock'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
-  boardWrap: $('board-wrap'), board: $('board'), evalBar: $('eval-bar'), evalWhite: $('eval-white'), evalValue: $('eval-value'),
+  boardWrap: $('board-wrap'), board: $('board'), flip: $('flip'), evalBar: $('eval-bar'), evalWhite: $('eval-white'), evalValue: $('eval-value'),
   forks: $('forks'),
   movesTab: $('moves-tab'), explorerTab: $('explorer-tab'), engineTab: $('engine-tab'), trainTab: $('train-tab'),
   movesView: $('moves-view'), explorerView: $('explorer-view'), engineView: $('engine-view'), trainView: $('training-panel'),
@@ -2524,6 +2524,7 @@ function openChapter(c: Chapter): void {
   renderMoveList(root);
   chapterList.refresh();
   showEntryIdentity(c);
+  glanced = false;
   faceSide();
   el.moveScroll.scrollTop = 0;
   render();
@@ -3122,6 +3123,7 @@ const sideVotes = new WeakMap<Chapter, SideVote>();
 let agreed: Side | undefined;
 const agreedByGroup = new Map<string, Side | undefined>();
 let sideRun = 0;
+let glanced = false;
 
 function sideVote(chapter: Chapter): SideVote {
   const known = chapter.entry && sideVotes.get(chapter);
@@ -3164,7 +3166,7 @@ function inheritedSide(chapter: Chapter): Side {
 const sideOf = (chapter: Chapter): Side => chapter.side ?? inheritedSide(chapter);
 
 function faceSide(): void {
-  if (current && board.state.orientation !== sideOf(current)) flipBoard();
+  if (current && !glanced && board.state.orientation !== sideOf(current)) flipBoard();
 }
 
 function setSide(entries: Chapter[] | null, side: Side): void {
@@ -3177,6 +3179,7 @@ function setSide(entries: Chapter[] | null, side: Side): void {
     collectionSide = side;
     for (const chapter of chapters) chapter.side = undefined;
   }
+  glanced = false;
   faceSide();
   schedulePersist();
 }
@@ -3187,6 +3190,9 @@ function flipBoard(): void {
   el.boardWrap.classList.toggle('flipped', boardFlipped);
   board.toggleOrientation();
 }
+
+const glance = (): void => { glanced = true; flipBoard(); };
+el.flip.addEventListener('click', glance);
 
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
@@ -3214,6 +3220,7 @@ document.addEventListener('keydown', (e) => {
     case 'ArrowUp': nav.toStart(); break;
     case 'Home': nav.toStart(); break;
     case 'End': nav.toEnd(); break;
+    case 'f': glance(); break;
     case 'c': setChaptersOpen(!chaptersOpen); break;
     case 'Escape': closeMenu(); setChaptersOpen(false); handled = false; break;
     default: handled = false;
