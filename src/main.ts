@@ -1625,7 +1625,7 @@ function openGroupContextMenu(x: number, y: number, group: string): void {
     }),
     menuItem(`Paste into ${label}`, () => void pasteEntries(group), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
     menuSep(),
-    ...(count ? [] : []),
+    ...(count ? [sideItem(members)] : []),
     menuItem(count >= 2 ? `Merge ${count} entries…` : 'Merge entries', () => mergeSelected(members), {
       icon: 'merge', disabled: count < 2,
     }),
@@ -1647,6 +1647,11 @@ function openGroupContextMenu(x: number, y: number, group: string): void {
     }, { icon: 'trash', danger: true, disabled: !count, shortcut: 'Delete' }));
   }
   showMenuAt(x, y, items);
+}
+
+function sideItem(entries: Chapter[]): HTMLElement {
+  const side: Side = entries.every((chapter) => sideOf(chapter) === 'black') ? 'white' : 'black';
+  return menuItem(`Set side to ${side === 'white' ? 'White' : 'Black'}`, () => { rememberUndo('board side'); setSide(entries, side); }, { icon: 'side' });
 }
 
 function openChapterMenu(x: number, y: number, context: Chapter): void {
@@ -2056,11 +2061,22 @@ function newCollectionDialog(): void {
   openModal('New collection', form);
 }
 
+async function wholeSide(): Promise<Side | 'mixed'> {
+  if (!collectionSide) await learnSides();
+  const sides = new Set<Side>();
+  for (const chapter of chapters) { sides.add(sideOf(chapter)); if (sides.size > 1) return 'mixed'; }
+  return [...sides][0] ?? collectionSide ?? 'white';
+}
+
 async function collectionSettingsDialog(): Promise<void> {
+  const now = await wholeSide();
   const form = mk('form', 'form-grid') as HTMLFormElement;
   const name = input(collectionName);
   name.required = true;
   const side = document.createElement('select');
+  for (const [value, label] of [['white', 'White'], ['black', 'Black'], ...(now === 'mixed' ? [['mixed', 'Mixed']] : [])]) {
+    side.append(new Option(label, value, false, value === now));
+  }
   const sideField = field('Board side', side);
   const describe = () => {};
   side.addEventListener('change', describe);
@@ -2075,6 +2091,7 @@ async function collectionSettingsDialog(): Promise<void> {
     e.preventDefault();
     rememberUndo('collection settings');
     collectionName = name.value.trim() || 'Untitled collection';
+    if (side.value !== now) setSide(null, side.value as Side);
     closeModal(); showEntryIdentity(current); await persistWorkspace(); await refreshCollectionPicker();
   });
   openModal('Collection settings', form);
@@ -3148,6 +3165,20 @@ const sideOf = (chapter: Chapter): Side => chapter.side ?? inheritedSide(chapter
 
 function faceSide(): void {
   if (current && board.state.orientation !== sideOf(current)) flipBoard();
+}
+
+function setSide(entries: Chapter[] | null, side: Side): void {
+  if (entries) {
+    for (const chapter of entries) {
+      chapter.side = undefined;
+      if (side !== inheritedSide(chapter)) chapter.side = side;
+    }
+  } else {
+    collectionSide = side;
+    for (const chapter of chapters) chapter.side = undefined;
+  }
+  faceSide();
+  schedulePersist();
 }
 
 let boardFlipped = false;
