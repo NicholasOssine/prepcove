@@ -297,6 +297,7 @@ body.entry-dragging #group-dock { display: flex; }
 #scrim { display: none; }
 
 @media (max-width: 980px) {
+  #app, body.chapters-open #app { grid-template-columns: minmax(0, 1fr) var(--moves); }
   #chapters-pane, body.chapters-open #chapters-pane { margin-right: 0; }
   #chapters-pane {
     position: fixed;
@@ -307,6 +308,9 @@ body.entry-dragging #group-dock { display: flex; }
     transition: transform .2s var(--pane-ease, ease);
   }
   body.chapters-open #chapters-pane { transform: none; }
+  #chapters-close { display: inline-grid; }
+  #scrim { display: block; position: fixed; inset: 0; z-index: 20; }
+  #scrim[hidden] { display: none; }
 }
 
 @media (max-width: 720px) {
@@ -1245,6 +1249,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 
 @media (max-width: 980px) {
   #chapters-pane { box-shadow: var(--lift-3); }
+  #scrim { background: var(--veil); backdrop-filter: blur(3px); animation: fade .18s var(--ease); }
 }
 
 .pv-peek { position: fixed; z-index: 140; width: 232px; height: 232px; pointer-events: none; }
