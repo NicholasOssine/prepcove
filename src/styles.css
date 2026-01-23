@@ -260,6 +260,10 @@ body.entry-dragging #group-dock { display: flex; }
 .collection-row-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .collection-open { flex: none; }
 
+.keys { display: grid; }
+.keys div { display: flex; align-items: center; justify-content: space-between; }
+.keys span { flex: none; }
+
 .group-colours { display: grid; }
 .group-row { display: flex; align-items: center; }
 .group-row .group-name {
@@ -1206,6 +1210,21 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 .colour-chooser input[type="color"] { overflow: hidden; background: none; }
 .colour-chooser input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
 .colour-chooser input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+
+.keys div { padding: 9px 4px; font: 400 var(--t2)/1.5 var(--face); color: var(--ink-2); }
+.keys div + div { border-top: 1px solid var(--line); }
+.keys kbd {
+  display: inline-block;
+  min-width: 26px;
+  margin-left: 5px;
+  padding: 3px 9px;
+  border-radius: var(--pill);
+  background: var(--sunk);
+  border: 1px solid var(--line-2);
+  font: 500 var(--t1)/1.5 var(--face);
+  text-align: center;
+  color: var(--ink-2);
+}
 
 #toast {
   max-width: min(560px, 90vw);

@@ -2155,6 +2155,7 @@ function openCollectionMenu(e: Event): void {
     menuSep(),
     menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),
     menuItem('Manage groups…', openGroupColours, { icon: 'palette' }),
+    menuItem('Keyboard shortcuts', openShortcuts, { icon: 'keyboard' }),
     menuSep(),
     menuItem('Move to Trash…', deleteCollectionDialog, { icon: 'trash', danger: true }),
   ], fromCrumb ? 'left' : 'right');
@@ -2375,6 +2376,36 @@ function openGroupColours(): void {
     ? rows()
     : [mk('p', 'dialog-text', 'Give an entry a group and its colour appears here.')]));
   openModal('Manage groups', wrap);
+}
+
+function openShortcuts(): void {
+  const wrap = mk('div', 'keys');
+  const rows: [string, string[]][] = [
+    ['Step back / forward', ['←', '→']],
+    ['First / last move', ['↑ / Home', '↓ / End']],
+    ['Flip the board', ['f']],
+    ['Show or hide entries', ['c']],
+    ['Previous / next entry (in list)', ['↑', '↓']],
+    ['First / last entry (in list)', ['Home', 'End']],
+    ['Pick several entries', ['Ctrl', 'click']],
+    ['Pick every filtered entry', ['Ctrl', 'A']],
+    ['Copy / cut / paste entries', ['Ctrl', 'C / X / V']],
+    ['Undo the last edit', ['Ctrl', 'Z']],
+    ['Next (in Train)', ['Space', 'N']],
+    ['Hint (in Train)', ['h']],
+    ['Show these shortcuts', ['?']],
+    ['Rename the focused entry', ['F2']],
+    ['Delete selected entries', ['Delete']],
+  ];
+  for (const [what, keys] of rows) {
+    const row = mk('div');
+    row.append(what);
+    const kbds = mk('span');
+    for (const k of keys) kbds.appendChild(mk('kbd', '', k));
+    row.appendChild(kbds);
+    wrap.appendChild(row);
+  }
+  openModal('Keyboard shortcuts', wrap);
 }
 
 function setEmpty(empty: boolean): void {
@@ -3225,6 +3256,7 @@ document.addEventListener('keydown', (e) => {
     case 'Home': nav.toStart(); break;
     case 'End': nav.toEnd(); break;
     case 'f': glance(); break;
+    case '?': openShortcuts(); handled = false; break;
     case 'c': setChaptersOpen(!chaptersOpen); break;
     case 'Escape': closeMenu(); setChaptersOpen(false); handled = false; break;
     default: handled = false;
