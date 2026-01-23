@@ -6,17 +6,31 @@
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Open, organise and analyse PGN collections without chapter or file-size limits.">
   <meta name="theme-color" content="#f5f7f6">
+  <link rel="icon" href="/prepcove-mark.svg" type="image/svg+xml">
   <title>PrepCove</title>
 </head>
 <body>
 
-  <section id="workspace-view" class="site-view workspace-view">
+  <section id="library-view" class="site-view page-view" hidden>
+    <a class="btn discover-library-link" href="/discover" data-route="discover">Discover public collections</a>
+  </section>
+
+  <footer id="site-footer" class="site-footer" hidden>
+    <span>© 2026 PrepCove</span>
+    <a href="/privacy" data-route="privacy">Privacy</a>
+    <a href="/terms" data-route="terms">Terms</a>
+  </footer>
+
+  <section id="workspace-view" class="site-view workspace-view" hidden>
     <header id="workspace-header">
       <a class="brand compact" href="/" data-route="home" aria-label="PrepCove home"><svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true"><path class="cove" d="M6 23.5c4.7-1.1 7.1-5.6 8.6-11.8 4.1 4.1 8.6 6.2 15.4 6.3-2.9 7.2-8.2 11-15.2 11C10.9 29 7.9 27.2 6 23.5Z"/><path class="wave" d="M8 19.5c4.4.2 7.8 2 10.1 5.3"/></svg><span>PrepCove</span></a>
       <nav class="workspace-library" aria-label="Breadcrumb">
         <b aria-hidden="true">/</b>
-        <button id="workspace-collection" type="button" aria-haspopup="menu" title="Visibility and collection options"><svg class="i chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.5 10 12.5 14 8.5"/></svg></button>
+        <button id="workspace-collection" type="button" aria-haspopup="menu" title="Visibility and collection options"><strong id="workspace-collection-name">My collection</strong><svg class="i chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.5 10 12.5 14 8.5"/></svg></button>
       </nav>
+      <span id="workspace-save-state" class="save-state">Saved on this device</span>
+      <button id="live-toggle" class="btn" type="button" hidden aria-pressed="true">Together</button>
+      <button id="shared-tools" class="btn" type="button" hidden>Details</button>
     </header>
   <div id="app">
     <aside id="chapters-pane">

@@ -1,3 +1,5 @@
+.shared-workspace #collection-browser .chev { display: none; }
+
 #comment-composer .comment-actions { display: flex; align-items: center; gap: 8px; }
 #comment-composer .comment-actions > span { flex: 1; }
 #comment-composer .comment-actions .btn { flex: none; }
