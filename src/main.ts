@@ -24,7 +24,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
-import { moveSound } from './sounds.js';
+import { moveSound, warmSounds } from './sounds.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -3235,6 +3235,7 @@ document.addEventListener('keydown', (e) => {
 clearViewer();
 sizeBoard();
 void navigator.storage?.persist?.();
+setTimeout(warmSounds, 1500);
 void lichessLanding?.then(async ({ connected, message }) => {
   const toExplorer = sessionStorage.getItem(EXPLORER_RETURN);
   sessionStorage.removeItem(EXPLORER_RETURN);
