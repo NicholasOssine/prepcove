@@ -2,7 +2,7 @@ import './shell.css';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const views = {
-  library: $('library-view'), workspace: $('workspace-view'),
+  home: $('home-view'), library: $('library-view'), workspace: $('workspace-view'),
 };
 
 const siteHeader = $('site-header');
@@ -44,10 +44,6 @@ function navigate(next: Route, id?: string, replace = false): void {
 }
 
 async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promise<void> {
-  if (next === 'home') {
-    navigate('library', undefined, true);
-    return;
-  }
   const fromShared = route === 'shared' || document.body.classList.contains('shared-workspace');
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('.sharing-dialog[open]')) dialog.close();
   if (next !== 'login' && next !== 'signup') afterAuth = null;
@@ -80,6 +76,10 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   if (next === 'library') {
     views.library.hidden = false;
     document.title = 'Library - PrepCove';
+  }
+  if (next === 'home') {
+    views.home.hidden = false;
+    document.title = 'PrepCove';
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
