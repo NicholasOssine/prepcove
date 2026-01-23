@@ -329,6 +329,9 @@ body.entry-dragging #group-dock { display: flex; }
   .library-row .library-meta { grid-column: 1 / -1; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
 :root {
   color-scheme: light;
   --paper: #ffffff;
@@ -1253,6 +1256,9 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 @keyframes toast-out {
   to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #toast { animation: none; }
 }
 
 @media (max-width: 980px) {
