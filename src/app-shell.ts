@@ -5,6 +5,7 @@ const views = {
   library: $('library-view'), workspace: $('workspace-view'),
 };
 
+const siteHeader = $('site-header');
 const collectionName = $('workspace-collection-name');
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
 
@@ -54,6 +55,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   Object.values(views).forEach((view) => { view.hidden = true; });
   document.body.classList.toggle('product-page', next !== 'workspace');
   $('site-footer').hidden = ['workspace', 'shared', 'login', 'signup'].includes(next);
+  siteHeader.hidden = next === 'workspace' || next === 'login' || next === 'signup';
   document.querySelectorAll('[data-route]').forEach((link) => {
     link.classList.toggle('active', (link as HTMLElement).dataset.route === next);
   });

@@ -1,3 +1,46 @@
+.site-chrome {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 72px;
+  padding: 0 max(24px, calc((100% - var(--site-width)) / 2));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  border-bottom: 1px solid var(--line-1);
+  backdrop-filter: blur(18px);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: var(--t5);
+  letter-spacing: -.035em;
+}
+.brand-mark { width: 31px; height: 31px; margin-left: -5px; overflow: visible; }
+.brand-mark .cove { fill: var(--ink); }
+.brand-mark .wave { fill: none; stroke: var(--paper); stroke-width: 1.45; stroke-linecap: round; }
+.site-nav { display: flex; align-items: center; gap: 8px; }
+.site-nav a {
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--pill);
+  color: var(--quiet);
+  text-decoration: none;
+  font-size: var(--t3);
+  font-weight: 600;
+}
+.site-nav a:hover, .site-nav a.active { color: var(--ink); background: var(--paper-2); }
+
+.brand.compact { font-size: var(--t4); }
 .shared-workspace #collection-browser .chev { display: none; }
 
 #comment-composer .comment-actions { display: flex; align-items: center; gap: 8px; }
