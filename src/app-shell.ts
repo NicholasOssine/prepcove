@@ -84,6 +84,10 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
+function openWorkspace(id = currentCollectionId): void {
+  navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
+}
+
 document.addEventListener('click', (event) => {
   const routeLink = (event.target as HTMLElement).closest<HTMLAnchorElement>('[data-route]');
   if (routeLink && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -98,6 +102,15 @@ document.addEventListener('click', (event) => {
 });
 window.addEventListener('popstate', () => void renderRoute());
 
+document.addEventListener('prepcove:collection', (event) => {
+  const detail = (event as CustomEvent<{ id: string; name: string }>).detail;
+  currentCollectionId = detail.id; collectionName.textContent = detail.name;
+  localStorage.setItem(ACTIVE_COLLECTION, detail.id);
+  if (route === 'workspace') {
+    history.replaceState({}, '', routePath('workspace', detail.id));
+    document.title = `${detail.name} - PrepCove`;
+  }
+});
 document.addEventListener('prepcove:collection-created', (event) => {
   navigate('workspace', (event as CustomEvent<{ id: string }>).detail.id);
 });

@@ -1964,6 +1964,10 @@ document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
   e.preventDefault();
   if ($('workspace-view').hidden) return;
+  const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.name.toLowerCase().endsWith('.pgn'));
+  if (files.length && !location.pathname.startsWith('/shared/')) {
+    void workspaceTransition.then(() => importFiles(files)).catch(() => toast('Could not import these files'));
+  }
 });
 
 el.welcomeNew.addEventListener('click', openNewChapter);
@@ -2097,6 +2101,8 @@ async function collectionSettingsDialog(): Promise<void> {
   });
   openModal('Collection settings', form);
 }
+document.addEventListener('prepcove:collection-settings', () => void workspaceTransition.then(collectionSettingsDialog));
+document.addEventListener('prepcove:export', () => void workspaceTransition.then(() => exportEntries(chapters)));
 
 function deleteCollectionDialog(): void {
   const wrap = mk('div', 'form-grid');
@@ -3268,7 +3274,10 @@ clearViewer();
 sizeBoard();
 void navigator.storage?.persist?.();
 setTimeout(warmSounds, 1500);
+const localReady = initializeCollections();
+let workspaceTransition = localReady;
 void lichessLanding?.then(async ({ connected, message }) => {
+  await localReady;
   const toExplorer = sessionStorage.getItem(EXPLORER_RETURN);
   sessionStorage.removeItem(EXPLORER_RETURN);
   if (toExplorer) setPositionPane('explorer');
@@ -3276,6 +3285,7 @@ void lichessLanding?.then(async ({ connected, message }) => {
 });
 
 export async function flushLocalWorkspace(): Promise<void> {
+  await workspaceTransition;
   await pendingWorkspaceSave;
   if ((persistTimer || workspaceSaveFailed)) {
     window.clearTimeout(persistTimer);
@@ -3289,4 +3299,8 @@ function currentPositionPath(): string {
     tree!.childrenOf(nav!.path[index]).indexOf(node)).join('.') : '';
 }
 
+document.addEventListener('prepcove:open-workspace', (event) => {
+  const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+  if (id) workspaceTransition = workspaceTransition.catch(() => undefined).then(() => switchCollection(id));
+});
 window.addEventListener('prepcove:sharing-notice', (event) => toast((event as CustomEvent<string>).detail));
