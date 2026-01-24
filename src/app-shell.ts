@@ -102,6 +102,8 @@ document.addEventListener('click', (event) => {
 });
 window.addEventListener('popstate', () => void renderRoute());
 
+$('workspace-library').addEventListener('click', () => navigate('library'));
+
 document.addEventListener('prepcove:collection', (event) => {
   const detail = (event as CustomEvent<{ id: string; name: string }>).detail;
   currentCollectionId = detail.id; collectionName.textContent = detail.name;
