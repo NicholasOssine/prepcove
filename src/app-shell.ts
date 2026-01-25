@@ -7,6 +7,8 @@ const views = {
 
 const siteHeader = $('site-header');
 const collectionName = $('workspace-collection-name');
+const globalSave = $('global-save-state');
+const workspaceSave = $('workspace-save-state');
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
 
 type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile' | 'login' | 'signup' | 'settings' | 'privacy' | 'terms';
@@ -116,5 +118,10 @@ document.addEventListener('prepcove:collection', (event) => {
 document.addEventListener('prepcove:collection-created', (event) => {
   navigate('workspace', (event as CustomEvent<{ id: string }>).detail.id);
 });
+document.addEventListener('prepcove:saving', () => { globalSave.textContent = 'Saving…'; });
+document.addEventListener('prepcove:saved', (event) => {
+  globalSave.textContent = 'Saved on this device';
+});
+document.addEventListener('prepcove:save-error', () => { globalSave.textContent = workspaceSave.textContent = 'Could not save'; });
 
 void renderRoute();

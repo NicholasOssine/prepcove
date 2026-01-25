@@ -50,6 +50,8 @@ body.product-page.chapters-open { overflow: auto; }
   font-weight: 600;
 }
 .site-nav a:hover, .site-nav a.active { color: var(--ink); background: var(--paper-2); }
+.site-account-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
+.site-account-actions .btn { min-height: 40px; padding: 0 18px; }
 .save-state { color: var(--quiet); font-size: var(--t2); font-weight: 500; white-space: nowrap; }
 
 .page-view {
@@ -109,6 +111,8 @@ body.product-page.chapters-open { overflow: auto; }
 #workspace-view #app { height: calc(100dvh - 58px); }
 
 @media (max-width: 720px) {
+  .site-account-actions .save-state, .site-account-actions .quiet { display: none; }
+
   .page-view { width: calc(100% - 32px); padding-top: 42px; }
   #workspace-header { height: 52px; padding: 0 10px; gap: 9px; }
   #workspace-header .brand { padding-right: 9px; }
