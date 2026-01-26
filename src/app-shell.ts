@@ -1,11 +1,14 @@
 import './shell.css';
 
+import { listDeletedWorkspaces, listWorkspaces, type StoredWorkspace } from './storage.js';
+
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const views = {
   home: $('home-view'), library: $('library-view'), workspace: $('workspace-view'),
 };
 
 const siteHeader = $('site-header');
+const libraryGrid = $('library-grid');
 const collectionName = $('workspace-collection-name');
 const globalSave = $('global-save-state');
 const workspaceSave = $('workspace-save-state');
@@ -78,6 +81,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   if (next === 'library') {
     views.library.hidden = false;
     document.title = 'Library - PrepCove';
+    await renderLibrary();
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -88,6 +92,43 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
 
 function openWorkspace(id = currentCollectionId): void {
   navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
+}
+
+let libraryOrder: string[] = [];
+
+function collectionCard(workspace: StoredWorkspace): HTMLElement {
+  const card = document.createElement('article');
+  card.className = 'collection-card';
+  card.dataset.search = (workspace.name ?? '').toLowerCase();
+  card.dataset.id = workspace.id;
+  card.dataset.name = workspace.name || 'Untitled collection';
+  card.dataset.pinned = String(Boolean(workspace.pinned));
+  card.querySelector('.collection-card-main')!.addEventListener('click', () => openWorkspace(workspace.id));
+  return card;
+}
+
+let libraryRun = 0;
+async function renderLibrary(): Promise<void> {
+  const run = ++libraryRun;
+  let workspaces = await listWorkspaces();
+  const latest = workspaces.filter((item) => item.chapters.length && item.openedAt)
+    .sort((a, b) => b.openedAt! - a.openedAt!)[0];
+  const resume = $<HTMLButtonElement>('library-continue');
+  $('library-resume-name').textContent = latest?.name || 'Untitled collection';
+  resume.setAttribute('aria-label', latest?.name ? `Continue ${latest.name}` : 'Continue last collection');
+  resume.onclick = latest ? () => openWorkspace(latest.id) : null;
+  workspaces.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  libraryOrder = workspaces.map((item) => item.id);
+  if (run !== libraryRun) return;
+  libraryGrid.replaceChildren(...workspaces.map(collectionCard));
+  if (!workspaces.length) {
+    const empty = document.createElement('div');
+    empty.className = 'library-empty';
+    libraryGrid.appendChild(empty);
+  }
+
+  const deleted = await listDeletedWorkspaces();
+  $('deleted-count').textContent = `${deleted.length}`;
 }
 
 document.addEventListener('click', (event) => {
