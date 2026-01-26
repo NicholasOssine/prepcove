@@ -84,6 +84,26 @@ body.product-page.chapters-open { overflow: auto; }
   gap: 16px;
   text-align: left;
 }
+.collection-cover {
+  --cover: var(--g0);
+  position: relative;
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  overflow: hidden;
+  background: color-mix(in srgb,var(--cover) 18%,var(--paper));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--cover) 30%,var(--line-2));
+}
+.collection-cover.cover-1 { --cover: var(--g1); }
+.collection-cover.cover-2 { --cover: var(--g2); }
+.collection-cover.cover-3 { --cover: var(--g3); }
+.collection-cover.cover-4 { --cover: var(--g4); }
+.collection-cover.cover-5 { --cover: var(--g5); }
+.collection-cover svg { width: 58px; height: 58px; overflow: visible; }
+.collection-cover .cove { fill: var(--cover); }
+.collection-cover .wave { fill: none; stroke: var(--paper); stroke-width: 1.55; stroke-linecap: round; }
 .library-empty {
   grid-column: 1/-1;
   min-height: 330px;
