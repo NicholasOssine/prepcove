@@ -1,5 +1,7 @@
 import './shell.css';
 
+import { coveCover } from './cover.js';
+
 import { listDeletedWorkspaces, listWorkspaces, type StoredWorkspace } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -9,6 +11,12 @@ const views = {
 
 const siteHeader = $('site-header');
 const libraryGrid = $('library-grid');
+const libraryFilter = $<HTMLInputElement>('library-filter');
+const librarySort = $<HTMLSelectElement>('library-sort');
+const SORT_KEY = 'prepcove-library-sort';
+const ORDER_KEY = 'prepcove-library-order';
+librarySort.value = localStorage.getItem(SORT_KEY) || 'recent';
+if (!librarySort.value) librarySort.value = 'recent';
 const collectionName = $('workspace-collection-name');
 const globalSave = $('global-save-state');
 const workspaceSave = $('workspace-save-state');
@@ -94,6 +102,15 @@ function openWorkspace(id = currentCollectionId): void {
   navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
 }
 
+function relativeTime(timestamp?: number): string {
+  if (!timestamp) return 'New';
+  const days = Math.floor((Date.now() - timestamp) / 86_400_000);
+  if (days <= 0) return 'Opened today';
+  if (days === 1) return 'Opened yesterday';
+  if (days < 30) return `Opened ${days} days ago`;
+  return `Opened ${new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+}
+
 let libraryOrder: string[] = [];
 
 function collectionCard(workspace: StoredWorkspace): HTMLElement {
@@ -117,6 +134,18 @@ async function renderLibrary(): Promise<void> {
   $('library-resume-name').textContent = latest?.name || 'Untitled collection';
   resume.setAttribute('aria-label', latest?.name ? `Continue ${latest.name}` : 'Continue last collection');
   resume.onclick = latest ? () => openWorkspace(latest.id) : null;
+  const query = libraryFilter.value.trim();
+  if (librarySort.value === 'newest') workspaces.sort((a, b) => (b.createdAt ?? b.updatedAt ?? 0) - (a.createdAt ?? a.updatedAt ?? 0));
+  if (librarySort.value === 'oldest') workspaces.sort((a, b) => (a.createdAt ?? a.updatedAt ?? 0) - (b.createdAt ?? b.updatedAt ?? 0));
+  if (librarySort.value === 'recent') workspaces.sort((a, b) => (b.openedAt ?? 0) - (a.openedAt ?? 0));
+  if (librarySort.value === 'name' || librarySort.value === 'name-desc') {
+    const direction = librarySort.value === 'name' ? 1 : -1;
+    workspaces.sort((a, b) => direction * (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true, sensitivity: 'base' }));
+  }
+  if (librarySort.value === 'size' || librarySort.value === 'size-asc') {
+    const direction = librarySort.value === 'size' ? -1 : 1;
+    workspaces.sort((a, b) => direction * (a.chapters.length - b.chapters.length));
+  }
   workspaces.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   libraryOrder = workspaces.map((item) => item.id);
   if (run !== libraryRun) return;
@@ -124,6 +153,9 @@ async function renderLibrary(): Promise<void> {
   if (!workspaces.length) {
     const empty = document.createElement('div');
     empty.className = 'library-empty';
+    empty.innerHTML = query
+      ? '<h2>No matching collections</h2><p>Try a title, an entry’s name, an opening, or moves such as 1. e4 c5.</p>'
+      : `${coveCover(0, 'empty-cove')}<h2>No collections yet</h2><p>Import or paste a PGN, or create a collection to start from an empty board.</p>`;
     libraryGrid.appendChild(empty);
   }
 
@@ -146,6 +178,12 @@ document.addEventListener('click', (event) => {
 window.addEventListener('popstate', () => void renderRoute());
 
 $('workspace-library').addEventListener('click', () => navigate('library'));
+libraryFilter.addEventListener('input', () => void renderLibrary());
+librarySort.addEventListener('change', () => {
+  localStorage.setItem(SORT_KEY, librarySort.value);
+  if (librarySort.value === 'custom') localStorage.setItem(ORDER_KEY, JSON.stringify(libraryOrder));
+  void renderLibrary();
+});
 
 document.addEventListener('prepcove:collection', (event) => {
   const detail = (event as CustomEvent<{ id: string; name: string }>).detail;

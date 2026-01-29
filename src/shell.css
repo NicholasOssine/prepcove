@@ -62,6 +62,45 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .page-view .btn { min-height: 40px; padding: 0 18px; }
 .page-view select.btn { padding-right: 38px; }
+.library-toolbar { margin-top: 40px; display: flex; justify-content: space-between; gap: 10px; }
+.library-toolbar > * { height: 44px; }
+.library-toolbar :is(.btn, select) { padding-left: 18px; }
+.library-resume + .library-toolbar { margin-top: 26px; }
+.library-search {
+  width: min(440px, 100%);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--pill);
+  background: var(--paper);
+}
+.library-search:focus-within { border-color: var(--ink); }
+.library-search svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.library-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 2px;
+  border: 0;
+  border-radius: 0 !important;
+  outline: 0;
+  background: transparent;
+}
+.library-toolbar select {
+  min-width: 150px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--pill);
+  background-color: var(--paper);
+}
 .collection-grid { margin-top: 26px; display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
 .collection-card {
   min-width: 0;
@@ -191,6 +230,7 @@ body.product-page.chapters-open { overflow: auto; }
   .site-account-actions .save-state, .site-account-actions .quiet { display: none; }
 
   .page-view { width: calc(100% - 32px); padding-top: 42px; }
+  .library-toolbar { margin-top: 32px; flex-direction: column; }
   .collection-grid { grid-template-columns: 1fr; }
   #workspace-header { height: 52px; padding: 0 10px; gap: 9px; }
   #workspace-header .brand { padding-right: 9px; }
