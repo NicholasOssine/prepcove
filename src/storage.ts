@@ -153,6 +153,18 @@ export async function storeWorkspace(workspace: StoredWorkspace, preserveLibrary
   } finally { db.close(); }
 }
 
+export async function markWorkspaceOpened(id: string): Promise<void> {
+  const db = await database();
+  try {
+    const tx = db.transaction(WORKSPACES, 'readwrite');
+    const complete = done(tx);
+    const store = tx.objectStore(WORKSPACES);
+    const row = await request<StoredWorkspace | undefined>(store.get(id));
+    if (row) store.put({ ...row, openedAt: Date.now() });
+    await complete;
+  } finally { db.close(); }
+}
+
 export async function removeWorkspace(id: string): Promise<void> {
   const db = await database();
   const tx = db.transaction(WORKSPACES, 'readwrite');

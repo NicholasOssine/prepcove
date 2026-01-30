@@ -2,7 +2,9 @@ import './shell.css';
 
 import { coveCover } from './cover.js';
 
-import { listDeletedWorkspaces, listWorkspaces, type StoredWorkspace } from './storage.js';
+import {
+  listDeletedWorkspaces, listWorkspaces, markWorkspaceOpened, type StoredWorkspace,
+} from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const views = {
@@ -81,6 +83,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     } else if (id) {
       currentCollectionId = id;
     }
+    if (id && id === activeId && !fromShared) void markWorkspaceOpened(id).catch(() => undefined);
     document.title = `${collectionName.textContent || 'Workspace'} - PrepCove`;
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     return;
@@ -131,6 +134,7 @@ async function renderLibrary(): Promise<void> {
   const latest = workspaces.filter((item) => item.chapters.length && item.openedAt)
     .sort((a, b) => b.openedAt! - a.openedAt!)[0];
   const resume = $<HTMLButtonElement>('library-continue');
+  $('library-resume').hidden = !latest;
   $('library-resume-name').textContent = latest?.name || 'Untitled collection';
   resume.setAttribute('aria-label', latest?.name ? `Continue ${latest.name}` : 'Continue last collection');
   resume.onclick = latest ? () => openWorkspace(latest.id) : null;

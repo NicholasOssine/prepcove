@@ -28,8 +28,8 @@ import { moveSound, warmSounds } from './sounds.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
-  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, storeSource,
-  storeWorkspace, type StoredChapter, type StoredWorkspace,
+  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, markWorkspaceOpened,
+  storeSource, storeWorkspace, type StoredChapter, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -2143,6 +2143,7 @@ async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   el.filter.value = '';
   applyFilter(); clearViewer(); await refreshCollectionPicker(); await restoreWorkspace(id);
   document.dispatchEvent(new CustomEvent('prepcove:collection-opened', { detail: { id } }));
+  await markWorkspaceOpened(id).catch(() => undefined);
   await refreshCollectionPicker();
 }
 
@@ -2536,6 +2537,7 @@ async function initializeCollections(): Promise<void> {
     await refreshCollectionPicker();
     await restoreWorkspace(collectionId);
     document.dispatchEvent(new CustomEvent('prepcove:collection-opened', { detail: { id: collectionId } }));
+    if (routed) await markWorkspaceOpened(collectionId).catch(() => undefined);
     await refreshCollectionPicker();
     document.dispatchEvent(new CustomEvent('prepcove:ready', {
       detail: { id: collectionId, name: collectionName, entries: chapters.length },

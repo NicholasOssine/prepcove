@@ -65,6 +65,21 @@ body.product-page.chapters-open { overflow: auto; }
 .library-toolbar { margin-top: 40px; display: flex; justify-content: space-between; gap: 10px; }
 .library-toolbar > * { height: 44px; }
 .library-toolbar :is(.btn, select) { padding-left: 18px; }
+.library-resume {
+  margin-top: 26px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--paper-2);
+}
+.library-resume > div { display: grid; gap: 2px; min-width: 0; }
+.library-resume small { color: var(--quiet); font-size: var(--t1); }
+.library-resume strong { overflow-wrap: anywhere; font-size: var(--t3); }
 .library-resume + .library-toolbar { margin-top: 26px; }
 .library-search {
   width: min(440px, 100%);
