@@ -52,6 +52,7 @@ body.product-page.chapters-open { overflow: auto; }
 .site-nav a:hover, .site-nav a.active { color: var(--ink); background: var(--paper-2); }
 .site-account-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .site-account-actions .btn { min-height: 40px; padding: 0 18px; }
+.btn.quiet { border-color: transparent; background: transparent; }
 .save-state { color: var(--quiet); font-size: var(--t2); font-weight: 500; white-space: nowrap; }
 
 .page-view {
@@ -173,6 +174,44 @@ body.product-page.chapters-open { overflow: auto; }
 .library-empty h2 { margin-top: 20px; font-size: 26px; }
 .library-empty p { margin-top: 8px; color: var(--quiet); }
 .library-empty div { margin-top: 22px; display: flex; gap: 8px; }
+.deleted-section { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line-1); }
+.trash-head { display: flex; align-items: center; gap: 12px; }
+#deleted-toggle {
+  flex: 1;
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--quiet);
+  text-align: left;
+}
+#deleted-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#deleted-toggle .trash-chevron { width: 16px; height: 16px; transition: transform .15s; }
+#deleted-toggle[aria-expanded="true"] .trash-chevron { transform: rotate(180deg); }
+#deleted-toggle:hover { color: var(--ink); }
+#empty-trash { font-weight: 600; }
+#deleted-toggle span { font-weight: 600; }
+#deleted-toggle small { padding: 2px 7px; border-radius: var(--pill); background: var(--paper-2); }
+.deleted-grid { display: grid; gap: 8px; margin-top: 8px; }
+.deleted-row {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--r-1);
+  background: var(--paper-2);
+}
+.deleted-row > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.deleted-row small { color: var(--quiet); }
+.btn.subtle.danger { background: transparent; border-color: transparent; }
 
 .workspace-view { height: 100dvh; overflow: hidden; background: var(--paper-2); }
 #workspace-header {
@@ -247,6 +286,8 @@ body.product-page.chapters-open { overflow: auto; }
   .page-view { width: calc(100% - 32px); padding-top: 42px; }
   .library-toolbar { margin-top: 32px; flex-direction: column; }
   .collection-grid { grid-template-columns: 1fr; }
+  .deleted-row { align-items: start; flex-wrap: wrap; }
+  .deleted-row > span { width: 100%; flex-basis: 100%; }
   #workspace-header { height: 52px; padding: 0 10px; gap: 9px; }
   #workspace-header .brand { padding-right: 9px; }
   #workspace-library, .workspace-library b { display: none; }

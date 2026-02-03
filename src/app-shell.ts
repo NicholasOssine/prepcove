@@ -3,7 +3,8 @@ import './shell.css';
 import { coveCover } from './cover.js';
 
 import {
-  listDeletedWorkspaces, listWorkspaces, markWorkspaceOpened, type StoredWorkspace,
+  emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
+  permanentlyRemoveWorkspace, restoreDeletedWorkspace, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -15,6 +16,8 @@ const views = {
 
 const siteHeader = $('site-header');
 const libraryGrid = $('library-grid');
+const deletedSection = $('recently-deleted');
+const deletedGrid = $('deleted-grid');
 const libraryFilter = $<HTMLInputElement>('library-filter');
 const librarySort = $<HTMLSelectElement>('library-sort');
 const SORT_KEY = 'prepcove-library-sort';
@@ -30,6 +33,7 @@ type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile
 let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let afterAuth: (() => void) | null = null;
+let openDeleted = false;
 
 function pathRoute(pathname = location.pathname): { route: Route; id?: string } {
   const workspace = pathname.match(/^\/workspace\/([^/]+)/);
@@ -129,6 +133,12 @@ function collectionCard(workspace: StoredWorkspace): HTMLElement {
   return card;
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]!);
+}
+
 let libraryRun = 0;
 async function renderLibrary(): Promise<void> {
   const run = ++libraryRun;
@@ -166,7 +176,22 @@ async function renderLibrary(): Promise<void> {
   }
 
   const deleted = await listDeletedWorkspaces();
+  deletedSection.hidden = !deleted.length;
   $('deleted-count').textContent = `${deleted.length}`;
+  deletedGrid.hidden = !openDeleted;
+  $('empty-trash').hidden = !openDeleted;
+  deletedGrid.replaceChildren(...deleted.map((item) => {
+    const row = document.createElement('div');
+    row.className = 'deleted-row';
+    const days = Math.max(1, Math.ceil((item.deletedAt + TRASH_DAYS * 86_400_000 - Date.now()) / 86_400_000));
+    row.innerHTML = `<span><strong>${escapeHtml(item.name || 'Untitled collection')}</strong><small>Deleted for good in ${days} ${days === 1 ? 'day' : 'days'}</small></span><button class="btn" data-restore>Restore</button><button class="btn danger subtle" data-remove>Delete now</button>`;
+    row.querySelector('[data-restore]')!.addEventListener('click', async () => { await restoreDeletedWorkspace(item.id); await renderLibrary(); });
+    row.querySelector('[data-remove]')!.addEventListener('click', async () => {
+      if (!confirm(`Permanently delete “${item.name || 'Untitled collection'}”? This cannot be undone.`)) return;
+      await permanentlyRemoveWorkspace(item.id); await renderLibrary();
+    });
+    return row;
+  }));
 }
 
 document.addEventListener('click', (event) => {
@@ -189,6 +214,20 @@ librarySort.addEventListener('change', () => {
   localStorage.setItem(SORT_KEY, librarySort.value);
   if (librarySort.value === 'custom') localStorage.setItem(ORDER_KEY, JSON.stringify(libraryOrder));
   void renderLibrary();
+});
+$('deleted-toggle').addEventListener('click', () => {
+  openDeleted = !openDeleted;
+  $('deleted-toggle').setAttribute('aria-expanded', String(openDeleted));
+  deletedGrid.hidden = !openDeleted;
+  $('empty-trash').hidden = !openDeleted;
+});
+$('empty-trash').addEventListener('click', async () => {
+  const count = deletedGrid.children.length;
+  if (!confirm(`Delete ${count === 1 ? 'the collection' : `all ${count} collections`} in Trash for good? This cannot be undone.`)) return;
+  await emptyTrash();
+  openDeleted = false;
+  $('deleted-toggle').setAttribute('aria-expanded', 'false');
+  await renderLibrary();
 });
 
 document.addEventListener('prepcove:collection', (event) => {
