@@ -7,6 +7,8 @@ import {
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+import { createSample } from './sample.js';
+
 const views = {
   home: $('home-view'), library: $('library-view'), workspace: $('workspace-view'),
 };
@@ -207,4 +209,5 @@ document.addEventListener('prepcove:saved', (event) => {
 });
 document.addEventListener('prepcove:save-error', () => { globalSave.textContent = workspaceSave.textContent = 'Could not save'; });
 
+$('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
 void renderRoute();
