@@ -35,6 +35,8 @@ let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let afterAuth: (() => void) | null = null;
 let openDeleted = false;
 
+const icon = (path: string): string => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+
 function pathRoute(pathname = location.pathname): { route: Route; id?: string } {
   const workspace = pathname.match(/^\/workspace\/([^/]+)/);
   if (workspace) return { route: 'workspace', id: decodeURIComponent(workspace[1]) };
@@ -120,6 +122,13 @@ function relativeTime(timestamp?: number): string {
   return `Opened ${new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 }
 
+function creationDate(workspace: StoredWorkspace): string {
+  const timestamp = workspace.createdAt ?? workspace.updatedAt;
+  return timestamp
+    ? `Created ${new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+    : 'Creation date unavailable';
+}
+
 let libraryOrder: string[] = [];
 
 async function duplicateWorkspace(id: string): Promise<string | null> {
@@ -136,6 +145,11 @@ async function togglePinned(workspace: StoredWorkspace): Promise<void> {
   await renderLibrary();
 }
 
+function coverIndex(workspace: StoredWorkspace): number {
+  if (Number.isInteger(workspace.coverColour)) return Math.max(0, Math.min(5, workspace.coverColour!));
+  return [...`${workspace.id}${workspace.name ?? ''}`].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 6;
+}
+
 function collectionCard(workspace: StoredWorkspace): HTMLElement {
   const card = document.createElement('article');
   card.className = 'collection-card';
@@ -143,6 +157,14 @@ function collectionCard(workspace: StoredWorkspace): HTMLElement {
   card.dataset.id = workspace.id;
   card.dataset.name = workspace.name || 'Untitled collection';
   card.dataset.pinned = String(Boolean(workspace.pinned));
+  const groups = new Set(workspace.chapters.map((chapter) => chapter.group).filter(Boolean));
+  const title = workspace.name || 'Untitled collection';
+  card.innerHTML = `
+    <button class="collection-card-main" type="button" aria-label="Open ${escapeHtml(title)}">
+      ${coveCover(coverIndex(workspace))}
+      <span class="collection-copy"><strong>${escapeHtml(title)}</strong><small>${workspace.chapters.length.toLocaleString()} ${workspace.chapters.length === 1 ? 'entry' : 'entries'}${groups.size ? ` · ${groups.size} ${groups.size === 1 ? 'group' : 'groups'}` : ''}</small><em>${creationDate(workspace)} · ${relativeTime(workspace.openedAt)}</em>${workspace.attribution ? `<small>From ${escapeHtml(workspace.attribution.title)} by ${escapeHtml(workspace.attribution.author)} · rev. ${workspace.attribution.revision}</small>` : ''}</span>
+    </button>
+    <div class="collection-card-foot"><button class="card-pin${workspace.pinned ? ' active' : ''}" type="button" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? 'Unpin' : 'Pin'} ${escapeHtml(title)}" title="${workspace.pinned ? 'Unpin collection' : 'Pin collection'}">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}</button><span class="card-grip" aria-hidden="true" title="Drag to reorder">⠿</span><button class="card-menu" type="button" aria-label="Options for ${escapeHtml(title)}">${icon('M4.5 10h.01M10 10h.01M15.5 10h.01')}</button></div>`;
   card.querySelector('.collection-card-main')!.addEventListener('click', () => openWorkspace(workspace.id));
   card.querySelector('.card-pin')!.addEventListener('click', () => void togglePinned(workspace));
   card.querySelector('.card-menu')!.addEventListener('click', (event) => openCardMenu(event.currentTarget as HTMLElement, workspace));
@@ -172,6 +194,7 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
       document.dispatchEvent(new Event('prepcove:collection-settings'));
     }
     if (action === 'pin') await togglePinned(workspace);
+    if (action === 'cover') openCoverPicker(anchor, workspace);
     if (action === 'duplicate') {}
     if (action === 'export') {
       openWorkspace(workspace.id);
@@ -182,6 +205,26 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
       if (currentCollectionId === workspace.id) currentCollectionId = '';
       await renderLibrary();
     }
+  });
+}
+
+function openCoverPicker(anchor: HTMLElement, workspace: StoredWorkspace): void {
+  document.querySelector('.product-popover')?.remove();
+  const picker = document.createElement('div');
+  picker.className = 'product-popover cover-picker';
+  picker.innerHTML = `<strong>Collection cover</strong><div>${Array.from({ length: 6 }, (_, colour) => `<button type="button" data-cover-colour="${colour}" aria-label="Choose cover colour ${colour + 1}" aria-pressed="${coverIndex(workspace) === colour}">${coveCover(colour, 'mini')}</button>`).join('')}</div><small>The cover identifies this collection. Group colours inside it stay unchanged.</small>`;
+  document.body.appendChild(picker);
+  const rect = anchor.getBoundingClientRect();
+  picker.style.top = `${Math.min(innerHeight - picker.offsetHeight - 12, rect.bottom + 7)}px`;
+  picker.style.left = `${Math.max(12, rect.right - picker.offsetWidth)}px`;
+  picker.addEventListener('click', async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-cover-colour]');
+    if (!button) return;
+    const colour = Number(button.dataset.coverColour);
+    await storeWorkspace({ ...workspace, coverColour: colour });
+    document.dispatchEvent(new CustomEvent('prepcove:cover-colour', { detail: { id: workspace.id, colour } }));
+    picker.remove();
+    await renderLibrary();
   });
 }
 

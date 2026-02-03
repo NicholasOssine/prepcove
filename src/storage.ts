@@ -27,6 +27,7 @@ export interface StoredWorkspace {
   updatedAt?: number;
   openedAt?: number;
   pinned?: boolean;
+  coverColour?: number;
   attribution?: { collectionId: string; author: string; title: string; revision: number };
   online?: OnlineLink;
 }

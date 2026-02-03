@@ -82,6 +82,7 @@ let collectionPinned = false;
 let collectionSide: Side | undefined;
 let collectionAttribution: StoredWorkspace['attribution'];
 let collectionOnline: StoredWorkspace['online'];
+const defaultCoverColour = (id: string): number => [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 6;
 const selected = new Set<number>();
 let selectionAnchor: number | null = null;
 let current: Chapter | null = null;
@@ -2058,7 +2059,7 @@ function newCollectionDialog(): void {
     await persistWorkspace();
     const id = crypto.randomUUID();
     const now = Date.now();
-    await storeWorkspace({ id, name: name.value.trim() || 'New collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false });
+    await storeWorkspace({ id, name: name.value.trim() || 'New collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false, coverColour: defaultCoverColour(id) });
     closeModal();
     await switchCollection(id, false);
     document.dispatchEvent(new CustomEvent('prepcove:collection-created', { detail: { id } }));
@@ -2120,7 +2121,7 @@ function deleteCollectionDialog(): void {
     else {
       const id = crypto.randomUUID();
       const now = Date.now();
-      await storeWorkspace({ id, name: 'My collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false });
+      await storeWorkspace({ id, name: 'My collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false, coverColour: defaultCoverColour(id) });
       await switchCollection(id, false);
     }
   });
@@ -2522,7 +2523,7 @@ async function initializeCollections(): Promise<void> {
     let workspaces = await listWorkspaces();
     if (!workspaces.length) {
       const now = Date.now();
-      await storeWorkspace({ id: 'current', name: 'My collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false });
+      await storeWorkspace({ id: 'current', name: 'My collection', groups: [], chapters: [], currentIndex: 0, createdAt: now, updatedAt: now, pinned: false, coverColour: defaultCoverColour('current') });
       workspaces = await listWorkspaces();
     }
     const routed = location.pathname.match(/^\/workspace\/([^/]+)/)?.[1];

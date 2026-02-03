@@ -159,6 +159,29 @@ body.product-page.chapters-open { overflow: auto; }
 .collection-cover svg { width: 58px; height: 58px; overflow: visible; }
 .collection-cover .cove { fill: var(--cover); }
 .collection-cover .wave { fill: none; stroke: var(--paper); stroke-width: 1.55; stroke-linecap: round; }
+.collection-copy { min-width: 0; display: grid; gap: 5px; }
+.collection-copy strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--t4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection-copy small {
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: var(--t1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection-copy em { color: var(--quiet); font-size: var(--t1); font-style: normal; }
+.collection-card-foot {
+  min-height: 44px;
+  padding: 0 11px 0 18px;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line-1);
+}
 .card-menu {
   width: 34px;
   height: 34px;
@@ -224,6 +247,8 @@ body.product-page.chapters-open { overflow: auto; }
   stroke-linejoin: round;
 }
 .product-popover hr { margin: 5px 4px; border: 0; border-top: 1px solid var(--line-1); }
+.cover-picker .collection-cover.mini { width: 28px; height: 28px; border-radius: 8px; }
+.cover-picker .collection-cover.mini svg { width: 22px; height: 22px; }
 .deleted-section { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line-1); }
 .trash-head { display: flex; align-items: center; gap: 12px; }
 #deleted-toggle {
@@ -313,6 +338,7 @@ body.product-page.chapters-open { overflow: auto; }
 .collection-card { position: relative; }
 .collection-card.cut { opacity: .5; border-style: dashed; }
 .collection-card.dragging { opacity: .35; transform: none; }
+.collection-card:is(:hover, :focus-within) .card-grip, .card-dragging .card-grip { opacity: 1; }
 .collection-card.drop-before::before, .collection-card.drop-after::after {
   content: '';
   position: absolute;
