@@ -4,7 +4,7 @@ import { coveCover } from './cover.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
-  permanentlyRemoveWorkspace, restoreDeletedWorkspace, trashWorkspace, type StoredWorkspace,
+  permanentlyRemoveWorkspace, restoreDeletedWorkspace, storeWorkspace, trashWorkspace, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -122,6 +122,20 @@ function relativeTime(timestamp?: number): string {
 
 let libraryOrder: string[] = [];
 
+async function duplicateWorkspace(id: string): Promise<string | null> {
+  const original = (await listWorkspaces()).find((item) => item.id === id);
+  if (!original) return null;
+  const copy = crypto.randomUUID();
+  const now = Date.now();
+  await storeWorkspace({ ...original, id: copy, name: `${original.name || 'Untitled collection'} copy`, createdAt: now, updatedAt: now, pinned: false, online: undefined });
+  return copy;
+}
+
+async function togglePinned(workspace: StoredWorkspace): Promise<void> {
+  await storeWorkspace({ ...workspace, pinned: !workspace.pinned });
+  await renderLibrary();
+}
+
 function collectionCard(workspace: StoredWorkspace): HTMLElement {
   const card = document.createElement('article');
   card.className = 'collection-card';
@@ -130,6 +144,7 @@ function collectionCard(workspace: StoredWorkspace): HTMLElement {
   card.dataset.name = workspace.name || 'Untitled collection';
   card.dataset.pinned = String(Boolean(workspace.pinned));
   card.querySelector('.collection-card-main')!.addEventListener('click', () => openWorkspace(workspace.id));
+  card.querySelector('.card-pin')!.addEventListener('click', () => void togglePinned(workspace));
   card.querySelector('.card-menu')!.addEventListener('click', (event) => openCardMenu(event.currentTarget as HTMLElement, workspace));
   return card;
 }
@@ -156,6 +171,8 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
       openWorkspace(workspace.id);
       document.dispatchEvent(new Event('prepcove:collection-settings'));
     }
+    if (action === 'pin') await togglePinned(workspace);
+    if (action === 'duplicate') {}
     if (action === 'export') {
       openWorkspace(workspace.id);
       document.dispatchEvent(new Event('prepcove:export'));
