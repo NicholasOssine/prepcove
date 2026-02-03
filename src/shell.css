@@ -159,6 +159,23 @@ body.product-page.chapters-open { overflow: auto; }
 .collection-cover svg { width: 58px; height: 58px; overflow: visible; }
 .collection-cover .cove { fill: var(--cover); }
 .collection-cover .wave { fill: none; stroke: var(--paper); stroke-width: 1.55; stroke-linecap: round; }
+.card-menu {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--quiet);
+}
+.card-menu svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.card-menu:hover { background: var(--paper-2); color: var(--ink); }
 .library-empty {
   grid-column: 1/-1;
   min-height: 330px;
@@ -174,6 +191,39 @@ body.product-page.chapters-open { overflow: auto; }
 .library-empty h2 { margin-top: 20px; font-size: 26px; }
 .library-empty p { margin-top: 8px; color: var(--quiet); }
 .library-empty div { margin-top: 22px; display: flex; gap: 8px; }
+.product-popover {
+  position: fixed;
+  z-index: 120;
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--paper);
+  box-shadow: var(--lift-3);
+}
+.product-popover button {
+  width: 100%;
+  padding: 9px 13px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-radius: var(--pill);
+  line-height: 1.35;
+  color: var(--ink);
+  font-size: var(--t2);
+  text-align: left;
+}
+.product-popover button:hover { background: var(--paper-3); }
+.product-popover button.danger { color: var(--bad); }
+.product-popover svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.product-popover hr { margin: 5px 4px; border: 0; border-top: 1px solid var(--line-1); }
 .deleted-section { margin-top: 38px; padding-top: 22px; border-top: 1px solid var(--line-1); }
 .trash-head { display: flex; align-items: center; gap: 12px; }
 #deleted-toggle {
@@ -275,6 +325,13 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .collection-card.drop-before::before { left: -10px; }
 .collection-card.drop-after::after { right: -10px; }
+.product-popover kbd {
+  margin-left: auto;
+  padding-left: 18px;
+  color: var(--quiet);
+  font: inherit;
+  font-size: var(--t1);
+}
 
 @media (max-width: 1000px) {
   .collection-grid { grid-template-columns: repeat(2,1fr); }

@@ -4,7 +4,7 @@ import { coveCover } from './cover.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
-  permanentlyRemoveWorkspace, restoreDeletedWorkspace, type StoredWorkspace,
+  permanentlyRemoveWorkspace, restoreDeletedWorkspace, trashWorkspace, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -130,6 +130,7 @@ function collectionCard(workspace: StoredWorkspace): HTMLElement {
   card.dataset.name = workspace.name || 'Untitled collection';
   card.dataset.pinned = String(Boolean(workspace.pinned));
   card.querySelector('.collection-card-main')!.addEventListener('click', () => openWorkspace(workspace.id));
+  card.querySelector('.card-menu')!.addEventListener('click', (event) => openCardMenu(event.currentTarget as HTMLElement, workspace));
   return card;
 }
 
@@ -137,6 +138,34 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[character]!);
+}
+
+function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
+  document.querySelector('.product-popover')?.remove();
+  const popover = document.createElement('div');
+  popover.className = 'product-popover';
+  document.body.appendChild(popover);
+  const rect = anchor.getBoundingClientRect();
+  popover.style.top = `${Math.min(innerHeight - popover.offsetHeight - 12, rect.bottom + 7)}px`;
+  popover.style.left = `${Math.max(12, rect.right - popover.offsetWidth)}px`;
+  popover.addEventListener('click', async (event) => {
+    const action = (event.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.action;
+    popover.remove();
+    if (action === 'open') openWorkspace(workspace.id);
+    if (action === 'settings') {
+      openWorkspace(workspace.id);
+      document.dispatchEvent(new Event('prepcove:collection-settings'));
+    }
+    if (action === 'export') {
+      openWorkspace(workspace.id);
+      document.dispatchEvent(new Event('prepcove:export'));
+    }
+    if (action === 'delete') {
+      await trashWorkspace(workspace.id);
+      if (currentCollectionId === workspace.id) currentCollectionId = '';
+      await renderLibrary();
+    }
+  });
 }
 
 let libraryRun = 0;
