@@ -151,6 +151,35 @@ Four Knights Game = e4 e5 Nf3 Nc6 Nc3 Nf6
 Four Knights Game: Scotch Variation = e4 e5 Nf3 Nc6 Nc3 Nf6 d4
 Four Knights Game: Spanish Variation = e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5
 Four Knights Game: Halloween Gambit = e4 e5 Nf3 Nc6 Nc3 Nf6 Nxe5
+Queen's Gambit | QG = d4 d5 c4
+Queen's Gambit Declined | QGD = d4 d5 c4 e6
+Queen's Gambit Declined: Exchange Variation = d4 d5 c4 e6 Nc3 Nf6 cxd5
+Queen's Gambit Declined: Orthodox Defense = d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7
+Queen's Gambit Declined: Harrwitz Attack = d4 d5 c4 e6 Nc3 Nf6 Nf3 Be7 Bf4
+Queen's Gambit Declined: Lasker Defense = d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 Ne4
+Queen's Gambit Declined: Tartakower Defense = d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6
+Queen's Gambit Declined: Ragozin Defense = d4 d5 c4 e6 Nf3 Nf6 Nc3 Bb4
+Queen's Gambit Declined: Vienna Variation = d4 d5 c4 e6 Nf3 Nf6 Nc3 dxc4
+Queen's Gambit Declined: Cambridge Springs Defense = d4 d5 c4 e6 Nc3 Nf6 Bg5 Nbd7 e3 c6 Nf3 Qa5
+Queen's Gambit Declined: Semi-Tarrasch Defense = d4 d5 c4 e6 Nc3 Nf6 Nf3 c5
+Queen's Gambit Declined: Alapin Variation, Janowski Variation = d4 d5 c4 e6 Nc3 a6
+Tarrasch Defense = d4 d5 c4 e6 Nc3 c5
+Queen's Gambit Accepted | QGA = d4 d5 c4 dxc4
+Slav Defense = d4 d5 c4 c6
+Slav Defense: Exchange Variation = d4 d5 c4 c6 cxd5 cxd5
+Slav Defense: Czech Variation | Main Line = d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5
+Slav Defense: Chebanenko Variation | Chameleon = d4 d5 c4 c6 Nf3 Nf6 Nc3 a6
+Slav Defense: Geller Gambit = d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 e4
+Semi-Slav Defense | Triangle = d4 d5 c4 c6 Nc3 e6
+Semi-Slav Defense = d4 d5 c4 c6 Nf3 Nf6 Nc3 e6
+Semi-Slav Defense: Meran Variation = d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5
+Semi-Slav Defense: Botvinnik Variation = d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 dxc4
+Semi-Slav Defense: Moscow Variation = d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 h6
+Semi-Slav Defense: Noteboom Variation = d4 d5 c4 c6 Nc3 e6 Nf3 dxc4
+Albin Countergambit = d4 d5 c4 e5
+Chigorin Defense = d4 d5 c4 Nc6
+Baltic Defense = d4 d5 c4 Bf5
+London System = d4 d5 Bf4
 `;
 
 export const OPENINGS = LIST.trim().split('\n').map((line) => {
