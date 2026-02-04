@@ -82,7 +82,12 @@ let collectionPinned = false;
 let collectionSide: Side | undefined;
 let collectionAttribution: StoredWorkspace['attribution'];
 let collectionOnline: StoredWorkspace['online'];
+let collectionCoverColour = 0;
 const defaultCoverColour = (id: string): number => [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 6;
+document.addEventListener('prepcove:cover-colour', (event) => {
+  const detail = (event as CustomEvent<{ id: string; colour: number }>).detail;
+  if (detail.id === collectionId) collectionCoverColour = detail.colour;
+});
 const selected = new Set<number>();
 let selectionAnchor: number | null = null;
 let current: Chapter | null = null;
@@ -111,6 +116,7 @@ interface UndoState {
   colours: Record<string, string>;
   collapsed: string[];
   collectionName: string;
+  coverColour: number;
   side: Side | undefined;
   selected: number[];
   anchor: number | null;
@@ -133,6 +139,7 @@ function captureUndo(label: string, includeTree = false): UndoState {
     colours: { ...groupColours },
     collapsed: [...collapsedGroups],
     collectionName,
+    coverColour: collectionCoverColour,
     side: collectionSide,
     selected: [...selected],
     anchor: selectionAnchor,
@@ -171,6 +178,7 @@ function undoLastAction(): void {
   collapsedGroups.clear();
   for (const group of state.collapsed) collapsedGroups.add(group);
   collectionName = state.collectionName;
+  collectionCoverColour = state.coverColour;
   collectionSide = state.side;
   selected.clear();
   for (const id of state.selected) selected.add(id);
@@ -2140,6 +2148,7 @@ async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   collectionName = saved?.name || (id === 'current' ? 'My collection' : 'Untitled collection');
   collectionCreatedAt = saved?.createdAt ?? saved?.updatedAt ?? Date.now();
   collectionPinned = saved?.pinned ?? false;
+  collectionCoverColour = saved?.coverColour ?? defaultCoverColour(id);
   localStorage.setItem(ACTIVE_COLLECTION, id);
   el.filter.value = '';
   applyFilter(); clearViewer(); await refreshCollectionPicker(); await restoreWorkspace(id);
@@ -2149,6 +2158,29 @@ async function switchCollection(id: string, saveCurrent = true): Promise<void> {
 }
 
 el.collectionBrowser.addEventListener('click', () => void openCollectionBrowser());
+
+function collectionCoverDialog(): void {
+  const wrap = mk('div', 'collection-cover-chooser');
+  wrap.appendChild(mk('p', 'dialog-text', 'Choose one of the six PrepCove colours. This changes the library cover only.'));
+  const choices = mk('div', 'collection-cover-choices');
+  for (let colour = 0; colour < 6; colour++) {
+    const button = rowButton(colour === collectionCoverColour ? 'selected' : '');
+    button.style.setProperty('--choice-colour', `var(--g${colour})`);
+    button.setAttribute('aria-label', `Cover colour ${colour + 1}`);
+    button.setAttribute('aria-pressed', String(colour === collectionCoverColour));
+    button.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><path class="cove" d="M6 23.5c4.7-1.1 7.1-5.6 8.6-11.8 4.1 4.1 8.6 6.2 15.4 6.3-2.9 7.2-8.2 11-15.2 11C10.9 29 7.9 27.2 6 23.5Z"/><path class="wave" d="M8 19.5c4.4.2 7.8 2 10.1 5.3"/></svg>';
+    button.addEventListener('click', () => {
+      if (colour === collectionCoverColour) { closeModal(); return; }
+      rememberUndo('collection cover');
+      collectionCoverColour = colour;
+      closeModal(); schedulePersist();
+    });
+    choices.appendChild(button);
+  }
+  wrap.appendChild(choices);
+  openModal('Collection cover', wrap);
+  if (document.documentElement.dataset.look) requestAnimationFrame(() => choices.querySelector<HTMLElement>('.selected')?.focus());
+}
 
 function openCollectionMenu(e: Event): void {
   e.stopPropagation();
@@ -2160,6 +2192,7 @@ function openCollectionMenu(e: Event): void {
     menuSep(),
     menuItem('New collection…', newCollectionDialog, { icon: 'plus' }),
     menuItem('Collection settings…', () => void collectionSettingsDialog(), { icon: 'pencil' }),
+    menuItem('Choose cover colour…', collectionCoverDialog, { icon: 'palette' }),
     menuSep(),
     menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),
     menuItem('Manage groups…', openGroupColours, { icon: 'palette' }),
@@ -2457,7 +2490,7 @@ async function persistWorkspace(reportFailure = false): Promise<void> {
       id: collectionId, name: collectionName, groups: knownGroups(), chapters: saved,
       currentIndex: Math.max(0, current ? chapters.indexOf(current) : 0),
       createdAt: collectionCreatedAt, updatedAt: Date.now(), pinned: collectionPinned,
-      side: collectionSide,
+      coverColour: collectionCoverColour, side: collectionSide,
       attribution: collectionAttribution, online: collectionOnline,
     }, true);
     workspaceSaveFailed = false;
@@ -2480,6 +2513,7 @@ async function restoreWorkspace(id = collectionId): Promise<void> {
     if (saved?.name) collectionName = saved.name;
     collectionCreatedAt = saved?.createdAt ?? saved?.updatedAt ?? Date.now();
     collectionPinned = saved?.pinned ?? false;
+    collectionCoverColour = saved?.coverColour ?? defaultCoverColour(id);
     collectionGroups = saved?.groups ? [...saved.groups] : [];
     collectionSide = saved?.side;
     if (!saved?.chapters.length) { applyFilter(); clearViewer(); return; }
@@ -2532,6 +2566,7 @@ async function initializeCollections(): Promise<void> {
     collectionId = chosen.id;
     collectionCreatedAt = chosen.createdAt ?? chosen.updatedAt ?? Date.now();
     collectionPinned = chosen.pinned ?? false;
+    collectionCoverColour = chosen.coverColour ?? defaultCoverColour(chosen.id);
     loadCollapsedGroups();
     collectionName = chosen.name || (chosen.id === 'current' ? 'My collection' : 'Untitled collection');
     localStorage.setItem(ACTIVE_COLLECTION, collectionId);
