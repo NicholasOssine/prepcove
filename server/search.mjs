@@ -7,6 +7,7 @@ import { OPENINGS } from './openings.mjs';
 export const INDEX_VERSION = 2;
 const DEPTH = 24;
 const POSITION_DEPTH = 14;
+const MAX_POSITIONS = 3000;
 
 const keyOf = (position) => makeFen(position.toSetup()).split(' ').slice(0, 2).join(' ');
 
@@ -74,4 +75,34 @@ function readEntry(pgn, add) {
   const total = walk(game.moves, Chess.default(), 0, new Set(), new Set(), new Set(), '');
   add(openings, positions, sans, total);
   return true;
+}
+
+function indexNames(data) {
+  const names = new Map();
+  for (const chapter of data.chapters) {
+    const name = [...new Set(wordsOf(`${chapter.title ?? ''} ${chapter.subtitle ?? ''} ${chapter.group ?? ''}`))].join(' ').slice(0, 200);
+    if (name) names.set(name, (names.get(name) ?? 0) + 1);
+  }
+  return { names: [...names].sort((a, b) => b[1] - a[1]), entries: data.chapters.length };
+}
+export const namesOnly = (data) => ({ openings: {}, positions: {}, sans: {}, ...indexNames(data) });
+
+const pause = () => new Promise((go) => { setTimeout(go, 0); });
+
+export async function indexCollection(data) {
+  const openings = new Map(), positions = new Map(), sans = new Map();
+  let read = 0, since = Date.now();
+  const into = (total, part, lines) => { for (const [key, count] of part) total.set(key, (total.get(key) ?? 0) + Math.min(1, count / lines)); };
+  for (const chapter of data.chapters) {
+    try {
+      if (readEntry(chapter.pgn ?? '', (o, p, s, lines) => { into(openings, o, lines); into(positions, p, lines); into(sans, s, lines); })) read++;
+    } catch {}
+    if (Date.now() - since > 12) { await pause(); since = Date.now(); }
+  }
+  const shares = (map, limit = Infinity) => Object.fromEntries([...map].sort((a, b) => b[1] - a[1]).slice(0, limit)
+    .map(([key, sum]) => [key, Math.max(.001, Math.round(sum / Math.max(1, read) * 1000) / 1000)]));
+  return {
+    openings: shares(openings), positions: shares(positions, MAX_POSITIONS), sans: shares(sans, 800),
+    ...indexNames(data),
+  };
 }
