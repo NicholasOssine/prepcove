@@ -2,6 +2,7 @@ import './shell.css';
 
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
+import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 
 import {
@@ -72,6 +73,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   const fromShared = route === 'shared' || document.body.classList.contains('shared-workspace');
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('.sharing-dialog[open]')) dialog.close();
   if (next !== 'login' && next !== 'signup') afterAuth = null;
+  if (next !== 'library') arranger.release();
   route = next;
   Object.values(views).forEach((view) => { view.hidden = true; });
   document.body.classList.toggle('product-page', next !== 'workspace');
@@ -152,6 +154,20 @@ async function duplicateWorkspace(id: string): Promise<string | null> {
   return copy;
 }
 
+const arranger = createArranger({
+  grid: libraryGrid, bar: $('library-clip'),
+  active: () => route === 'library' && !document.querySelector('dialog[open], .product-popover'),
+  move: async (id, target, after) => {
+    if (id === target || !libraryOrder.includes(id)) return;
+    await arrangeLibrary(placeBeside(libraryOrder, id, target, after));
+  },
+  copy: async (id, target) => {
+    const copy = await duplicateWorkspace(id);
+    if (copy) await arrangeLibrary(placeBeside(libraryOrder, copy, target, true));
+    else arranger.release();
+  },
+});
+
 async function togglePinned(workspace: StoredWorkspace): Promise<void> {
   await storeWorkspace({ ...workspace, pinned: !workspace.pinned });
   await renderLibrary();
@@ -193,6 +209,18 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
   document.querySelector('.product-popover')?.remove();
   const popover = document.createElement('div');
   popover.className = 'product-popover';
+  popover.innerHTML = `
+    <button data-action="open">${icon('M4 10h12M11 5l5 5-5 5')}Open</button>
+    <button data-action="share">${icon('M10 13V3M6 7l4-4 4 4M4 12v5h12v-5')}Visibility</button>
+    <button data-action="settings">${icon('M4 6h12M4 14h12M8 3.8v4.4M12 11.8v4.4')}Collection settings</button>
+    <button data-action="pin">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}${workspace.pinned ? 'Unpin' : 'Pin to top'}</button>
+    <button data-action="cover">${icon('M10 2.8a7.2 7.2 0 0 0 0 14.4c1 0 1.6-.7 1.6-1.5 0-.4-.2-.8-.4-1-.3-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4h1.3a3.6 3.6 0 0 0 3.6-3.6c0-3.2-3.2-5.9-7.2-5.9Z')}Choose cover colour</button>
+    <button data-action="duplicate">${icon('M7 6V4h8a1 1 0 0 1 1 1v8h-2M5 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z')}Duplicate</button>
+    <button data-action="cut">${icon('M7 13.5 14.5 4M13 13.5 5.5 4M5.5 16.8a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8ZM14.5 16.8a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8Z')}Cut<kbd>Ctrl X</kbd></button>
+    <button data-action="copy">${icon('M8 8h8v8H8zM12 8V4H4v8h4')}Copy<kbd>Ctrl C</kbd></button>
+    ${arranger.holding() ? `<button data-action="paste">${icon('M7 4H5v13h10V4h-2M7 2.8h6v3H7z')}Paste after<kbd>Ctrl V</kbd></button>` : ''}
+    <button data-action="export">${icon('M10 3v9M6.5 8.5 10 12l3.5-3.5M4 16h12')}Export PGN</button>
+    <hr><button class="danger" data-action="delete">${icon('M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6')}Move to Trash</button>`;
   document.body.appendChild(popover);
   const rect = anchor.getBoundingClientRect();
   popover.style.top = `${Math.min(innerHeight - popover.offsetHeight - 12, rect.bottom + 7)}px`;
@@ -212,6 +240,8 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
       if (copy && librarySort.value === 'custom') await arrangeLibrary(placeBeside(libraryOrder, copy, workspace.id, true));
       else await renderLibrary();
     }
+    if (action === 'cut' || action === 'copy') arranger.hold(workspace.id, workspace.name || 'Untitled collection', action === 'cut');
+    if (action === 'paste') await arranger.paste(workspace.id);
     if (action === 'export') {
       openWorkspace(workspace.id);
       document.dispatchEvent(new Event('prepcove:export'));
@@ -273,6 +303,7 @@ async function renderLibrary(): Promise<void> {
   if (query) workspaces = await searchLibrary(query, workspaces, () => { if (run === libraryRun && route === 'library') void renderLibrary(); });
   if (run !== libraryRun) return;
   libraryGrid.replaceChildren(...workspaces.map(collectionCard));
+  arranger.refresh();
   if (!workspaces.length) {
     const empty = document.createElement('div');
     empty.className = 'library-empty';
