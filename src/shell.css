@@ -370,6 +370,14 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .collection-card.drop-before::before { left: -10px; }
 .collection-card.drop-after::after { right: -10px; }
+.stacked .collection-card.drop-before::before, .stacked .collection-card.drop-after::after {
+  left: 10px;
+  right: 10px;
+  width: auto;
+  height: 3px;
+}
+.stacked .collection-card.drop-before::before { top: -10px; bottom: auto; }
+.stacked .collection-card.drop-after::after { top: auto; bottom: -10px; }
 .product-popover kbd {
   margin-left: auto;
   padding-left: 18px;
