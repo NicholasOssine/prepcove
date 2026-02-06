@@ -1,6 +1,7 @@
 import './shell.css';
 
 import { coveCover } from './cover.js';
+import { searchLibrary, warmLibrarySearch } from './library-search.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
@@ -253,6 +254,7 @@ async function renderLibrary(): Promise<void> {
   }
   workspaces.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   libraryOrder = workspaces.map((item) => item.id);
+  if (query) workspaces = await searchLibrary(query, workspaces, () => { if (run === libraryRun && route === 'library') void renderLibrary(); });
   if (run !== libraryRun) return;
   libraryGrid.replaceChildren(...workspaces.map(collectionCard));
   if (!workspaces.length) {
@@ -298,6 +300,7 @@ document.addEventListener('click', (event) => {
 window.addEventListener('popstate', () => void renderRoute());
 
 $('workspace-library').addEventListener('click', () => navigate('library'));
+libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLibrarySearch));
 libraryFilter.addEventListener('input', () => void renderLibrary());
 librarySort.addEventListener('change', () => {
   localStorage.setItem(SORT_KEY, librarySort.value);
