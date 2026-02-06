@@ -2,6 +2,7 @@ import './shell.css';
 
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
+import { inOrder, placeBeside } from './library-order.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
@@ -132,6 +133,16 @@ function creationDate(workspace: StoredWorkspace): string {
 
 let libraryOrder: string[] = [];
 
+function savedOrder(): string[] {
+  try { return JSON.parse(localStorage.getItem(ORDER_KEY) ?? '[]') as string[]; } catch { return []; }
+}
+
+async function arrangeLibrary(order: string[]): Promise<void> {
+  localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+  localStorage.setItem(SORT_KEY, librarySort.value = 'custom');
+  await renderLibrary();
+}
+
 async function duplicateWorkspace(id: string): Promise<string | null> {
   const original = (await listWorkspaces()).find((item) => item.id === id);
   if (!original) return null;
@@ -196,7 +207,11 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
     }
     if (action === 'pin') await togglePinned(workspace);
     if (action === 'cover') openCoverPicker(anchor, workspace);
-    if (action === 'duplicate') {}
+    if (action === 'duplicate') {
+      const copy = await duplicateWorkspace(workspace.id);
+      if (copy && librarySort.value === 'custom') await arrangeLibrary(placeBeside(libraryOrder, copy, workspace.id, true));
+      else await renderLibrary();
+    }
     if (action === 'export') {
       openWorkspace(workspace.id);
       document.dispatchEvent(new Event('prepcove:export'));
@@ -252,6 +267,7 @@ async function renderLibrary(): Promise<void> {
     const direction = librarySort.value === 'size' ? -1 : 1;
     workspaces.sort((a, b) => direction * (a.chapters.length - b.chapters.length));
   }
+  if (librarySort.value === 'custom') workspaces = inOrder(workspaces, savedOrder());
   workspaces.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   libraryOrder = workspaces.map((item) => item.id);
   if (query) workspaces = await searchLibrary(query, workspaces, () => { if (run === libraryRun && route === 'library') void renderLibrary(); });
@@ -304,7 +320,7 @@ libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLib
 libraryFilter.addEventListener('input', () => void renderLibrary());
 librarySort.addEventListener('change', () => {
   localStorage.setItem(SORT_KEY, librarySort.value);
-  if (librarySort.value === 'custom') localStorage.setItem(ORDER_KEY, JSON.stringify(libraryOrder));
+  if (librarySort.value === 'custom' && !savedOrder().length) localStorage.setItem(ORDER_KEY, JSON.stringify(libraryOrder));
   void renderLibrary();
 });
 $('deleted-toggle').addEventListener('click', () => {
