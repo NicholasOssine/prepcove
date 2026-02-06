@@ -34,6 +34,7 @@ function named() {
 const EXTRA = 4;
 const setLines = OPENINGS.flatMap(({ moves }, index) => moves.length < 8 ? [] : [{ index, length: moves.length, needs: moves.map((san, ply) => (ply % 2 ? 'b' : 'w') + san) }]);
 const openingWords = OPENINGS.map(({ name, also }) => wordsOf(`${name} ${also}`));
+const openingSide = OPENINGS.map(({ moves }) => moves.length % 2 ? 'white' : 'black');
 
 function readEntry(pgn, add) {
   const game = parsePgn(pgn)[0];
@@ -167,4 +168,74 @@ function closeness(word, target) {
   if (word.length >= 2 && target.startsWith(word)) return .85;
   if (word.length >= 4 && target.includes(word)) return .6;
   return near(word, target) ? .55 : 0;
+}
+const best = (word, targets) => { let top = 0; for (const target of targets) { top = Math.max(top, closeness(word, target)); if (top === 1) break; } return top; };
+
+const sideFactor = (row, side) => !side ? 1 : row.side === side ? 1.4 : row.side === 'both' ? 1.15 : 1;
+
+export function relevance(query, row, index, loose = false) {
+  const title = wordsOf(row.title), opening = wordsOf(row.opening), author = wordsOf(`${row.author} ${row.author_handle ?? ''}`);
+  const typed = [[title, 6], [opening, 5], [author, 4]];
+  const typedScore = (term) => Math.max(term === row.side ? 3 : 0, ...typed.map(([words, weight]) => best(term, words) * weight));
+  const scoreAll = (terms) => {
+    const together = terms.length > 1 && openingWords.some((words) => terms.every((term) => words.includes(term)));
+    const base = terms.map(together ? () => 0 : typedScore);
+    let top = base, topHits = base.filter(Boolean).length, topSum = base.reduce((sum, value) => sum + value, 0);
+    const offer = (close, weight) => {
+      const merged = base.map((value, n) => Math.max(value, close[n] * weight));
+      const hits = merged.filter(Boolean).length, sum = merged.reduce((all, value) => all + value, 0);
+      if (hits > topHits || (hits === topHits && sum > topSum)) { top = merged; topHits = hits; topSum = sum; }
+    };
+    if (together) for (const [words, weight] of typed) offer(terms.map((term) => best(term, words)), weight);
+    if (!index || !terms.length) return top;
+    for (const [id, share] of Object.entries(index.openings)) {
+      const close = terms.map((term) => best(term, openingWords[id]));
+      if (close.some(Boolean)) offer(close, 5 * (.25 + .75 * share) * sideFactor(row, openingSide[id]));
+    }
+    const same = new Map();
+    for (const [name, count] of index.names) {
+      const targets = name.split(' ');
+      let close = terms.map((term) => best(term, targets));
+      if (!close.some(Boolean)) continue;
+      if (targets.length > 1 && targets.every((word) => terms.includes(word))) close = close.map((value) => value || .5);
+      const key = close.map((value) => value ? 1 : 0).join('');
+      const known = same.get(key);
+      if (known) { known.count += count; known.close = known.close.map((value, n) => Math.max(value, close[n])); }
+      else same.set(key, { count, close });
+    }
+    for (const { count, close } of same.values()) offer(close, 4 * (.35 + .65 * Math.min(1, count / Math.max(1, index.entries))));
+    return top;
+  };
+  const parts = scoreAll(query.needed);
+  if (query.moves.length) {
+    const written = [...title, ...opening];
+    let score = 0;
+    if (index && query.position) score = 6 * (.2 + .8 * (index.positions[query.position] ?? 0)) * Number(query.position in index.positions) * sideFactor(row, query.side);
+    if (index && (!query.position || (loose && query.moves.length > 1))) {
+      const shares = query.moves.map((ways) => Math.max(...ways.map((way) => index.sans[way] ?? 0)));
+      if (shares.every(Boolean)) score = Math.max(score, 5 * (.2 + .8 * Math.min(...shares)) * (query.position ? .5 : 1));
+    }
+    if (query.moves.every((ways) => written.includes(ways[0].toLowerCase()))) score = Math.max(score, 5 * sideFactor(row, query.side));
+    parts.push(score);
+  }
+  const hits = parts.filter(Boolean).length;
+  if (hits < (loose ? Math.ceil(parts.length * 2 / 3) : parts.length) || !hits) return 0;
+  let score = parts.reduce((sum, part) => sum + part, 0) / parts.length;
+  for (const term of query.optional) score += Math.min(.4, scoreAll([term])[0] / 10);
+  if (query.phrase) {
+    const names = [title.join(' '), opening.join(' ')];
+    if (names.includes(query.phrase)) score += 3;
+    else if (names.some((name) => name.startsWith(query.phrase))) score += 1.5;
+  }
+  return score;
+}
+
+export function searchRows(text, rows, indexOf) {
+  const query = parseQuery(text);
+  if (query.empty) return rows.map((row) => ({ row, match: 0 }));
+  for (const loose of [false, true]) {
+    const found = rows.map((row) => ({ row, match: relevance(query, row, indexOf(row.id), loose) })).filter(({ match }) => match > 0);
+    if (found.length) return found;
+  }
+  return [];
 }
