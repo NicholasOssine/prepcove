@@ -106,3 +106,65 @@ export async function indexCollection(data) {
     ...indexNames(data),
   };
 }
+
+const MOVE = /^(?:[nbrqk]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[nbrq])?|[o0]-[o0](?:-[o0])?)[+#]?[!?]*$/i;
+const OPTIONAL = new Set(['the', 'a', 'an', 'as', 'for', 'in', 'of', 'on', 'to', 'with', 'and', 'or', 'vs', 'versus', 'against', 'my', 'best',
+  'repertoire', 'repertoires', 'opening', 'openings', 'defense', 'defenses', 'variation', 'variations', 'line', 'lines', 'main', 'game', 'games',
+  'collection', 'course', 'study', 'chess', 'theory', 'complete', 'full', 'play', 'playing']);
+
+function spellings(token) {
+  const bare = token.replace(/[+#!?]+$/, '');
+  if (/^[o0]-/i.test(bare)) return [bare.replace(/[o0]/gi, 'O')];
+  const upper = bare[0].toUpperCase() + bare.slice(1);
+  return /^[nrqk]/.test(bare) ? [upper] : /^b/.test(bare) && bare.length > 2 ? [bare, upper] : [bare];
+}
+
+export function parseQuery(text) {
+  const moves = [], words = [];
+  const cleaned = String(text).replace(/(\d+)\s*\.+\s*/g, ' ');
+  for (const token of cleaned.split(/[\s,;/]+/).filter(Boolean)) {
+    if (MOVE.test(token)) moves.push(spellings(token));
+    else words.push(...wordsOf(token));
+  }
+  let position = '';
+  if (moves.length) {
+    const board = Chess.default();
+    const legal = moves.every((ways) => {
+      for (const way of ways) {
+        const move = parseSan(board, way);
+        if (move) { board.play(move); return true; }
+      }
+      return false;
+    });
+    if (legal) position = keyOf(board);
+  }
+  const needed = words.filter((word) => !OPTIONAL.has(word));
+  return {
+    moves, position, side: position ? (moves.length % 2 ? 'white' : 'black') : '',
+    needed: needed.length || moves.length ? needed : words,
+    optional: needed.length || moves.length ? words.filter((word) => OPTIONAL.has(word)) : [],
+    phrase: words.join(' '), empty: !moves.length && !words.length,
+  };
+}
+
+function near(a, b) {
+  const allowed = a.length >= 9 ? 2 : a.length >= 5 ? 1 : 0;
+  if (!allowed || a[0] !== b[0] || Math.abs(a.length - b.length) > allowed) return false;
+  let before = [], row = Array.from({ length: b.length + 1 }, (_, n) => n);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], before[j - 2] + 1);
+    }
+    if (Math.min(...next) > allowed) return false;
+    before = row; row = next;
+  }
+  return row[b.length] <= allowed;
+}
+function closeness(word, target) {
+  if (word === target) return 1;
+  if (word.length >= 2 && target.startsWith(word)) return .85;
+  if (word.length >= 4 && target.includes(word)) return .6;
+  return near(word, target) ? .55 : 0;
+}
