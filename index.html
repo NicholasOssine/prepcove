@@ -70,6 +70,10 @@
   </section>
 
   <section id="library-view" class="site-view page-view" hidden>
+    <header class="page-head">
+      <div><h1>Library</h1></div>
+      <div class="page-actions"><button id="library-new" class="btn primary" type="button">New collection</button></div>
+    </header>
     <section id="library-resume" class="library-resume" hidden aria-label="Resume preparation">
       <div><small>Last opened</small><strong id="library-resume-name"></strong></div>
       <button id="library-continue" class="btn primary" type="button">Continue</button>
@@ -83,6 +87,23 @@
     <a class="btn discover-library-link" href="/discover" data-route="discover">Discover public collections</a>
     <section id="recently-deleted" class="deleted-section" hidden><div class="trash-head"><button id="deleted-toggle" type="button" aria-expanded="false" aria-controls="deleted-grid"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.8 5.6h12.4M8.2 5.6V4.2a1.2 1.2 0 0 1 1.2-1.2h1.2a1.2 1.2 0 0 1 1.2 1.2v1.4M5.4 5.6l.7 9.4a1.6 1.6 0 0 0 1.6 1.5h4.6a1.6 1.6 0 0 0 1.6-1.5l.7-9.4"/></svg><span>Trash</span><small id="deleted-count"></small><svg class="trash-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><button id="empty-trash" class="btn quiet" type="button" hidden>Empty trash</button></div><div id="deleted-grid" class="deleted-grid" hidden></div></section>
   </section>
+
+  <dialog id="quick-start-dialog" class="sharing-dialog quick-start-dialog" aria-labelledby="quick-start-title">
+    <form id="quick-start-form" class="sharing-form">
+      <label class="sharing-field">Name<input name="title" maxlength="160" placeholder="Untitled collection" autocomplete="off"></label>
+      <div class="quick-drop">
+        <span class="quick-drop-label">PGN <small>Optional. You can add it later.</small></span>
+        <label class="drop-zone">
+          <input name="files" type="file" accept=".pgn,text/plain,application/x-chess-pgn" multiple>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3.8M6.4 7.2 10 3.6l3.6 3.6M3.8 12.5v2.2c0 .8.7 1.5 1.5 1.5h9.4c.8 0 1.5-.7 1.5-1.5v-2.2"/></svg>
+          <span><strong id="quick-start-files"></strong><span class="drop-hint">Drop PGN files here, or <u>choose files</u></span></span>
+        </label>
+        <button id="quick-start-clear" type="button" class="text-btn" hidden>Remove files</button>
+        <details class="quick-paste"><summary>Paste PGN instead</summary><textarea name="pgn" rows="6" spellcheck="false" aria-label="PGN" placeholder="[Event &quot;…&quot;]&#10;1. e4 e5 2. Nf3 …"></textarea></details>
+      </div>
+      <p id="quick-start-status" class="sharing-status" role="status"></p>
+    </form>
+  </dialog>
 
   <footer id="site-footer" class="site-footer" hidden>
     <span>© 2026 PrepCove</span>

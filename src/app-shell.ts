@@ -117,6 +117,39 @@ function openWorkspace(id = currentCollectionId): void {
   navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
 }
 
+const quickDialog = $<HTMLDialogElement>('quick-start-dialog');
+const quickForm = $<HTMLFormElement>('quick-start-form');
+const quickTitle = quickForm.elements.namedItem('title') as HTMLInputElement;
+const quickPgn = quickForm.elements.namedItem('pgn') as HTMLTextAreaElement;
+const quickStatus = $('quick-start-status');
+let droppedFiles: File[] = [];
+let quickBusy = false;
+
+function openQuickStart(files: File[] = []): void {
+  if (quickBusy) return;
+  if (!quickDialog.open) {
+    quickForm.reset();
+    droppedFiles = [];
+    quickDialog.showModal();
+    quickTitle.focus();
+  }
+  quickStatus.textContent = '';
+  if (files.length) droppedFiles = files;
+  paintQuickStart();
+}
+
+function paintQuickStart(): void {
+  const files = droppedFiles;
+  $('quick-start-files').textContent = files.length > 3 ? `${files.length} files` : files.map((file) => file.name).join(', ');
+  quickForm.querySelector('.drop-zone')!.classList.toggle('has-files', files.length > 0);
+  quickForm.querySelector<HTMLElement>('.quick-paste')!.hidden = files.length > 0;
+  quickClear.hidden = !files.length;
+  quickTitle.placeholder = files[0]?.name.replace(/\.pgn$/i, '') || 'Untitled collection';
+}
+
+const quickClear = $('quick-start-clear');
+quickPgn.addEventListener('input', paintQuickStart);
+
 function relativeTime(timestamp?: number): string {
   if (!timestamp) return 'New';
   const days = Math.floor((Date.now() - timestamp) / 86_400_000);
@@ -346,6 +379,7 @@ document.addEventListener('click', (event) => {
 });
 window.addEventListener('popstate', () => void renderRoute());
 
+$('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLibrarySearch));
 libraryFilter.addEventListener('input', () => void renderLibrary());
