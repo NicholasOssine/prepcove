@@ -378,6 +378,24 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .stacked .collection-card.drop-before::before { top: -10px; bottom: auto; }
 .stacked .collection-card.drop-after::after { top: auto; bottom: -10px; }
+.library-clip:not([hidden]) {
+  position: sticky;
+  z-index: 20;
+  bottom: 18px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 22px auto 0;
+  padding: 8px 8px 8px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-radius: 26px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--t2);
+  line-height: 1.45;
+}
+.library-clip .btn { flex: none; min-height: 34px; padding-inline: 14px; }
 .product-popover kbd {
   margin-left: auto;
   padding-left: 18px;
