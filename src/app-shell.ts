@@ -1,5 +1,6 @@
 import './shell.css';
 
+import { parseGame, scanGames } from './parser.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { createArranger } from './library-arrange.js';
@@ -7,7 +8,8 @@ import { inOrder, placeBeside } from './library-order.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
-  permanentlyRemoveWorkspace, restoreDeletedWorkspace, storeWorkspace, trashWorkspace, type StoredWorkspace,
+  permanentlyRemoveWorkspace, restoreDeletedWorkspace, storeWorkspace, storeImportedCollection,
+  trashWorkspace, type StoredChapter, type StoredSourceMeta, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -120,8 +122,10 @@ function openWorkspace(id = currentCollectionId): void {
 const quickDialog = $<HTMLDialogElement>('quick-start-dialog');
 const quickForm = $<HTMLFormElement>('quick-start-form');
 const quickTitle = quickForm.elements.namedItem('title') as HTMLInputElement;
+const quickFile = quickForm.elements.namedItem('files') as HTMLInputElement;
 const quickPgn = quickForm.elements.namedItem('pgn') as HTMLTextAreaElement;
 const quickStatus = $('quick-start-status');
+const quickCancel = $('quick-start-cancel');
 let droppedFiles: File[] = [];
 let quickBusy = false;
 
@@ -148,7 +152,77 @@ function paintQuickStart(): void {
 }
 
 const quickClear = $('quick-start-clear');
+quickClear.addEventListener('click', () => { droppedFiles = []; quickFile.value = ''; paintQuickStart(); });
+$('quick-start-close').addEventListener('click', () => { if (!quickBusy) quickDialog.close(); });
+{
+  const zone = quickForm.querySelector<HTMLElement>('.drop-zone')!;
+  zone.addEventListener('dragover', (event) => { event.preventDefault(); event.stopPropagation(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', (event) => {
+    event.preventDefault(); event.stopPropagation();
+    zone.classList.remove('over');
+    const files = [...event.dataTransfer?.files ?? []];
+    if (files.length) openQuickStart(files);
+  });
+}
 quickPgn.addEventListener('input', paintQuickStart);
+quickCancel.addEventListener('click', () => { if (!quickBusy) quickDialog.close(); });
+quickDialog.addEventListener('cancel', (event) => { if (quickBusy) event.preventDefault(); });
+quickDialog.addEventListener('close', () => { droppedFiles = []; quickForm.reset(); });
+quickFile.addEventListener('change', () => {
+  if (quickFile.files?.length) openQuickStart([...quickFile.files]);
+});
+
+quickForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (quickBusy) return;
+  quickBusy = true;
+  const initialRoute = route;
+  const submit = quickForm.querySelector<HTMLButtonElement>('[type=submit]')!;
+  submit.disabled = true;
+  quickCancel.setAttribute('disabled', '');
+  const title = quickTitle.value.trim();
+  const files = [...droppedFiles];
+  if (files.length) quickStatus.textContent = 'Reading PGN…';
+  const sources: (StoredSourceMeta & { data: ArrayBuffer })[] = [];
+  const chapters: StoredChapter[] = [];
+  let eventTitle = '';
+  const now = Date.now();
+  try {
+    const pasted = quickPgn.value.trim();
+    const inputs = files.length ? files : pasted ? [new File([pasted], 'Pasted PGN.pgn')] : [];
+    for (const file of inputs) {
+      const data = await file.arrayBuffer();
+      const bytes = new Uint8Array(data);
+      const header = new TextDecoder().decode(bytes.subarray(0, 4096)).replace(/^\uFEFF/, '');
+      const games = scanGames(bytes);
+      if (!games.length) throw new Error(`“${file.name}” has no PGN in it.`);
+      if (games.length === 1 && !games[0].hasSetup && !/^\s*\[\s*Event\s+"/i.test(header) &&
+          parseGame(bytes, games[0]).tree.size <= 1) {
+        throw new Error(`No chess moves found in “${file.name}”.`);
+      }
+      const id = crypto.randomUUID();
+      sources.push({ id, name: file.name, size: data.byteLength, addedAt: now, data });
+      if (!eventTitle) eventTitle = games[0]?.headers.Event?.trim() ?? '';
+      for (const game of games) chapters.push({ title: game.title, subtitle: game.subtitle, group: '', sourceId: id, entryIndex: game.index });
+    }
+    const fallback = files.length ? files[0].name.replace(/\.pgn$/i, '') : (eventTitle === '?' ? '' : eventTitle);
+    const workspace: StoredWorkspace = {
+      id: crypto.randomUUID(), name: (title || fallback || 'Untitled collection').slice(0, 160),
+      chapters, currentIndex: 0, groups: [],
+      createdAt: now, updatedAt: now, pinned: false,
+    };
+    workspace.coverColour = coverIndex(workspace);
+    await storeImportedCollection(workspace, sources);
+    quickDialog.close();
+    if (initialRoute === route) openWorkspace(workspace.id);
+  } catch (error) { quickStatus.textContent = error instanceof Error ? error.message : 'Something went wrong.'; }
+  finally {
+    quickBusy = false;
+    submit.disabled = false;
+    quickCancel.removeAttribute('disabled');
+  }
+});
 
 function relativeTime(timestamp?: number): string {
   if (!timestamp) return 'New';

@@ -510,6 +510,7 @@ body.product-page.chapters-open { overflow: auto; }
 .quick-paste[open] summary { margin-bottom: 8px; }
 .quick-paste textarea { width: 100%; }
 .quick-paste[hidden] { display: none; }
+.quick-start-dialog .sharing-actions { justify-content: flex-end; }
 
 .home-view { overflow: hidden; }
 .hero {

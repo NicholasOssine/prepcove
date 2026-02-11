@@ -12,6 +12,7 @@ export interface GameIndexEntry {
   headers: Record<string, string>;
   title: string;
   subtitle: string;
+  hasSetup: boolean;
 }
 
 const TAG_RE = /\[\s*(\w+)\s*"((?:[^"\\]|\\.)*)"\s*\]/g;
@@ -75,6 +76,7 @@ export function scanGames(bytes: Uint8Array): GameIndexEntry[] {
       headers,
       title,
       subtitle,
+      hasSetup: headers.SetUp === '1' || !!headers.FEN,
     });
   }
   return out;
