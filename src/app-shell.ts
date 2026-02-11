@@ -105,7 +105,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
 
   if (next === 'library') {
     views.library.hidden = false;
-    document.title = 'Library - PrepCove';
+    document.title = 'My Cove - PrepCove';
     await renderLibrary();
   }
   if (next === 'home') {

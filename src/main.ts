@@ -2115,7 +2115,7 @@ document.addEventListener('prepcove:export', () => void workspaceTransition.then
 
 function deleteCollectionDialog(): void {
   const wrap = mk('div', 'form-grid');
-  wrap.appendChild(mk('p', 'dialog-text', `Move “${collectionName}” to Trash? You can restore it from Library for 30 days.`));
+  wrap.appendChild(mk('p', 'dialog-text', `Move “${collectionName}” to Trash? You can restore it from My Cove for 30 days.`));
   const actions = mk('div', 'dialog-actions');
   const cancel = actionButton('Cancel');
   const remove = actionButton('Move to Trash', 'danger');
