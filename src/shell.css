@@ -719,3 +719,96 @@ body.product-page.chapters-open { overflow: auto; }
 .text-action { padding: 12px 8px; color: var(--ink); font-weight: 670; }
 .text-action span { display: inline-block; margin-left: 5px; transition: transform .16s ease; }
 .text-action:hover span { transform: translateX(3px); }
+
+.hero-product {
+  min-width: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--paper-2);
+  box-shadow: 0 34px 90px rgba(0,0,0,.15);
+}
+.preview-workspace-head {
+  height: 42px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--line-1);
+  background: var(--paper);
+  color: var(--quiet);
+  font-size: 9px;
+}
+.preview-workspace-head > button {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-workspace-head b { color: var(--ink); }
+.preview-workspace-head small { margin-left: auto; color: var(--quiet); white-space: nowrap; }
+.preview-brand {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line-1);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 730;
+}
+.preview-brand svg { width: 17px; height: 17px; }
+.preview-brand .cove { fill: currentColor; }
+.preview-brand .wave {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 1.45;
+  stroke-linecap: round;
+}
+.preview-pebble {
+  height: 424px;
+  padding: 9px;
+  display: grid;
+  grid-template-columns: 196px minmax(286px, 1fr) 210px;
+  gap: 9px;
+  background: var(--paper-2);
+  transition: grid-template-columns .2s ease;
+}
+.preview-pebble.entries-closed { grid-template-columns: 0 minmax(286px,1fr) 210px; }
+.preview-pebble.entries-closed .preview-entries { opacity: 0; pointer-events: none; }
+.preview-pane {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--paper);
+  box-shadow: var(--lift-1);
+}
+.preview-entries { transition: opacity .15s ease; }
+.preview-pane-title {
+  height: 48px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.preview-pane-title b {
+  flex: 1;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-tools {
+  padding: 0 10px 9px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.preview-tools span {
+  overflow: hidden;
+  background: var(--sunk);
+  color: var(--quiet);
+  white-space: nowrap;
+}
