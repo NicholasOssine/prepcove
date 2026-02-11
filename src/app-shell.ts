@@ -451,8 +451,17 @@ document.addEventListener('click', (event) => {
   }
   if (!(event.target as HTMLElement).closest('.product-popover, .card-menu')) document.querySelector('.product-popover')?.remove();
 });
+document.addEventListener('drop', (event) => {
+  if (route !== 'library' && route !== 'home') return;
+  const files = [...(event.dataTransfer?.files ?? [])].filter((file) => file.name.toLowerCase().endsWith('.pgn'));
+  if (!files.length || (event.target as HTMLElement).closest('input[type="file"]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openQuickStart(files);
+}, true);
 window.addEventListener('popstate', () => void renderRoute());
 
+document.querySelectorAll('[data-import]').forEach((button) => button.addEventListener('click', () => openQuickStart()));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLibrarySearch));
