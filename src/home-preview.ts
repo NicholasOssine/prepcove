@@ -25,9 +25,17 @@ const PREVIEW_ENTRIES: PreviewEntry[] = [
     title: 'Najdorf · Main line', group: 'Open Sicilian', opening: 'Sicilian Defense: Najdorf Variation',
     uci: ['e2e4', 'c7c5', 'g1f3', 'd7d6', 'd2d4', 'c5d4', 'f3d4', 'g8f6', 'b1c3', 'a7a6'], evaluation: .34,
   },
+  {
+    title: 'Classical', group: 'Open Sicilian', opening: 'Sicilian Defense: Classical Variation',
+    uci: ['e2e4', 'c7c5', 'g1f3', 'd7d6', 'd2d4', 'c5d4', 'f3d4', 'g8f6', 'b1c3', 'b8c6'], evaluation: .27,
+  },
+  {
+    title: 'Alapin', group: 'Anti-Sicilians', opening: 'Sicilian Defense: Alapin Variation',
+    uci: ['e2e4', 'c7c5', 'c2c3', 'g8f6', 'e4e5', 'f6d5', 'd2d4', 'c5d4', 'g1f3'], evaluation: .12,
+  },
 ];
 
-const previewEntryIndex = 0;
+let previewEntryIndex = 0;
 let previewMoves: { uci: string; san: string }[] = [];
 let previewPly = 0;
 let productPreviewBoard: Api | null = null;
@@ -40,6 +48,17 @@ function seedPreview(): void {
     if (!move || !position.isLegal(move)) break;
     previewMoves.push({ uci, san: makeSanAndPlay(position, move) });
   }
+}
+
+function loadPreviewEntry(index: number): void {
+  previewEntryIndex = index;
+  previewMoves = [];
+  seedPreview();
+  previewPly = previewMoves.length;
+  document.querySelectorAll<HTMLElement>('[data-preview-entry]').forEach((entry) => entry.classList.toggle('active', Number(entry.dataset.previewEntry) === index));
+  $('preview-group-title').textContent = PREVIEW_ENTRIES[index].group;
+  $('preview-entry-title').textContent = PREVIEW_ENTRIES[index].title;
+  renderPreviewBoard();
 }
 
 function previewPosition(ply = previewPly): Chess {
@@ -155,3 +174,15 @@ document.querySelector('.preview-fork')!.addEventListener('click', () => {
   const next = previewMoves[previewPly]?.uci;
   if (next) playPreviewUci(next);
 });
+$('preview-entries-toggle').addEventListener('click', () => {
+  document.querySelector('.preview-pebble')!.classList.toggle('entries-closed');
+  window.setTimeout(() => productPreviewBoard?.redrawAll(), 220);
+});
+document.querySelectorAll<HTMLButtonElement>('[data-preview-entry]').forEach((entry) => {
+  entry.addEventListener('click', () => loadPreviewEntry(Number(entry.dataset.previewEntry)));
+});
+document.querySelectorAll<HTMLButtonElement>('[data-preview-group]').forEach((group) => group.addEventListener('click', () => {
+  const collapsed = group.classList.toggle('collapsed');
+  const indices = group.dataset.previewGroup === 'open' ? [0, 1] : [2];
+  for (const index of indices) document.querySelector<HTMLElement>(`[data-preview-entry="${index}"]`)!.hidden = collapsed;
+}));
