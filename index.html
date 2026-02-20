@@ -21,6 +21,7 @@
     </nav>
     <div class="site-account-actions">
       <span id="global-save-state" class="save-state" hidden>Saved on this device</span>
+      <button id="global-settings" class="icon-btn global-settings" type="button" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2Z"/><circle cx="10" cy="10" r="2.7"/></svg></button>
     </div>
   </header>
 
@@ -125,6 +126,14 @@
     </form>
   </dialog>
 
+  <section id="settings-view" class="site-view page-view settings-view" hidden>
+    <header class="page-head"><div><h1>Settings</h1><p>Customize your cove to fit you.</p></div></header>
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="Settings sections"><button data-settings="profile">Profile</button><button class="active" data-settings="appearance">Personalization</button><button data-settings="sound">Sound</button><button data-settings="storage">Storage</button><button data-settings="account">Account</button></nav>
+      <div id="settings-content" class="settings-content"></div>
+    </div>
+  </section>
+
   <footer id="site-footer" class="site-footer" hidden>
     <span>© 2026 PrepCove</span>
     <a href="/privacy" data-route="privacy">Privacy</a>
@@ -141,6 +150,7 @@
       <span id="workspace-save-state" class="save-state">Saved on this device</span>
       <button id="live-toggle" class="btn" type="button" hidden aria-pressed="true">Together</button>
       <button id="shared-tools" class="btn" type="button" hidden>Details</button>
+      <button id="workspace-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2Z"/><circle cx="10" cy="10" r="2.7"/></svg></button>
     </header>
   <div id="app">
     <aside id="chapters-pane">

@@ -5,6 +5,7 @@ import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
+import { lichessLanding } from './lichess.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
@@ -18,7 +19,7 @@ import { createSample } from './sample.js';
 import { showHomePreview } from './home-preview.js';
 
 const views = {
-  home: $('home-view'), library: $('library-view'), workspace: $('workspace-view'),
+  home: $('home-view'), library: $('library-view'), settings: $('settings-view'), workspace: $('workspace-view'),
 };
 
 const siteHeader = $('site-header');
@@ -37,10 +38,12 @@ const workspaceSave = $('workspace-save-state');
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
 
 type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile' | 'login' | 'signup' | 'settings' | 'privacy' | 'terms';
+type SettingsSection = 'profile' | 'appearance' | 'sound' | 'storage' | 'account';
 let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let afterAuth: (() => void) | null = null;
 let openDeleted = false;
+let landingSection: SettingsSection = lichessLanding ? 'account' : 'appearance';
 
 const icon = (path: string): string => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
 
@@ -109,6 +112,11 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     views.library.hidden = false;
     document.title = 'My Cove - PrepCove';
     await renderLibrary();
+  } else if (next === 'settings') {
+    views.settings.hidden = false;
+    document.title = 'Settings - PrepCove';
+    await renderSettings(landingSection);
+    landingSection = 'appearance';
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -442,6 +450,37 @@ async function renderLibrary(): Promise<void> {
   }));
 }
 
+async function renderSettings(section: SettingsSection): Promise<void> {
+  document.querySelectorAll('.settings-nav button').forEach((button) => button.classList.toggle('active', (button as HTMLElement).dataset.settings === section));
+  const content = $('settings-content');
+  if (section === 'appearance') {
+    content.querySelector<HTMLButtonElement>('[data-look-more]')?.addEventListener('click', (event) => {
+      const toggle = event.currentTarget as HTMLButtonElement;
+      const extra = $('look-more');
+      extra.hidden = !extra.hidden;
+      toggle.setAttribute('aria-expanded', String(!extra.hidden));
+      toggle.firstChild!.textContent = extra.hidden ? 'More themes' : 'Fewer themes';
+    });
+    content.querySelectorAll<HTMLElement>('[data-look-choice]').forEach((button) => button.addEventListener('click', () => {
+      document.dispatchEvent(new CustomEvent('prepcove:set-look', { detail: { look: button.dataset.lookChoice } }));
+      const pieces = ({ lichess: 'cburnett', chesscom: 'staunty' } as Record<string, string>)[button.dataset.lookChoice!];
+      if (pieces) content.querySelector<HTMLElement>(`[data-piece-choice="${pieces}"]`)?.click();
+      content.querySelectorAll('[data-look-choice]').forEach((card) => { card.classList.toggle('selected', card === button); card.setAttribute('aria-pressed', String(card === button)); });
+    }));
+    const pieceBoard = content.querySelector<HTMLElement>('.piece-board')!;
+    let chosenPieces = pieceBoard.dataset.pieces!;
+    content.querySelectorAll<HTMLElement>('[data-piece-choice]').forEach((button) => {
+      button.addEventListener('pointerenter', () => { pieceBoard.dataset.pieces = button.dataset.pieceChoice!; });
+      button.addEventListener('pointerleave', () => { pieceBoard.dataset.pieces = chosenPieces; });
+      button.addEventListener('click', () => {
+        chosenPieces = pieceBoard.dataset.pieces = button.dataset.pieceChoice!;
+        document.dispatchEvent(new CustomEvent('prepcove:set-pieces', { detail: { pieces: chosenPieces } }));
+        content.querySelectorAll('[data-piece-choice]').forEach((item) => { item.classList.toggle('selected', item === button); item.setAttribute('aria-checked', String(item === button)); });
+      });
+    });
+  }
+}
+
 document.addEventListener('click', (event) => {
   const routeLink = (event.target as HTMLElement).closest<HTMLAnchorElement>('[data-route]');
   if (routeLink && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -465,8 +504,10 @@ document.addEventListener('drop', (event) => {
 window.addEventListener('popstate', () => void renderRoute());
 
 document.querySelectorAll('[data-import]').forEach((button) => button.addEventListener('click', () => openQuickStart()));
+$('global-settings').addEventListener('click', () => navigate('settings'));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
+$('workspace-settings').addEventListener('click', () => navigate('settings'));
 libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLibrarySearch));
 libraryFilter.addEventListener('input', () => void renderLibrary());
 librarySort.addEventListener('change', () => {
@@ -488,6 +529,7 @@ $('empty-trash').addEventListener('click', async () => {
   $('deleted-toggle').setAttribute('aria-expanded', 'false');
   await renderLibrary();
 });
+document.querySelectorAll<HTMLElement>('.settings-nav button').forEach((button) => button.addEventListener('click', () => void renderSettings(button.dataset.settings as SettingsSection)));
 
 document.addEventListener('prepcove:collection', (event) => {
   const detail = (event as CustomEvent<{ id: string; name: string }>).detail;
@@ -506,6 +548,10 @@ document.addEventListener('prepcove:saved', (event) => {
   globalSave.textContent = 'Saved on this device';
 });
 document.addEventListener('prepcove:save-error', () => { globalSave.textContent = workspaceSave.textContent = 'Could not save'; });
+
+document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); navigate('settings'); }
+});
 
 $('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
 void renderRoute();

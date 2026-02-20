@@ -52,6 +52,15 @@ body.product-page.chapters-open { overflow: auto; }
 .site-nav a:hover, .site-nav a.active { color: var(--ink); background: var(--paper-2); }
 .site-account-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .site-account-actions .btn { min-height: 40px; padding: 0 18px; }
+.global-settings {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--quiet);
+}
+.global-settings:hover { background: var(--paper-2); color: var(--ink); }
 .btn.quiet { border-color: transparent; background: transparent; }
 .save-state { color: var(--quiet); font-size: var(--t2); font-weight: 500; white-space: nowrap; }
 
@@ -323,6 +332,19 @@ body.product-page.chapters-open { overflow: auto; }
 .deleted-row small { color: var(--quiet); }
 .btn.subtle.danger { background: transparent; border-color: transparent; }
 
+.settings-layout { margin-top: 54px; display: grid; grid-template-columns: 210px minmax(0,700px); gap: 72px; }
+.settings-nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.settings-nav button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--pill);
+  color: var(--quiet);
+  text-align: left;
+  font-size: var(--t2);
+  font-weight: 600;
+}
+.settings-nav button:hover, .settings-nav button.active { color: var(--ink); background: var(--paper-2); }
+
 .workspace-view { height: 100dvh; overflow: hidden; background: var(--paper-2); }
 #workspace-header {
   height: 58px;
@@ -368,6 +390,8 @@ body.product-page.chapters-open { overflow: auto; }
   white-space: nowrap;
 }
 #workspace-header .save-state { margin-left: auto; }
+#workspace-settings { width: 36px; height: 36px; border-radius: 50%; }
+#workspace-settings:hover { background: var(--paper-2); }
 #workspace-view #app { height: calc(100dvh - 58px); }
 
 .collection-card { position: relative; }
@@ -434,6 +458,9 @@ body.product-page.chapters-open { overflow: auto; }
   .collection-grid { grid-template-columns: 1fr; }
   .deleted-row { align-items: start; flex-wrap: wrap; }
   .deleted-row > span { width: 100%; flex-basis: 100%; }
+  .settings-layout { margin-top: 34px; grid-template-columns: minmax(0, 1fr); gap: 25px; }
+  .settings-nav { flex-direction: row; overflow-x: auto; }
+  .settings-nav button { flex: none; }
   #workspace-header { height: 52px; padding: 0 10px; gap: 9px; }
   #workspace-header .brand { padding-right: 9px; }
   #workspace-library, .workspace-library b { display: none; }
