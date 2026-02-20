@@ -454,6 +454,11 @@ async function renderSettings(section: SettingsSection): Promise<void> {
   document.querySelectorAll('.settings-nav button').forEach((button) => button.classList.toggle('active', (button as HTMLElement).dataset.settings === section));
   const content = $('settings-content');
   if (section === 'appearance') {
+    content.querySelectorAll<HTMLElement>('[data-theme-choice]').forEach((button) => button.addEventListener('click', () => {
+      const value = button.dataset.themeChoice!;
+      document.dispatchEvent(new CustomEvent('prepcove:set-theme', { detail: { theme: value } }));
+      content.querySelectorAll('.theme-card').forEach((card) => card.classList.remove('selected')); button.classList.add('selected');
+    }));
     content.querySelector<HTMLButtonElement>('[data-look-more]')?.addEventListener('click', (event) => {
       const toggle = event.currentTarget as HTMLButtonElement;
       const extra = $('look-more');
