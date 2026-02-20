@@ -8,6 +8,16 @@
   <meta name="theme-color" content="#f5f7f6">
   <link rel="icon" href="/prepcove-mark.svg" type="image/svg+xml">
   <title>PrepCove</title>
+  <script>
+    try {
+      var t = localStorage.getItem('pgnreader-theme');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      var l = localStorage.getItem('prepcove-look');
+      if (l && l !== 'pebble') document.documentElement.dataset.look = l;
+      var pc = localStorage.getItem('prepcove-pieces');
+      if (pc) document.documentElement.dataset.pieces = pc;
+    } catch {}
+  </script>
 </head>
 <body>
   <header id="site-header" class="site-chrome">
