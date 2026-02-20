@@ -43,7 +43,8 @@ const el = {
   groupDock: $('group-dock'),
   chapScroll: $('chapters-scroll'), chapContent: $('chapters-content'),
   chapToggle: $('chapters-toggle'), chapClose: $('chapters-close'),
-  boardWrap: $('board-wrap'), board: $('board'), flip: $('flip'), evalBar: $('eval-bar'), evalWhite: $('eval-white'), evalValue: $('eval-value'),
+  boardWrap: $('board-wrap'), board: $('board'), flip: $('flip'), themeToggle: $('theme-toggle'),
+  evalBar: $('eval-bar'), evalWhite: $('eval-white'), evalValue: $('eval-value'),
   forks: $('forks'),
   movesTab: $('moves-tab'), explorerTab: $('explorer-tab'), engineTab: $('engine-tab'), trainTab: $('train-tab'),
   movesView: $('moves-view'), explorerView: $('explorer-view'), engineView: $('engine-view'), trainView: $('training-panel'),
@@ -238,6 +239,41 @@ const PATHS = {
 
 const icon = (name: keyof typeof PATHS): string =>
   `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${PATHS[name]}</svg>`;
+
+type Theme = 'system' | 'light' | 'dark';
+const THEME_KEY = 'pgnreader-theme';
+const THEME_ICON: Record<Theme, keyof typeof PATHS> = { system: 'auto', light: 'sun', dark: 'moon' };
+
+const readTheme = (): Theme => {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  } catch { return 'system'; }
+};
+
+let theme: Theme = readTheme();
+
+function applyTheme(next: Theme): void {
+  theme = next;
+  if (next === 'system') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = next;
+  try {
+    if (next === 'system') localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, next);
+  } catch {}
+  el.themeToggle.innerHTML = icon(THEME_ICON[next]);
+  el.themeToggle.title = `Theme: ${next}`;
+}
+
+const THEME_ORDER: Theme[] = ['system', 'light', 'dark'];
+el.themeToggle.addEventListener('click', () => {
+  applyTheme(THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length]);
+});
+applyTheme(theme);
+document.addEventListener('prepcove:set-theme', (event) => {
+  const next = (event as CustomEvent<{ theme?: Theme }>).detail?.theme;
+  if (next === 'system' || next === 'light' || next === 'dark') applyTheme(next);
+});
 
 let modalReturnFocus: HTMLElement | null = null;
 
