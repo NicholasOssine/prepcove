@@ -344,6 +344,7 @@ body.product-page.chapters-open { overflow: auto; }
   font-weight: 600;
 }
 .settings-nav button:hover, .settings-nav button.active { color: var(--ink); background: var(--paper-2); }
+.setting-sub { margin: 30px 0 12px; font-size: var(--t3); font-weight: 600; }
 .theme-card {
   padding: 9px 9px 13px;
   display: grid;

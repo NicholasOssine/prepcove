@@ -450,6 +450,25 @@ async function renderLibrary(): Promise<void> {
   }));
 }
 
+const PIECE_SETS = [
+  ['cburnett', 'Cburnett', 'The Lichess default.'],
+  ['merida', 'Merida', 'Classic, like a printed book.'],
+  ['staunty', 'Staunty', 'Soft and shaded.'],
+  ['mpchess', 'MPChess', 'Crisp, thin outlines.'],
+] as const;
+
+const PICKER_POSITION = 'rnbqk2r/1p2bppp/p2p1n2/4p3/4P3/1NN5/PPP1BPPP/R1BQK2R';
+const ROLE: Record<string, string> = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+function piecePicker(): string {
+  const saved = document.documentElement.dataset.pieces ?? 'cburnett';
+  const squares = PICKER_POSITION.split('/').flatMap((rank, r) => [...rank.replace(/\d/g, (n) => '.'.repeat(+n))].map((c, f) =>
+    `<span class="${(r + f) % 2 ? 'dark' : 'light'}">${c === '.' ? '' : `<piece class="${ROLE[c.toLowerCase()]} ${c === c.toLowerCase() ? 'black' : 'white'}"></piece>`}</span>`)).join('');
+  return `<h3 class="setting-sub">Pieces</h3><div class="piece-picker">
+    <div class="cg-wrap piece-board" data-pieces="${saved}" aria-hidden="true">${squares}</div>
+    <div class="piece-list" role="radiogroup" aria-label="Pieces">${PIECE_SETS.map(([id, name]) =>
+      `<button class="piece-item${saved === id ? ' selected' : ''}" data-piece-choice="${id}" role="radio" aria-checked="${saved === id}"><span class="cg-wrap piece-icon" data-pieces="${id}" aria-hidden="true"><piece class="knight white"></piece></span><strong>${name}</strong><span class="piece-radio" aria-hidden="true"></span></button>`).join('')}</div></div>`;
+}
+
 async function renderSettings(section: SettingsSection): Promise<void> {
   document.querySelectorAll('.settings-nav button').forEach((button) => button.classList.toggle('active', (button as HTMLElement).dataset.settings === section));
   const content = $('settings-content');

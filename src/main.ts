@@ -271,6 +271,14 @@ el.themeToggle.addEventListener('click', () => {
   applyTheme(THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length]);
 });
 applyTheme(theme);
+const PIECES_KEY = 'prepcove-pieces';
+function applyPieces(next: string | null): void {
+  const set = next && ['merida', 'staunty', 'mpchess'].includes(next) ? next : null;
+  if (set) document.documentElement.dataset.pieces = set; else delete document.documentElement.dataset.pieces;
+  try { if (set) localStorage.setItem(PIECES_KEY, set); else localStorage.removeItem(PIECES_KEY); } catch {}
+}
+try { applyPieces(localStorage.getItem(PIECES_KEY)); } catch {}
+document.addEventListener('prepcove:set-pieces', (event) => applyPieces((event as CustomEvent<{ pieces?: string }>).detail?.pieces ?? null));
 document.addEventListener('prepcove:set-theme', (event) => {
   const next = (event as CustomEvent<{ theme?: Theme }>).detail?.theme;
   if (next === 'system' || next === 'light' || next === 'dark') applyTheme(next);
