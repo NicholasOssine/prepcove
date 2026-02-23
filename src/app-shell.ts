@@ -3,6 +3,7 @@ import './shell.css';
 import { parseGame, scanGames } from './parser.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
+import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { lichessLanding } from './lichess.js';
@@ -502,7 +503,7 @@ async function renderSettings(section: SettingsSection): Promise<void> {
         content.querySelectorAll('[data-piece-choice]').forEach((item) => { item.classList.toggle('selected', item === button); item.setAttribute('aria-checked', String(item === button)); });
       });
     });
-  }
+  } else if (section === 'sound') renderSoundSettings(content);
 }
 
 document.addEventListener('click', (event) => {
