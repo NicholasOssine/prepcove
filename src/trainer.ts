@@ -32,3 +32,16 @@ export function* trainingCards(tree: GameTree, title: string, side: TrainingSide
     }
   }
 }
+
+export interface Review { due: number; interval: number }
+export const reviewKey = 'prepcove-training-reviews';
+
+export function trainingReviews(): Record<string, Review> {
+  try { return JSON.parse(localStorage.getItem(reviewKey) ?? '{}') ?? {}; }
+  catch { return {}; }
+}
+
+export function scheduleReview(previous: Review | undefined, remembered: boolean, now = Date.now()): Review {
+  const interval = remembered ? Math.min(120, previous?.interval ? Math.ceil(previous.interval * 2) : 1) : 0;
+  return { interval, due: now + (remembered ? interval * 86_400_000 : 600_000) };
+}
