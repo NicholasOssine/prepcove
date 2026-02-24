@@ -625,6 +625,23 @@ body.product-page.chapters-open { overflow: auto; }
 .quick-paste[hidden] { display: none; }
 .quick-start-dialog .sharing-actions { justify-content: flex-end; }
 
+#training-panel {
+  padding: 18px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  overflow: auto;
+}
+#training-panel .btn { justify-self: start; }
+#training-panel h2 { font-size: 21px; letter-spacing: -.03em; }
+#training-panel p { color: var(--quiet); }
+.training-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.training-promotions { display: flex; flex-wrap: wrap; gap: 6px; }
+.training-workspace #app { --side: 0px; }
+.training-workspace #moves-pane > :not(#training-panel), .training-workspace :is(#chapters-pane, #chapters-toggle, #flip, #forks, #eval-bar, #train-collection) {
+  display: none;
+}
+
 .home-view { overflow: hidden; }
 .hero {
   width: min(var(--site-width), calc(100% - 48px));
