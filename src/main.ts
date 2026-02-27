@@ -26,7 +26,6 @@ import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
 import { moveSound, warmSounds } from './sounds.js';
-import { reviewKey, scheduleReview, trainingCards, trainingReviews, type TrainingCard, type TrainingSide } from './trainer.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -356,215 +355,12 @@ new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
 
 function onBoardMove(from: Key, to: Key): void {
-  if (training) { tryTrainingMove(from, to); return; }
   if (!nav || !tree) return render();
   const f = parseSquare(from), t = parseSquare(to);
   if (f === undefined || t === undefined) return render();
   const piece = nav.position.board.get(f);
   const promotion = piece?.role === 'pawn' && (t < 8 || t >= 56) ? 'queen' as const : undefined;
   playMove(f, t, promotion);
-}
-
-interface TrainingSession {
-  cards: Generator<TrainingCard>;
-  reviews: ReturnType<typeof trainingReviews>;
-  seen: Set<string>;
-  retry: TrainingCard[];
-  card?: TrainingCard;
-  side: TrainingSide;
-  orientation: TrainingSide;
-  dueOnly: boolean;
-  retrying: boolean;
-  busy: boolean;
-  answered: boolean;
-  done: number;
-  mistakes: number;
-  total: number;
-  limit: number;
-}
-
-let training: TrainingSession | null = null;
-
-function openTraining(): void {
-  if (!chapters.length) { toast('Import a PGN or create an entry to train.'); return; }
-  const form = mk('form', 'form-grid') as HTMLFormElement;
-  const select = (options: [string, string][]) => {
-    const input = mk('select') as HTMLSelectElement;
-    for (const [value, label] of options) input.add(new Option(label, value));
-    return input;
-  };
-  const scopes: [string, string][] = [['all', 'Entire collection']];
-  if (current) scopes.unshift(['entry', 'Current entry']);
-  if (current?.group) scopes.splice(1, 0, ['group', current.group]);
-  if (current?.sourceId) scopes.splice(1, 0, ['file', 'Entries backed by this PGN']);
-  const scope = select(scopes);
-  const side = select([['white', 'White'], ['black', 'Black']]);
-  side.value = board.state.orientation;
-  const mode = select([['review', 'Due and new positions'], ['practice', 'Practice all positions']]);
-  const length = select([['20', '20 positions'], ['50', '50 positions'], ['all', 'Entire selection']]);
-  const start = actionButton('Start training', 'primary');
-  start.type = 'submit';
-  form.append(mk('p', 'dialog-text', 'Recall the prepared moves on the board. Positions from main lines and variations can both appear.'),
-    field('Train', scope), field('Side', side), field('Mode', mode), field('Session length', length), start);
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const selection = scope.value === 'entry' && current ? [current]
-      : scope.value === 'group' ? chapters.filter((chapter) => chapter.group === current?.group)
-      : scope.value === 'file' ? chapters.filter((chapter) => chapter.sourceId === current?.sourceId)
-      : [...chapters];
-    const trainingSide = side.value === 'black' ? 'black' : 'white';
-    function* cards(): Generator<TrainingCard> {
-      for (const chapter of selection) {
-        const tree = chapter.tree ?? parseGame(chapter.source!, chapter.entry!).tree;
-        yield* trainingCards(tree, chapter.title, trainingSide, (node) => parseComment(rawNoteFor(tree, node)));
-      }
-    }
-    closeModal();
-    training = {
-      cards: cards(), reviews: trainingReviews(), seen: new Set(), retry: [],
-      side: trainingSide, orientation: board.state.orientation, dueOnly: mode.value === 'review',
-      retrying: false, busy: false, answered: false, done: 0, mistakes: 0, total: 0,
-      limit: length.value === 'all' ? Infinity : Number(length.value),
-    };
-    window.clearTimeout(engineTimer);
-    window.clearTimeout(explorerTimer);
-    explorerRequest?.abort();
-    localEngine.stop();
-    document.body.classList.add('training-workspace');
-    el.trainView.hidden = false;
-    void nextTrainingCard();
-  });
-  openModal('Train repertoire', form);
-}
-
-function stopTraining(): void {
-  if (!training) return;
-  const orientation = training.orientation;
-  training = null;
-  el.trainView.hidden = true;
-  document.body.classList.remove('training-workspace');
-  board.set({ orientation });
-  if (nav && tree) render();
-  else clearViewer();
-}
-
-$('train-collection').addEventListener('click', openTraining);
-
-function drawTrainingCard(card: TrainingCard, session: TrainingSession): void {
-  board.set({
-    orientation: session.side, fen: makeFen(card.position.toSetup()), turnColor: card.position.turn,
-    check: card.position.isCheck() ? card.position.turn : false,
-    lastMove: card.lastMove ? chessgroundMove(card.lastMove) as Key[] : [],
-    movable: { color: session.answered ? undefined : session.side, dests: session.answered ? new Map() : chessgroundDests(card.position) },
-  });
-  board.setAutoShapes([]);
-}
-
-function trainingHeader(title: string, text: string): void {
-  const finish = actionButton('End session');
-  finish.addEventListener('click', stopTraining);
-  el.trainView.replaceChildren(mk('h2', '', title), mk('p', '', text), finish);
-}
-
-async function nextTrainingCard(): Promise<void> {
-  const session = training;
-  if (!session || session.busy) return;
-  session.busy = true;
-  session.card = undefined;
-  trainingHeader('Training', 'Finding the next position…');
-  try {
-    let card: TrainingCard | undefined;
-    if (!session.retrying) {
-      for (let i = 0; session.done < session.limit; i++) {
-        const item = session.cards.next();
-        if (item.done) break;
-        if (i % 100 === 99) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          if (training !== session) return;
-        }
-        if (session.seen.has(item.value.key)) continue;
-        session.seen.add(item.value.key);
-        if (session.dueOnly && (session.reviews[item.value.key]?.due ?? 0) > Date.now()) continue;
-        card = item.value;
-        break;
-      }
-    }
-    if (!card) {
-      session.retrying = true;
-      card = session.retry.shift();
-    }
-    if (!card) {
-      trainingHeader('Session complete', session.done
-        ? `${session.done} positions practiced. ${session.mistakes} queued for a retry during this session.`
-        : 'No positions matched. Try the other side or Practice all positions.');
-      board.set({ movable: { color: undefined, dests: new Map() } });
-      return;
-    }
-    session.card = card;
-    session.answered = false;
-    session.total++;
-    drawTrainingCard(card, session);
-    trainingHeader(session.retrying ? 'Retry a missed position' : 'Find your prepared move',
-      `${card.title} · ${session.side === 'white' ? 'White' : 'Black'} to move · Prompt ${session.total}`);
-    const reveal = actionButton('Show answer');
-    reveal.addEventListener('click', () => finishTrainingCard());
-    el.trainView.append(reveal);
-  } catch {
-    trainingHeader('Training stopped', 'This entry could not be read. You can return to the viewer and try another selection.');
-  } finally { session.busy = false; }
-}
-
-function tryTrainingMove(from: Key, to: Key): void {
-  const session = training;
-  const card = session?.card;
-  if (!session || !card || session.answered) return;
-  const matching = card.replies.filter((reply) => {
-    const move = parseUci(reply.uci);
-    return move && chessgroundMove(move).join('') === from + to;
-  });
-  if (matching.some((reply) => reply.uci.length === 5)) {
-    drawTrainingCard(card, session);
-    board.set({ movable: { color: undefined, dests: new Map() } });
-    const form = mk('div', 'training-promotions');
-    const names = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
-    for (const [suffix, label] of Object.entries(names)) {
-      const choice = actionButton(label);
-      choice.addEventListener('click', () => finishTrainingCard(matching.find((reply) => reply.uci.endsWith(suffix))));
-      form.append(choice);
-    }
-    el.trainView.querySelector('.training-promotions')?.remove();
-    el.trainView.append(form);
-    form.querySelector('button')?.focus();
-    return;
-  }
-  finishTrainingCard(matching[0]);
-}
-
-function finishTrainingCard(correct?: TrainingCard['replies'][number]): void {
-  const session = training;
-  const card = session?.card;
-  if (!session || !card || session.answered) return;
-  session.answered = true;
-  if (!session.retrying) {
-    session.done++;
-    if (!correct) { session.retry.push(card); session.mistakes++; }
-    session.reviews[card.key] = scheduleReview(session.reviews[card.key], Boolean(correct));
-    try { localStorage.setItem(reviewKey, JSON.stringify(session.reviews)); }
-    catch { toast('Training progress could not be saved on this device.'); }
-  }
-  const answer = correct ?? card.replies[0];
-  const move = parseUci(answer.uci);
-  const position = card.position.clone();
-  if (move && position.isLegal(move)) position.play(move);
-  board.set({ fen: makeFen(position.toSetup()), turnColor: position.turn,
-    lastMove: move ? chessgroundMove(move) as Key[] : [], movable: { color: undefined, dests: new Map() } });
-  trainingHeader(correct ? 'Correct' : 'Prepared move', card.replies.map((reply) => reply.san).join(' or '));
-  const note = answer.note();
-  if (note) el.trainView.append(mk('p', 'training-note', note));
-  const next = actionButton('Next position', 'primary');
-  next.addEventListener('click', () => void nextTrainingCard());
-  el.trainView.append(next);
-  next.focus({ preventScroll: true });
 }
 
 interface PlayMoveOptions { recordUndo?: boolean; finalize?: boolean }
@@ -3371,7 +3167,6 @@ async function loadExplorer(): Promise<void> {
 let sounded: { tree: GameTree; node: number } | null = null;
 
 function render(): void {
-  if (training) return;
   if (!nav || !tree) return;
   const node = nav.node;
   const pos = nav.position;
