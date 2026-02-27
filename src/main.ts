@@ -26,7 +26,7 @@ import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
 import { moveSound, warmSounds } from './sounds.js';
-import { trainingCards, trainingReviews, type TrainingCard, type TrainingSide } from './trainer.js';
+import { reviewKey, scheduleReview, trainingCards, trainingReviews, type TrainingCard, type TrainingSide } from './trainer.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -356,6 +356,7 @@ new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
 
 function onBoardMove(from: Key, to: Key): void {
+  if (training) { tryTrainingMove(from, to); return; }
   if (!nav || !tree) return render();
   const f = parseSquare(from), t = parseSquare(to);
   if (f === undefined || t === undefined) return render();
@@ -505,9 +506,65 @@ async function nextTrainingCard(): Promise<void> {
     drawTrainingCard(card, session);
     trainingHeader(session.retrying ? 'Retry a missed position' : 'Find your prepared move',
       `${card.title} · ${session.side === 'white' ? 'White' : 'Black'} to move · Prompt ${session.total}`);
+    const reveal = actionButton('Show answer');
+    reveal.addEventListener('click', () => finishTrainingCard());
+    el.trainView.append(reveal);
   } catch {
     trainingHeader('Training stopped', 'This entry could not be read. You can return to the viewer and try another selection.');
   } finally { session.busy = false; }
+}
+
+function tryTrainingMove(from: Key, to: Key): void {
+  const session = training;
+  const card = session?.card;
+  if (!session || !card || session.answered) return;
+  const matching = card.replies.filter((reply) => {
+    const move = parseUci(reply.uci);
+    return move && chessgroundMove(move).join('') === from + to;
+  });
+  if (matching.some((reply) => reply.uci.length === 5)) {
+    drawTrainingCard(card, session);
+    board.set({ movable: { color: undefined, dests: new Map() } });
+    const form = mk('div', 'training-promotions');
+    const names = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
+    for (const [suffix, label] of Object.entries(names)) {
+      const choice = actionButton(label);
+      choice.addEventListener('click', () => finishTrainingCard(matching.find((reply) => reply.uci.endsWith(suffix))));
+      form.append(choice);
+    }
+    el.trainView.querySelector('.training-promotions')?.remove();
+    el.trainView.append(form);
+    form.querySelector('button')?.focus();
+    return;
+  }
+  finishTrainingCard(matching[0]);
+}
+
+function finishTrainingCard(correct?: TrainingCard['replies'][number]): void {
+  const session = training;
+  const card = session?.card;
+  if (!session || !card || session.answered) return;
+  session.answered = true;
+  if (!session.retrying) {
+    session.done++;
+    if (!correct) { session.retry.push(card); session.mistakes++; }
+    session.reviews[card.key] = scheduleReview(session.reviews[card.key], Boolean(correct));
+    try { localStorage.setItem(reviewKey, JSON.stringify(session.reviews)); }
+    catch { toast('Training progress could not be saved on this device.'); }
+  }
+  const answer = correct ?? card.replies[0];
+  const move = parseUci(answer.uci);
+  const position = card.position.clone();
+  if (move && position.isLegal(move)) position.play(move);
+  board.set({ fen: makeFen(position.toSetup()), turnColor: position.turn,
+    lastMove: move ? chessgroundMove(move) as Key[] : [], movable: { color: undefined, dests: new Map() } });
+  trainingHeader(correct ? 'Correct' : 'Prepared move', card.replies.map((reply) => reply.san).join(' or '));
+  const note = answer.note();
+  if (note) el.trainView.append(mk('p', 'training-note', note));
+  const next = actionButton('Next position', 'primary');
+  next.addEventListener('click', () => void nextTrainingCard());
+  el.trainView.append(next);
+  next.focus({ preventScroll: true });
 }
 
 interface PlayMoveOptions { recordUndo?: boolean; finalize?: boolean }
