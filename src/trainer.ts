@@ -43,6 +43,15 @@ export function* trainingCards(tree: GameTree, title: string, side: TrainingSide
   }
 }
 
+export interface Review {}
+
+const HOUR = 1 / 24;
+export const LEVELS = [4 * HOUR, 1, 3, 7, 14, 30, 90, 180];
+
+export function scheduleReview(previous: Review | undefined, now = Date.now()): Review {
+  return {};
+}
+
 export function matchingReplies(card: TrainingCard, from: number, to: number): TrainingReply[] {
   const played = normalizeMove(card.position, { from, to }) as NormalMove;
   return card.replies.filter((reply) => {
