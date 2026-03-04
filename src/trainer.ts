@@ -43,13 +43,14 @@ export function* trainingCards(tree: GameTree, title: string, side: TrainingSide
   }
 }
 
-export interface Review {}
+export interface Review { due: number; interval: number }
 
 const HOUR = 1 / 24;
 export const LEVELS = [4 * HOUR, 1, 3, 7, 14, 30, 90, 180];
 
 export function scheduleReview(previous: Review | undefined, now = Date.now()): Review {
-  return {};
+  const interval = LEVELS.find((days) => days > (previous?.interval ?? 0) + 1e-6) ?? LEVELS.at(-1)!;
+  return { interval, due: now + interval * 86_400_000 };
 }
 
 export function matchingReplies(card: TrainingCard, from: number, to: number): TrainingReply[] {
@@ -67,3 +68,8 @@ export function moveSquares(position: Chess, uci: string): { from: number; to: n
   const rank = move.from - squareFile(move.from);
   return { from: move.from, to: rank + (move.to > move.from ? 6 : 2) };
 }
+
+export type TrainingMode = 'learn' | 'review' | 'practice';
+
+export const matchesMode = (mode: TrainingMode, review: Review | undefined, now = Date.now()): boolean =>
+  mode === 'practice' || (mode === 'learn' ? !review : Boolean(review && review.due <= now));
