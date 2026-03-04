@@ -1,4 +1,5 @@
 import { normalizeMove, type Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseUci, squareFile } from 'chessops/util';
 import { applyNode, isNullMove, nodeMove, rootPosition } from './position.js';
@@ -7,12 +8,17 @@ import type { Annotation } from './parser.js';
 
 export type TrainingSide = 'white' | 'black';
 export type TrainingReply = {
+  node: number;
   uci: string;
+  continuation: () => { position: Chess; move?: ReturnType<typeof nodeMove>; card?: TrainingCard };
 };
 export interface TrainingCard {
+  key: string;
   position: Chess;
   replies: TrainingReply[];
+  path: () => Question[];
 }
+export interface Question { card: TrainingCard; reply: TrainingReply }
 
 function makeCard(tree: GameTree, title: string, position: Chess, node: number, note: (node: number) => Annotation, before?: Chess): TrainingCard | undefined {
   const replies: TrainingReply[] = [];
@@ -20,12 +26,32 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
     if (isNullMove(tree, child)) continue;
     const played = child;
     replies.push({
+      node: played,
       uci: makeUci(nodeMove(tree, played)),
+      continuation: () => {
+        const after = applyNode(tree, played, position);
+        const opponent = tree.childrenOf(played).find((next) => !isNullMove(tree, next));
+        if (opponent === undefined) return { position: after };
+        const next = applyNode(tree, opponent, after);
+        return { position: next, move: nodeMove(tree, opponent), card: makeCard(tree, title, next, opponent, note, after) };
+      },
     });
   }
   if (!replies.length) return;
+  const key = makeFen(position.toSetup()).split(' ').slice(0, 4).join(' ') + '|' + replies.map((reply) => reply.uci).sort().join(',');
   return {
-    position, replies,
+    key, position, replies, path: () => {
+      const nodes = tree.pathTo(node), out: Question[] = [];
+      let at = rootPosition(tree.startFen), earlier: Chess | undefined;
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const card = at.turn === position.turn ? makeCard(tree, title, at, nodes[i], note, earlier) : undefined;
+        const reply = card?.replies.find((candidate) => candidate.node === nodes[i + 1]);
+        if (card && reply) out.push({ card, reply });
+        earlier = at;
+        at = applyNode(tree, nodes[i + 1], at);
+      }
+      return out;
+    },
   };
 }
 
@@ -73,3 +99,53 @@ export type TrainingMode = 'learn' | 'review' | 'practice';
 
 export const matchesMode = (mode: TrainingMode, review: Review | undefined, now = Date.now()): boolean =>
   mode === 'practice' || (mode === 'learn' ? !review : Boolean(review && review.due <= now));
+
+interface RunOptions {
+  cards: Iterator<TrainingCard>;
+  reviews: Map<string, Review>;
+  mode: TrainingMode;
+  breathe?: () => Promise<void>;
+}
+
+interface Item extends Question {}
+
+export class TrainingRun {
+  readonly mode: TrainingMode;
+  private readonly seen = new Set<string>();
+
+  constructor(private readonly options: RunOptions) {
+    this.mode = options.mode;
+  }
+
+  private item(card: TrainingCard, reply: TrainingReply, counts: boolean): Item {
+    return { card, reply };
+  }
+
+  private line(first: TrainingCard): Item[] {
+    const questions = this.mode === 'review' ? first.path() : [];
+    for (let card: TrainingCard | undefined = first; card; card = card.replies[0].continuation().card) {
+      questions.push({ card, reply: card.replies[0] });
+    }
+    const items: Item[] = [];
+    for (const { card, reply } of questions) {
+      const due = this.accepts(card);
+      if (!due && (this.mode !== 'review' || this.seen.has(card.key) || !this.options.reviews.has(card.key))) continue;
+      this.seen.add(card.key);
+      items.push(this.item(card, reply, due));
+    }
+    return items;
+  }
+
+  private accepts(card: TrainingCard): boolean {
+    return !this.seen.has(card.key) && matchesMode(this.mode, this.options.reviews.get(card.key));
+  }
+
+  private async search(): Promise<TrainingCard | undefined> {
+    for (let i = 1; ; i++) {
+      const item = this.options.cards.next();
+      if (item.done) return undefined;
+      if (this.accepts(item.value)) return item.value;
+      if (i % 100 === 0) await this.options.breathe?.();
+    }
+  }
+}
