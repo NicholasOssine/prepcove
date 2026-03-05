@@ -105,20 +105,96 @@ interface RunOptions {
   reviews: Map<string, Review>;
   mode: TrainingMode;
   breathe?: () => Promise<void>;
+  save?: (key: string, review: Review) => void;
 }
 
-interface Item extends Question {}
+export const REPS = 3;
+export const MOST_ASKED = 8;
+
+export type Step =
+  | (Question & { kind: 'study'; missed: boolean })
+  | (Question & { kind: 'quiz'; rep: number; of: number; again: boolean })
+  | { kind: 'line'; moves: number; missed: Question[] };
+export type Outcome = 'right' | 'wrong' | 'skip' | 'next' | 'repeat';
+
+interface Item extends Question {
+  fresh: boolean;
+  counts: boolean;
+  need: number;
+  streak: number;
+  asked: number;
+  missed: boolean;
+  seen: boolean;
+  done: boolean;
+}
 
 export class TrainingRun {
   readonly mode: TrainingMode;
+  readonly missed = new Map<string, TrainingCard>();
+  settled = 0;
+  skipped = 0;
   private readonly seen = new Set<string>();
+  private readonly script: AsyncGenerator<Step, void, Outcome>;
 
   constructor(private readonly options: RunOptions) {
     this.mode = options.mode;
+    this.script = this.play();
+  }
+
+  async next(outcome: Outcome = 'next'): Promise<Step | undefined> {
+    const step = await this.script.next(outcome);
+    return step.done ? undefined : step.value;
+  }
+
+  private async *play(): AsyncGenerator<Step, void, Outcome> {
+    for (let first = await this.search(); first; first = await this.search()) {
+      let items = this.line(first);
+      for (;;) {
+        if (!(yield* this.drill(items))) {
+          this.skipped += items.filter((item) => item.counts && !item.done).length;
+          break;
+        }
+        const outcome: Outcome = yield {
+          kind: 'line', moves: items.filter((item) => item.counts).length, missed: items.filter((item) => item.missed),
+        };
+        if (outcome !== 'repeat') break;
+        items = items.map(({ card, reply }) => this.item(card, reply, false));
+      }
+    }
+  }
+
+  private async *drill(items: Item[]): AsyncGenerator<Step, boolean, Outcome> {
+    while (items.some((item) => !item.done)) {
+      for (const item of items) {
+        if (item.done) continue;
+        const { card, reply } = item;
+        if (item.fresh && !item.seen) {
+          if ((yield { kind: 'study', card, reply, missed: false }) === 'skip') return false;
+          item.seen = true;
+        }
+        const left = Math.min(item.need - item.streak, MOST_ASKED - item.asked);
+        const outcome: Outcome = yield { kind: 'quiz', card, reply, rep: item.need - left + 1, of: item.need, again: item.seen };
+        if (outcome === 'skip') return false;
+        item.seen = true;
+        item.asked++;
+        if (outcome === 'right') item.streak++;
+        else {
+          item.streak = 0;
+          item.need = REPS;
+          item.missed = true;
+          this.missed.set(card.key, card);
+          if (this.options.reviews.has(card.key)) this.save(card, scheduleReview(undefined));
+          if ((yield { kind: 'study', card, reply, missed: true }) === 'skip') return false;
+        }
+        if (item.streak >= item.need || item.asked >= MOST_ASKED) this.finish(item);
+      }
+    }
+    return true;
   }
 
   private item(card: TrainingCard, reply: TrainingReply, counts: boolean): Item {
-    return { card, reply };
+    const fresh = this.mode === 'learn' && !this.options.reviews.has(card.key);
+    return { card, reply, fresh, counts, need: fresh ? REPS : 1, streak: 0, asked: 0, missed: false, seen: false, done: false };
   }
 
   private line(first: TrainingCard): Item[] {
@@ -147,5 +223,20 @@ export class TrainingRun {
       if (this.accepts(item.value)) return item.value;
       if (i % 100 === 0) await this.options.breathe?.();
     }
+  }
+
+  private finish(item: Item): void {
+    item.done = true;
+    if (item.counts) this.settled++;
+    const previous = this.options.reviews.get(item.card.key);
+    if (!previous && !item.streak) return;
+    if (item.missed) { this.save(item.card, scheduleReview(undefined)); return; }
+    if (previous && previous.due > Date.now()) return;
+    this.save(item.card, scheduleReview(previous));
+  }
+
+  private save(card: TrainingCard, review: Review): void {
+    this.options.reviews.set(card.key, review);
+    this.options.save?.(card.key, review);
   }
 }
