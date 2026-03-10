@@ -2,7 +2,7 @@ import { normalizeMove, type Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { NormalMove } from 'chessops/types';
 import { makeUci, parseUci, squareFile } from 'chessops/util';
-import { applyNode, isNullMove, nodeMove, rootPosition } from './position.js';
+import { applyNode, isNullMove, nodeMove, rootPosition, sanOf } from './position.js';
 import { NONE, type GameTree } from './store.js';
 import type { Annotation } from './parser.js';
 
@@ -10,6 +10,7 @@ export type TrainingSide = 'white' | 'black';
 export type TrainingReply = {
   node: number;
   uci: string;
+  san: string;
   continuation: () => { position: Chess; move?: ReturnType<typeof nodeMove>; card?: TrainingCard };
 };
 export interface TrainingCard {
@@ -28,6 +29,7 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
     replies.push({
       node: played,
       uci: makeUci(nodeMove(tree, played)),
+      san: sanOf(tree, played, position),
       continuation: () => {
         const after = applyNode(tree, played, position);
         const opponent = tree.childrenOf(played).find((next) => !isNullMove(tree, next));
