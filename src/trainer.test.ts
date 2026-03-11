@@ -50,6 +50,8 @@ describe('repertoire training', () => {
 
 describe('a training session', () => {
   const line = '[Event "Test"]\n\n1. e4 e5 (1... c5 2. Nf3) 2. Nf3 Nc6 *';
+  const long = '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 *';
+  const one = '[Event "Test"]\n\n1. e4 *';
   const run = (mode: TrainingMode, reviews = new Map<string, Review>(), pgn = line) =>
     new TrainingRun({ cards: cards(pgn, 'white')[Symbol.iterator](), reviews, mode });
   const say = (step: Step) => step.kind === 'line' ? `line ${step.moves}`
@@ -64,6 +66,8 @@ describe('a training session', () => {
     }
     return log;
   }
+  const learned = (pgn: string, due: number[]) =>
+    new Map(cards(pgn, 'white').map((card, i): [string, Review] => [card.key, { due: due[i] ?? 0, interval: 30 }]));
   const intervals = (reviews: Map<string, Review>) => [...reviews.values()].map((review) => review.interval);
 
   it('shows each new move, asks for it at once, then asks the whole line twice more', async () => {
@@ -76,5 +80,40 @@ describe('a training session', () => {
     ]);
     expect(session.settled).toBe(3);
     expect(intervals(reviews).every((interval) => interval === LEVELS[0])).toBe(true);
+  });
+
+  it('goes on after a miss, then brings the move back until it is right three times running', async () => {
+    const reviews = learned(long, []);
+    const session = run('review', reviews, long);
+    expect(await play(session, ['right', 'wrong', 'right', 'right', 'wrong'])).toEqual([
+      'quiz e4 1/1', 'quiz Nf3 1/1', 'study Nf3', 'quiz Bb5 1/1',
+      'quiz Nf3 1/3', 'quiz Nf3 2/3', 'study Nf3',
+      'quiz Nf3 1/3', 'quiz Nf3 2/3', 'quiz Nf3 3/3', 'line 3',
+    ]);
+    expect(intervals(reviews)).toEqual([90, LEVELS[0], 90]);
+    expect([...session.missed.values()].map((card) => card.replies[0].san)).toEqual(['Nf3']);
+    expect(session.settled).toBe(3);
+  });
+
+  it('repeats a run of missed moves together, in order', async () => {
+    expect(await play(run('practice', new Map(), long), ['right', 'wrong', 'wrong'])).toEqual([
+      'quiz e4 1/1', 'quiz Nf3 1/1', 'study Nf3', 'quiz Bb5 1/1', 'study Bb5',
+      'quiz Nf3 1/3', 'quiz Bb5 1/3', 'quiz Nf3 2/3', 'quiz Bb5 2/3', 'quiz Nf3 3/3', 'quiz Bb5 3/3', 'line 3',
+    ]);
+  });
+
+  it('starts the count again when a new move is missed on a later round', async () => {
+    expect(await play(run('learn', new Map(), one), ['right', 'right', 'wrong'])).toEqual([
+      'study e4', 'quiz e4 1/3', 'quiz e4 2/3', 'quiz e4 3/3', 'study e4',
+      'quiz e4 1/3', 'quiz e4 2/3', 'quiz e4 3/3', 'line 1',
+    ]);
+  });
+
+  it('gives up on a move after eight tries and leaves it unlearned', async () => {
+    const reviews = new Map<string, Review>();
+    const log = await play(run('learn', reviews, one), Array<Outcome>(20).fill('wrong'));
+    expect(log.filter((step) => step.startsWith('quiz'))).toHaveLength(8);
+    expect(log.at(-1)).toBe('line 1');
+    expect(reviews.size).toBe(0);
   });
 });
