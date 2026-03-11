@@ -1,15 +1,26 @@
 import type { Api } from 'chessground/api';
 import { makeSquare } from 'chessops/util';
 
-import { moveSquares, type Question, type Review } from './trainer.js';
+import { treeOf, type Chapter } from './library.js';
+import { parseGame, type Annotation } from './parser.js';
+import type { GameTree } from './store.js';
+import {
+  moveSquares, trainingCards, type Question, type Review, type TrainingCard, type TrainingSide,
+} from './trainer.js';
 
 interface Deps {
   board: Api;
   panel: HTMLElement;
   strip: HTMLElement;
+  chapters: () => Chapter[];
+  current: () => Chapter | null;
+  selected: () => Chapter[];
+  side: (chapter: Chapter) => TrainingSide;
+  note: (tree: GameTree, node: number) => Annotation;
 }
 
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
+interface Scope {}
 interface Session {}
 
 export function createTrainer(deps: Deps) {
@@ -21,6 +32,27 @@ export function createTrainer(deps: Deps) {
   let summary: HTMLElement | null = null;
   let asking: (Question & { hinted: boolean }) | null = null;
   let reviews: Map<string, Review> | null = null;
+  const owner = new WeakMap<GameTree, Chapter>();
+
+  function scopes(): Scope[] {
+    const all = deps.chapters(), current = deps.current(), picked = deps.selected();
+    const out: Scope[] = [];
+    if (picked.length > 1) out.push({});
+    if (current) out.push({});
+    if (current?.group) out.push({});
+    const file = current?.sourceId ? all.filter((c) => c.sourceId === current.sourceId) : [];
+    if (file.length > 1 && file.length < all.length) out.push({});
+    if (all.length > 1) out.push({});
+    return out;
+  }
+
+  function* cardsIn(entries: Chapter[]): Generator<TrainingCard> {
+    for (const chapter of entries) {
+      const tree = chapter.tree ?? (chapter.source && chapter.entry ? parseGame(chapter.source, chapter.entry).tree : treeOf(chapter));
+      owner.set(tree, chapter);
+      yield* trainingCards(tree, chapter.title, deps.side(chapter), (node) => deps.note(tree, node));
+    }
+  }
 
   function help(): void {
     const s = session;

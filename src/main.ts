@@ -367,6 +367,13 @@ function onBoardMove(from: Key, to: Key): void {
 
 const trainer = createTrainer({
   board, panel: el.trainView, strip: $('train-strip'),
+  chapters: () => chapters, current: () => current, selected: () => pickedChapters(),
+  side: (chapter) => sideOf(chapter),
+  note: (t, node) => {
+    const annotation = parseComment(rawNoteFor(t, node));
+    annotation.prose = stripVendorMarkup(annotation.prose);
+    return annotation;
+  },
 });
 
 export function stopTraining(): void { trainer.stop(); }
