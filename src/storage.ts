@@ -166,6 +166,28 @@ export async function markWorkspaceOpened(id: string): Promise<void> {
   } finally { db.close(); }
 }
 
+export async function loadTrainingReviews(): Promise<Map<string, { due: number; interval: number }>> {
+  const db = await database();
+  try {
+    const tx = db.transaction(REVIEWS, 'readonly');
+    const store = tx.objectStore(REVIEWS);
+    const [keys, rows] = await Promise.all([
+      request<IDBValidKey[]>(store.getAllKeys()),
+      request<{ due: number; interval: number }[]>(store.getAll()),
+    ]);
+    return new Map(keys.map((key, index) => [String(key), rows[index]]));
+  } finally { db.close(); }
+}
+
+export async function storeTrainingReview(key: string, review: { due: number; interval: number }): Promise<void> {
+  const db = await database();
+  try {
+    const tx = db.transaction(REVIEWS, 'readwrite');
+    tx.objectStore(REVIEWS).put(review, key);
+    await done(tx);
+  } finally { db.close(); }
+}
+
 export async function removeWorkspace(id: string): Promise<void> {
   const db = await database();
   const tx = db.transaction(WORKSPACES, 'readwrite');
