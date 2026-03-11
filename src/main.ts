@@ -31,7 +31,7 @@ import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
   getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, markWorkspaceOpened,
-  storeSource, storeWorkspace, type StoredChapter, type StoredWorkspace,
+  loadTrainingReviews, storeSource, storeWorkspace, type StoredChapter, type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -374,6 +374,7 @@ const trainer = createTrainer({
     annotation.prose = stripVendorMarkup(annotation.prose);
     return annotation;
   },
+  loadReviews: loadTrainingReviews, toast,
 });
 
 export function stopTraining(): void { trainer.stop(); }

@@ -17,17 +17,27 @@ interface Deps {
   selected: () => Chapter[];
   side: (chapter: Chapter) => TrainingSide;
   note: (tree: GameTree, node: number) => Annotation;
+  loadReviews: () => Promise<Map<string, Review>>;
+  toast: (message: string) => void;
 }
 
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
-interface Scope {}
+interface Scope { id: ScopeId; label: string; entries: Chapter[] }
 interface Session {}
+
+const mk = (tag: string, cls = '', text?: string): HTMLElement => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
 
 export function createTrainer(deps: Deps) {
   const { board, panel, strip } = deps;
   let visible = false;
   let held = false;
   let session: Session | null = null;
+  let turn = 0;
   let scopeId: ScopeId = 'entry';
   let summary: HTMLElement | null = null;
   let asking: (Question & { hinted: boolean }) | null = null;
@@ -37,12 +47,12 @@ export function createTrainer(deps: Deps) {
   function scopes(): Scope[] {
     const all = deps.chapters(), current = deps.current(), picked = deps.selected();
     const out: Scope[] = [];
-    if (picked.length > 1) out.push({});
-    if (current) out.push({});
-    if (current?.group) out.push({});
+    if (picked.length > 1) out.push({ id: 'selected', label: `Selected (${picked.length})`, entries: picked });
+    if (current) out.push({ id: 'entry', label: 'This entry', entries: [current] });
+    if (current?.group) out.push({ id: 'group', label: current.group, entries: all.filter((c) => c.group === current.group) });
     const file = current?.sourceId ? all.filter((c) => c.sourceId === current.sourceId) : [];
-    if (file.length > 1 && file.length < all.length) out.push({});
-    if (all.length > 1) out.push({});
+    if (file.length > 1 && file.length < all.length) out.push({ id: 'file', label: 'This PGN', entries: file });
+    if (all.length > 1) out.push({ id: 'all', label: 'Collection', entries: all });
     return out;
   }
 
@@ -52,6 +62,67 @@ export function createTrainer(deps: Deps) {
       owner.set(tree, chapter);
       yield* trainingCards(tree, chapter.title, deps.side(chapter), (node) => deps.note(tree, node));
     }
+  }
+
+  function segmented(label: string, options: [string, string][], chosen: string, pick: (value: string) => void): HTMLElement {
+    const group = mk('div', 'train-segment');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', label);
+    for (const [value, text] of options) {
+      const option = mk('button', '', text) as HTMLButtonElement;
+      option.type = 'button';
+      option.title = text;
+      option.setAttribute('aria-pressed', String(value === chosen));
+      option.addEventListener('click', () => pick(value));
+      group.append(option);
+    }
+    return group;
+  }
+
+  async function setup(): Promise<void> {
+    const mine = ++turn;
+    const available = scopes();
+    const scope = available.find((s) => s.id === scopeId) ?? available[0];
+    if (!scope) {
+      panel.replaceChildren(mk('p', 'train-empty', 'Add an entry to train its moves.'));
+      return;
+    }
+    const sides = new Set(scope.entries.map(deps.side));
+    const body = mk('div', 'train-body');
+    if (summary) body.append(summary);
+    if (available.length > 1) body.append(segmented('What to train', available.map((s) => [s.id, s.label]), scope.id, (id) => {
+      scopeId = id as ScopeId; summary = null; void setup();
+    }));
+    const playing = mk('p', 'train-side', sides.size > 1 ? 'You play each entry from its own side' : `You play ${sides.has('white') ? 'White' : 'Black'}`);
+    body.append(playing);
+
+    let counted = false;
+    const choices = ([
+      ['learn', 'Learn', 'See each new move, then play it'],
+      ['review', 'Review', 'Moves due again'],
+      ['practice', 'Practice', 'Every move from memory'],
+    ] as const).map(([mode, name, about]) => {
+      const choice = mk('button', 'train-choice') as HTMLButtonElement;
+      choice.type = 'button';
+      const text = mk('span');
+      text.append(mk('strong', '', name), mk('small', '', about));
+      const number = mk('b', '', '…');
+      choice.append(text, number);
+      choice.disabled = true;
+      return { mode, choice, number };
+    });
+    const list = mk('div', 'train-choices');
+    list.append(...choices.map(({ choice }) => choice));
+    const empty = mk('p', 'train-empty');
+    body.append(list, empty);
+    panel.replaceChildren(body);
+
+    reviews ??= await deps.loadReviews().catch(() => {
+      deps.toast('Saved review dates could not be loaded.');
+      return new Map<string, Review>();
+    });
+    if (mine !== turn) return;
+    counted = true;
   }
 
   function help(): void {
@@ -69,10 +140,10 @@ export function createTrainer(deps: Deps) {
     get holding(): boolean { return held; },
     open(scope?: ScopeId): void {
       visible = true;
-      if (scope) { scopeId = scope; summary = null; return; }
+      if (scope) { scopeId = scope; summary = null; void setup(); return; }
       if (held) return;
     },
-    refresh(): void { if (visible && !held) { summary = null; } },
+    refresh(): void { if (visible && !held) { summary = null; void setup(); } },
     close(): void {
       visible = false;
     },
