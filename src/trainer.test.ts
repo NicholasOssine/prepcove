@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseComment, parseGame, scanGames } from './parser.js';
+import { parseSquare } from 'chessops/util';
 import {
-  LEVELS, scheduleReview, TrainingRun, trainingCards, type Outcome, type Review, type Step,
-  type TrainingMode,
+  LEVELS, moveSquares, matchingReplies, scheduleReview, TrainingRun, trainingCards,
+  type Outcome, type Review, type Step, type TrainingMode,
 } from './trainer.js';
 
 function cards(pgn: string, side: 'white' | 'black') {
@@ -52,6 +53,7 @@ describe('a training session', () => {
   const line = '[Event "Test"]\n\n1. e4 e5 (1... c5 2. Nf3) 2. Nf3 Nc6 *';
   const long = '[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 *';
   const one = '[Event "Test"]\n\n1. e4 *';
+  const later = Date.now() + 9e9;
   const run = (mode: TrainingMode, reviews = new Map<string, Review>(), pgn = line) =>
     new TrainingRun({ cards: cards(pgn, 'white')[Symbol.iterator](), reviews, mode });
   const say = (step: Step) => step.kind === 'line' ? `line ${step.moves}`
@@ -115,5 +117,55 @@ describe('a training session', () => {
     expect(log.filter((step) => step.startsWith('quiz'))).toHaveLength(8);
     expect(log.at(-1)).toBe('line 1');
     expect(reviews.size).toBe(0);
+  });
+
+  it('reviews the whole line around a due move without moving the dates of the rest', async () => {
+    const reviews = learned(long, [later, 0, later]);
+    const session = run('review', reviews, long);
+    expect(await play(session)).toEqual(['quiz e4 1/1', 'quiz Nf3 1/1', 'quiz Bb5 1/1', 'line 1']);
+    expect(intervals(reviews)).toEqual([30, 90, 30]);
+    expect(session.settled).toBe(1);
+
+    const slipped = learned(long, [later, 0, later]);
+    await play(run('review', slipped, long), ['wrong']);
+    expect(intervals(slipped)).toEqual([LEVELS[0], 90, 30]);
+  });
+
+  it('reaches a due move through the branch it is in, and leaves unlearned moves out', async () => {
+    const branch = '[Event "Test"]\n\n1. e4 (1. d4 d5 2. c4 e6 3. Nc3) e5 *';
+    const all = cards(branch, 'white');
+    const reviews = new Map<string, Review>([[all[0].key, { due: later, interval: 30 }], [all[1].key, { due: 0, interval: 1 }]]);
+    expect(await play(run('review', reviews, branch))).toEqual(['quiz d4 1/1', 'quiz c4 1/1', 'line 1']);
+  });
+
+  it('can go through a finished line once more without changing any date', async () => {
+    const reviews = new Map<string, Review>();
+    const session = run('learn', reviews, one);
+    expect(await play(session, [], 1)).toEqual([
+      'study e4', 'quiz e4 1/3', 'quiz e4 2/3', 'quiz e4 3/3', 'line 1', 'quiz e4 1/1', 'line 0',
+    ]);
+    expect(intervals(reviews)).toEqual([LEVELS[0]]);
+    expect(session.settled).toBe(1);
+  });
+
+  it('never touches learned positions when learning, or any when skipping', async () => {
+    const [first] = cards(line, 'white');
+    const known = { due: later, interval: 30 };
+    const reviews = new Map([[first.key, known]]);
+    await play(run('learn', reviews));
+    expect(reviews.get(first.key)).toBe(known);
+    const untouched = new Map<string, Review>();
+    const session = run('learn', untouched);
+    expect(await play(session, ['skip', 'skip'])).toEqual(['study e4', 'quiz e4 1/3', 'study Nf3', 'quiz Nf3 1/3']);
+    expect(untouched.size).toBe(0);
+    expect(session.skipped).toBe(3);
+  });
+
+  it('accepts a castle dragged either way and knows where the king lands', () => {
+    const castle = cards('[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O *', 'white').at(-1)!;
+    const [e1, g1, h1] = ['e1', 'g1', 'h1'].map((key) => parseSquare(key)!);
+    expect(matchingReplies(castle, e1, g1)).toHaveLength(1);
+    expect(matchingReplies(castle, e1, h1)).toHaveLength(1);
+    expect(moveSquares(castle.position, castle.replies[0].uci)).toEqual({ from: e1, to: g1 });
   });
 });
