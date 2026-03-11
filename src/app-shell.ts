@@ -1,5 +1,6 @@
 import './shell.css';
 
+import { stopTraining } from './main.js';
 import { parseGame, scanGames } from './parser.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
@@ -78,6 +79,7 @@ function navigate(next: Route, id?: string, replace = false): void {
 }
 
 async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promise<void> {
+  stopTraining();
   const fromShared = route === 'shared' || document.body.classList.contains('shared-workspace');
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('.sharing-dialog[open]')) dialog.close();
   if (next !== 'login' && next !== 'signup') afterAuth = null;

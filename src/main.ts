@@ -25,6 +25,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
+import { createTrainer } from './training-view.js';
 import { moveSound, warmSounds } from './sounds.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
@@ -355,6 +356,7 @@ new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
 
 function onBoardMove(from: Key, to: Key): void {
+  if (trainer.holding) { return; }
   if (!nav || !tree) return render();
   const f = parseSquare(from), t = parseSquare(to);
   if (f === undefined || t === undefined) return render();
@@ -362,6 +364,12 @@ function onBoardMove(from: Key, to: Key): void {
   const promotion = piece?.role === 'pawn' && (t < 8 || t >= 56) ? 'queen' as const : undefined;
   playMove(f, t, promotion);
 }
+
+const trainer = createTrainer({
+  board, panel: el.trainView, strip: $('train-strip'),
+});
+
+export function stopTraining(): void { trainer.stop(); }
 
 interface PlayMoveOptions { recordUndo?: boolean; finalize?: boolean }
 
@@ -1857,6 +1865,7 @@ function clearViewer(): void {
   render();
   setEmpty(true);
   faceSide();
+  trainer.refresh();
 }
 
 function openNewChapter(): void {
@@ -2183,6 +2192,7 @@ function deleteCollectionDialog(): void {
 }
 
 async function switchCollection(id: string, saveCurrent = true): Promise<void> {
+  stopTraining();
   if (saveCurrent) await persistWorkspace();
   window.clearTimeout(persistTimer);
   undoStack.length = 0;
@@ -2649,6 +2659,7 @@ function openChapter(c: Chapter): void {
   faceSide();
   el.moveScroll.scrollTop = 0;
   render();
+  trainer.refresh();
   const bad = tree.parseErrors.length;
   if (bad) toast(`${bad} move${bad === 1 ? '' : 's'} could not be read`);
 }
@@ -2899,6 +2910,7 @@ function setPositionPane(pane: PositionPane): void {
   el.engineTab.setAttribute('aria-selected', String(pane === 'engine'));
   el.trainView.hidden = pane !== 'train';
   el.trainTab.setAttribute('aria-selected', String(pane === 'train'));
+  if (pane === 'train') trainer.open(); else trainer.close();
   if (pane === 'explorer') scheduleExplorer();
   if (pane === 'engine') scheduleEngine(true);
 }
@@ -2906,6 +2918,7 @@ function setPositionPane(pane: PositionPane): void {
 el.movesTab.addEventListener('click', () => setPositionPane('moves'));
 el.explorerTab.addEventListener('click', () => setPositionPane('explorer'));
 el.engineTab.addEventListener('click', () => setPositionPane('engine'));
+el.trainTab.addEventListener('click', () => setPositionPane('train'));
 document.addEventListener('prepcove:set-pane', (event) => {
   const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
   if (pane) setPositionPane(pane);
@@ -3167,6 +3180,7 @@ async function loadExplorer(): Promise<void> {
 let sounded: { tree: GameTree; node: number } | null = null;
 
 function render(): void {
+  if (trainer.holding) return;
   if (!nav || !tree) return;
   const node = nav.node;
   const pos = nav.position;
@@ -3290,7 +3304,7 @@ function inheritedSide(chapter: Chapter): Side {
 const sideOf = (chapter: Chapter): Side => chapter.side ?? inheritedSide(chapter);
 
 function faceSide(): void {
-  if (current && !glanced && board.state.orientation !== sideOf(current)) flipBoard();
+  if (current && !glanced && !trainer.holding && board.state.orientation !== sideOf(current)) flipBoard();
 }
 
 function setSide(entries: Chapter[] | null, side: Side): void {
@@ -3305,6 +3319,7 @@ function setSide(entries: Chapter[] | null, side: Side): void {
   }
   glanced = false;
   faceSide();
+  trainer.refresh();
   schedulePersist();
 }
 
@@ -3321,7 +3336,8 @@ el.flip.addEventListener('click', glance);
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.defaultPrevented || t.closest('.sharing-dialog') || ($('workspace-view').hidden)) return;
-  if (el.modal.hidden && el.menu.hidden) {
+  if (trainer.holding && el.modal.hidden && el.menu.hidden) {
+    if (!t.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) trainer.key(e);
     return;
   }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
