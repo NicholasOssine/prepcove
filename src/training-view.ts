@@ -5,7 +5,7 @@ import { treeOf, type Chapter } from './library.js';
 import { parseGame, type Annotation } from './parser.js';
 import type { GameTree } from './store.js';
 import {
-  moveSquares, trainingCards, type Question, type Review, type TrainingCard, type TrainingSide,
+  matchesMode, moveSquares, trainingCards, type Question, type Review, type TrainingCard, type TrainingSide,
 } from './trainer.js';
 
 interface Deps {
@@ -31,6 +31,12 @@ const mk = (tag: string, cls = '', text?: string): HTMLElement => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+function whenDue(due: number): string {
+  const hours = Math.max(1, Math.round((due - Date.now()) / 3_600_000));
+  return hours < 24 ? `in ${hours} ${hours === 1 ? 'hour' : 'hours'}` : hours < 36 ? 'tomorrow' : `in ${Math.round(hours / 24)} days`;
+}
 
 export function createTrainer(deps: Deps) {
   const { board, panel, strip } = deps;
@@ -96,7 +102,9 @@ export function createTrainer(deps: Deps) {
     const playing = mk('p', 'train-side', sides.size > 1 ? 'You play each entry from its own side' : `You play ${sides.has('white') ? 'White' : 'Black'}`);
     body.append(playing);
 
+    const counts = { review: 0, learn: 0, practice: 0 };
     let counted = false;
+    let nextDue = Infinity;
     const choices = ([
       ['learn', 'Learn', 'See each new move, then play it'],
       ['review', 'Review', 'Moves due again'],
@@ -117,12 +125,43 @@ export function createTrainer(deps: Deps) {
     body.append(list, empty);
     panel.replaceChildren(body);
 
+    const paint = () => {
+      const lead = (['review', 'learn', 'practice'] as const).map((mode) => choices.find((c) => c.mode === mode)!).find(({ mode }) => counts[mode]);
+      for (const { mode, choice, number } of choices) {
+        number.textContent = counts[mode] ? `${counts[mode].toLocaleString()}${counted ? '' : '+'}` : counted ? '0' : '…';
+        choice.disabled = !counts[mode];
+        choice.classList.toggle('lead', counted && !session && choice === lead?.choice);
+      }
+      empty.textContent = counted && !counts.practice ? 'No moves to train here.'
+        : counted && !counts.learn && !counts.review ? `All learned. Next review ${whenDue(nextDue)}.` : '';
+    };
     reviews ??= await deps.loadReviews().catch(() => {
       deps.toast('Saved review dates could not be loaded.');
       return new Map<string, Review>();
     });
     if (mine !== turn) return;
+    const seen = new Set<string>();
+    let slice = performance.now();
+    try {
+      for (const card of cardsIn(scope.entries)) {
+        if (!seen.has(card.key)) {
+          seen.add(card.key);
+          counts.practice++;
+          const review = reviews.get(card.key);
+          if (matchesMode('learn', review)) counts.learn++;
+          else if (matchesMode('review', review)) counts.review++;
+          else if (review) nextDue = Math.min(nextDue, review.due);
+        }
+        if (performance.now() - slice > 12) {
+          paint();
+          await pause(0);
+          if (mine !== turn) return;
+          slice = performance.now();
+        }
+      }
+    } catch { deps.toast('One entry could not be read for training.'); }
     counted = true;
+    paint();
   }
 
   function help(): void {
