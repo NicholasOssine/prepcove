@@ -5,7 +5,8 @@ import { treeOf, type Chapter } from './library.js';
 import { parseGame, type Annotation } from './parser.js';
 import type { GameTree } from './store.js';
 import {
-  matchesMode, moveSquares, trainingCards, type Question, type Review, type TrainingCard, type TrainingSide,
+  matchesMode, moveSquares, trainingCards, type Question, type Review, type Step, type TrainingCard,
+  type TrainingMode, type TrainingSide,
 } from './trainer.js';
 
 interface Deps {
@@ -17,13 +18,18 @@ interface Deps {
   selected: () => Chapter[];
   side: (chapter: Chapter) => TrainingSide;
   note: (tree: GameTree, node: number) => Annotation;
+  orient: (side: TrainingSide) => void;
   loadReviews: () => Promise<Map<string, Review>>;
   toast: (message: string) => void;
+  hold: (held: boolean) => void;
 }
 
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
 interface Scope { id: ScopeId; label: string; entries: Chapter[] }
-interface Session {}
+interface Session {
+  step?: Step;
+  pending?: Promise<void>;
+}
 
 const mk = (tag: string, cls = '', text?: string): HTMLElement => {
   const e = document.createElement(tag);
@@ -45,8 +51,12 @@ export function createTrainer(deps: Deps) {
   let session: Session | null = null;
   let turn = 0;
   let scopeId: ScopeId = 'entry';
+  let restoreSide: TrainingSide = 'white';
   let summary: HTMLElement | null = null;
+  let proceed: (() => void) | null = null;
   let asking: (Question & { hinted: boolean }) | null = null;
+  let introduced = new WeakSet<GameTree>();
+  let clock = 0;
   let reviews: Map<string, Review> | null = null;
   const owner = new WeakMap<GameTree, Chapter>();
 
@@ -117,6 +127,9 @@ export function createTrainer(deps: Deps) {
       const number = mk('b', '', '…');
       choice.append(text, number);
       choice.disabled = true;
+      choice.addEventListener('click', () => {
+        void start(cardsIn(scope.entries), mode, counted ? counts[mode] : Infinity);
+      });
       return { mode, choice, number };
     });
     const list = mk('div', 'train-choices');
@@ -164,6 +177,44 @@ export function createTrainer(deps: Deps) {
     paint();
   }
 
+  async function start(cards: Iterator<TrainingCard>, mode: TrainingMode, total: number): Promise<void> {
+    summary = null;
+    introduced = new WeakSet();
+    session = {};
+    await take();
+  }
+
+  async function take(): Promise<void> {
+    const s = session;
+    if (!s) return;
+    const mine = ++turn;
+    held = true;
+    restoreSide = board.state.orientation;
+    deps.hold(true);
+    strip.hidden = false;
+    if (s.pending) await s.pending;
+    if (mine !== turn) return;
+  }
+
+  function release(): void {
+    turn++;
+    settle();
+    if (!held) return;
+    held = false;
+    strip.hidden = true;
+    strip.replaceChildren();
+    board.set({ highlight: { custom: new Map() } });
+    board.setAutoShapes([]);
+    deps.orient(restoreSide);
+    deps.hold(false);
+  }
+
+  function settle(): void {
+    window.clearInterval(clock);
+    proceed = null;
+    asking = null;
+  }
+
   function help(): void {
     const s = session;
     if (!s || !asking) return;
@@ -175,21 +226,34 @@ export function createTrainer(deps: Deps) {
     if (button) button.textContent = 'I don’t know';
   }
 
+  const cardOf = (s: Session | null): TrainingCard | undefined => s?.step && s.step.kind !== 'line' ? s.step.card : undefined;
+
+  function leave(): void {
+    session = null;
+    release();
+    if (visible) void setup();
+  }
+
   return {
     get holding(): boolean { return held; },
     open(scope?: ScopeId): void {
       visible = true;
-      if (scope) { scopeId = scope; summary = null; void setup(); return; }
+      if (scope) { scopeId = scope; summary = null; release(); void setup(); return; }
       if (held) return;
+      const card = cardOf(session);
+      if (card && owner.get(card.tree) === deps.current()) void take();
+      else void setup();
     },
     refresh(): void { if (visible && !held) { summary = null; void setup(); } },
     close(): void {
       visible = false;
+      release();
     },
-    stop(): void { session = null; summary = null; reviews = null; },
+    yield: release,
+    stop(): void { session = null; summary = null; reviews = null; release(); },
     key(event: KeyboardEvent): void {
       const onButton = (event.target as HTMLElement).closest('button, a, label');
-      if (event.key === 'Escape') { event.preventDefault(); }
+      if (event.key === 'Escape') { event.preventDefault(); leave(); }
       else if ([' ', 'Enter', 'ArrowRight', 'n'].includes(event.key)) {
         if (onButton && [' ', 'Enter'].includes(event.key)) return;
         event.preventDefault();

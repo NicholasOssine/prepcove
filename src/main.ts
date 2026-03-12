@@ -374,7 +374,20 @@ const trainer = createTrainer({
     annotation.prose = stripVendorMarkup(annotation.prose);
     return annotation;
   },
-  loadReviews: loadTrainingReviews, toast,
+  orient: (side) => { if (board.state.orientation !== side) flipBoard(); },
+  loadReviews: loadTrainingReviews, toast, hold: (held) => {
+    document.body.classList.toggle('training-workspace', held);
+    if (held) {
+      closeCommentComposer(false);
+      window.clearTimeout(engineTimer);
+      window.clearTimeout(explorerTimer);
+      explorerRequest?.abort();
+      localEngine.stop();
+    } else {
+      showEntryIdentity(current);
+      render();
+    }
+  },
 });
 
 export function stopTraining(): void { trainer.stop(); }
@@ -1863,6 +1876,7 @@ function confirmDelete(): void {
 }
 
 function clearViewer(): void {
+  trainer.yield();
   closeCommentComposer(false);
   current = null; annotationCache.clear(); revealedPath.clear();
   tree = new GameTree();
@@ -2653,6 +2667,7 @@ function showEntryIdentity(c: Chapter | null): void {
 }
 
 function openChapter(c: Chapter): void {
+  trainer.yield();
   closeCommentComposer(false);
   current = c;
   tree = treeOf(c);
@@ -3316,6 +3331,7 @@ function faceSide(): void {
 }
 
 function setSide(entries: Chapter[] | null, side: Side): void {
+  trainer.yield();
   if (entries) {
     for (const chapter of entries) {
       chapter.side = undefined;
