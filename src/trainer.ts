@@ -16,8 +16,11 @@ export type TrainingReply = {
 export interface TrainingCard {
   key: string;
   position: Chess;
+  beforeOpponentMove?: Chess;
+  lastMove?: ReturnType<typeof nodeMove>;
   replies: TrainingReply[];
   tree: GameTree;
+  node: number;
   path: () => Question[];
 }
 export interface Question { card: TrainingCard; reply: TrainingReply }
@@ -42,8 +45,10 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
   }
   if (!replies.length) return;
   const key = makeFen(position.toSetup()).split(' ').slice(0, 4).join(' ') + '|' + replies.map((reply) => reply.uci).sort().join(',');
+  const lastMove = node && !isNullMove(tree, node) ? nodeMove(tree, node) : undefined;
   return {
-    key, position, replies, tree, path: () => {
+    key, position, replies, lastMove, beforeOpponentMove: lastMove ? before : undefined,
+    tree, node, path: () => {
       const nodes = tree.pathTo(node), out: Question[] = [];
       let at = rootPosition(tree.startFen), earlier: Chess | undefined;
       for (let i = 0; i < nodes.length - 1; i++) {

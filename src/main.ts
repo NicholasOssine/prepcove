@@ -31,7 +31,8 @@ import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
   getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, markWorkspaceOpened,
-  loadTrainingReviews, storeSource, storeWorkspace, type StoredChapter, type StoredWorkspace,
+  loadTrainingReviews, storeTrainingReview, storeSource, storeWorkspace, type StoredChapter,
+  type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -369,13 +370,15 @@ const trainer = createTrainer({
   board, panel: el.trainView, strip: $('train-strip'),
   chapters: () => chapters, current: () => current, selected: () => pickedChapters(),
   side: (chapter) => sideOf(chapter),
+  sound: moveSound,
   note: (t, node) => {
     const annotation = parseComment(rawNoteFor(t, node));
     annotation.prose = stripVendorMarkup(annotation.prose);
     return annotation;
   },
   orient: (side) => { if (board.state.orientation !== side) flipBoard(); },
-  loadReviews: loadTrainingReviews, toast, hold: (held) => {
+  loadReviews: loadTrainingReviews, saveReview: storeTrainingReview,
+  toast, hold: (held) => {
     document.body.classList.toggle('training-workspace', held);
     if (held) {
       closeCommentComposer(false);

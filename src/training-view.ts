@@ -1,12 +1,17 @@
 import type { Api } from 'chessground/api';
-import { makeSquare } from 'chessops/util';
+import type { Key } from 'chessground/types';
+import type { Chess } from 'chessops/chess';
+import type { NormalMove } from 'chessops/types';
+import { makeFen } from 'chessops/fen';
+import { makeSquare, makeUci, parseUci } from 'chessops/util';
 
 import { treeOf, type Chapter } from './library.js';
 import { parseGame, type Annotation } from './parser.js';
+import { applyNode, isNullMove, nodeMove, rootPosition } from './position.js';
 import type { GameTree } from './store.js';
 import {
-  matchesMode, moveSquares, trainingCards, type Question, type Review, type Step, type TrainingCard,
-  type TrainingMode, type TrainingSide,
+  matchesMode, moveSquares, TrainingRun, trainingCards, type Outcome, type Question, type Review, type Step,
+  type TrainingCard, type TrainingMode, type TrainingReply, type TrainingSide,
 } from './trainer.js';
 
 interface Deps {
@@ -17,9 +22,11 @@ interface Deps {
   current: () => Chapter | null;
   selected: () => Chapter[];
   side: (chapter: Chapter) => TrainingSide;
+  sound: (before: Chess, move: NormalMove) => void;
   note: (tree: GameTree, node: number) => Annotation;
   orient: (side: TrainingSide) => void;
   loadReviews: () => Promise<Map<string, Review>>;
+  saveReview: (key: string, review: Review) => Promise<void>;
   toast: (message: string) => void;
   hold: (held: boolean) => void;
 }
@@ -27,6 +34,7 @@ interface Deps {
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
 interface Scope { id: ScopeId; label: string; entries: Chapter[] }
 interface Session {
+  run: TrainingRun;
   step?: Step;
   pending?: Promise<void>;
 }
@@ -38,6 +46,8 @@ const mk = (tag: string, cls = '', text?: string): HTMLElement => {
   return e;
 };
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const placement = (position: Chess): string => makeFen(position.toSetup()).split(' ')[0];
 
 function whenDue(due: number): string {
   const hours = Math.max(1, Math.round((due - Date.now()) / 3_600_000));
@@ -180,7 +190,13 @@ export function createTrainer(deps: Deps) {
   async function start(cards: Iterator<TrainingCard>, mode: TrainingMode, total: number): Promise<void> {
     summary = null;
     introduced = new WeakSet();
-    session = {};
+    session = {
+      run: new TrainingRun({
+        cards, mode, reviews: reviews ?? new Map<string, Review>(), breathe: () => pause(0),
+        save: (key, review) => void deps.saveReview(key, review)
+          .catch(() => deps.toast('Training progress could not be saved on this device.')),
+      }),
+    };
     await take();
   }
 
@@ -213,6 +229,71 @@ export function createTrainer(deps: Deps) {
     window.clearInterval(clock);
     proceed = null;
     asking = null;
+  }
+
+  async function advance(s: Session, outcome: Outcome): Promise<void> {
+    const mine = ++turn;
+    settle();
+    s.step = undefined;
+    s.pending = s.run.next(outcome).then((step) => { s.step = step; }, () => {
+      deps.toast('This entry could not be read for training.');
+    }).finally(() => { s.pending = undefined; });
+    await s.pending;
+    if (session !== s || mine !== turn) return;
+  }
+
+  function place(position: Chess, lastMove: Key[] = []): void {
+    board.set({
+      fen: makeFen(position.toSetup()), turnColor: position.turn, lastMove,
+      check: position.isCheck() ? position.turn : false, highlight: { custom: new Map() },
+      movable: { color: undefined, dests: new Map() },
+    });
+  }
+
+  async function leadIn(card: TrainingCard, mine: number): Promise<void> {
+    const nodes = card.tree.pathTo(card.node).slice(1, -1);
+    const positions = [rootPosition(card.tree.startFen)];
+    for (const node of nodes) positions.push(applyNode(card.tree, node, positions.at(-1)!));
+    let from = positions.map(placement).lastIndexOf(board.getFen());
+    if (from < 0 || calm()) {
+      from = calm() ? positions.length - 1 : 0;
+    }
+    const beat = Math.min(220, 1600 / Math.max(1, nodes.length - from));
+    for (let i = from; i < nodes.length; i++) {
+      await pause(beat);
+      if (mine !== turn) return;
+      const squares = isNullMove(card.tree, nodes[i]) ? null : moveSquares(positions[i], makeUci(nodeMove(card.tree, nodes[i])));
+      place(positions[i + 1], squares ? [makeSquare(squares.from), makeSquare(squares.to)] : []);
+    }
+    await pause(300);
+  }
+
+  async function arrive({ card, reply }: Question, again: boolean, mine: number): Promise<boolean> {
+    board.setAutoShapes([]);
+    const before = card.beforeOpponentMove;
+    const shown = board.getFen();
+    if (!before) {
+      if (again && shown !== placement(card.position)) place(card.position);
+      return mine === turn;
+    }
+    if (shown !== placement(before) && (again || shown !== placement(card.position))) {
+      if (!again) await leadIn(card, mine);
+      else {
+        if (shown === placement(afterReply(card, reply))) place(before);
+        await pause(450);
+      }
+      if (mine !== turn) return false;
+    }
+    if (board.getFen() !== placement(card.position)) {
+      if (card.lastMove) deps.sound(before, card.lastMove);
+    }
+    return true;
+  }
+
+  function afterReply(card: TrainingCard, reply: TrainingReply): Chess {
+    const after = card.position.clone();
+    after.play(parseUci(reply.uci)!);
+    return after;
   }
 
   function help(): void {
