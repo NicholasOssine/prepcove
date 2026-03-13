@@ -250,6 +250,18 @@ export function createTrainer(deps: Deps) {
     });
   }
 
+  function cut(position: Chess): void {
+    board.set({ animation: { enabled: false } });
+    place(position);
+    board.set({ animation: { enabled: true } });
+  }
+
+  const lastMoveOf = (card: TrainingCard): Key[] => {
+    if (!card.lastMove || !card.beforeOpponentMove) return [];
+    const { from, to } = moveSquares(card.beforeOpponentMove, makeUci(card.lastMove));
+    return [makeSquare(from), makeSquare(to)];
+  };
+
   async function leadIn(card: TrainingCard, mine: number): Promise<void> {
     const nodes = card.tree.pathTo(card.node).slice(1, -1);
     const positions = [rootPosition(card.tree.startFen)];
@@ -257,6 +269,7 @@ export function createTrainer(deps: Deps) {
     let from = positions.map(placement).lastIndexOf(board.getFen());
     if (from < 0 || calm()) {
       from = calm() ? positions.length - 1 : 0;
+      cut(positions[from]);
     }
     const beat = Math.min(220, 1600 / Math.max(1, nodes.length - from));
     for (let i = from; i < nodes.length; i++) {
@@ -274,17 +287,19 @@ export function createTrainer(deps: Deps) {
     const shown = board.getFen();
     if (!before) {
       if (again && shown !== placement(card.position)) place(card.position);
+      else if (shown !== placement(card.position)) cut(card.position);
       return mine === turn;
     }
     if (shown !== placement(before) && (again || shown !== placement(card.position))) {
       if (!again) await leadIn(card, mine);
       else {
-        if (shown === placement(afterReply(card, reply))) place(before);
+        if (shown === placement(afterReply(card, reply))) place(before); else cut(before);
         await pause(450);
       }
       if (mine !== turn) return false;
     }
     if (board.getFen() !== placement(card.position)) {
+      place(card.position, lastMoveOf(card));
       if (card.lastMove) deps.sound(before, card.lastMove);
     }
     return true;
