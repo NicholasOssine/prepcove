@@ -11,16 +11,20 @@ export type TrainingReply = {
   node: number;
   uci: string;
   san: string;
+  note: () => string;
+  shapes: () => Annotation['shapes'];
   continuation: () => { position: Chess; move?: ReturnType<typeof nodeMove>; card?: TrainingCard };
 };
 export interface TrainingCard {
   key: string;
+  title: string;
   position: Chess;
   beforeOpponentMove?: Chess;
   lastMove?: ReturnType<typeof nodeMove>;
   replies: TrainingReply[];
   tree: GameTree;
   node: number;
+  intro: () => string;
   path: () => Question[];
 }
 export interface Question { card: TrainingCard; reply: TrainingReply }
@@ -34,6 +38,8 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
       node: played,
       uci: makeUci(nodeMove(tree, played)),
       san: sanOf(tree, played, position),
+      note: () => note(played).prose,
+      shapes: () => note(played).shapes,
       continuation: () => {
         const after = applyNode(tree, played, position);
         const opponent = tree.childrenOf(played).find((next) => !isNullMove(tree, next));
@@ -47,8 +53,9 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
   const key = makeFen(position.toSetup()).split(' ').slice(0, 4).join(' ') + '|' + replies.map((reply) => reply.uci).sort().join(',');
   const lastMove = node && !isNullMove(tree, node) ? nodeMove(tree, node) : undefined;
   return {
-    key, position, replies, lastMove, beforeOpponentMove: lastMove ? before : undefined,
-    tree, node, path: () => {
+    key, title, position, replies, lastMove, beforeOpponentMove: lastMove ? before : undefined,
+    tree, node, intro: () => node === 0 || tree.parent[node] === 0 ? note(0).prose : '',
+    path: () => {
       const nodes = tree.pathTo(node), out: Question[] = [];
       let at = rootPosition(tree.startFen), earlier: Chess | undefined;
       for (let i = 0; i < nodes.length - 1; i++) {

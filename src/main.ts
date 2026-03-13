@@ -376,9 +376,11 @@ const trainer = createTrainer({
     annotation.prose = stripVendorMarkup(annotation.prose);
     return annotation;
   },
+  button: actionButton,
   orient: (side) => { if (board.state.orientation !== side) flipBoard(); },
   loadReviews: loadTrainingReviews, saveReview: storeTrainingReview,
-  toast, hold: (held) => {
+  toast, title: (chapter) => showEntryIdentity(chapter),
+  hold: (held) => {
     document.body.classList.toggle('training-workspace', held);
     if (held) {
       closeCommentComposer(false);

@@ -1,4 +1,5 @@
 import type { Api } from 'chessground/api';
+import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Chess } from 'chessops/chess';
 import type { NormalMove } from 'chessops/types';
@@ -24,11 +25,13 @@ interface Deps {
   side: (chapter: Chapter) => TrainingSide;
   sound: (before: Chess, move: NormalMove) => void;
   note: (tree: GameTree, node: number) => Annotation;
+  button: (label: string, cls?: string) => HTMLButtonElement;
   orient: (side: TrainingSide) => void;
   loadReviews: () => Promise<Map<string, Review>>;
   saveReview: (key: string, review: Review) => Promise<void>;
   toast: (message: string) => void;
   hold: (held: boolean) => void;
+  title: (chapter: Chapter | null) => void;
 }
 
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
@@ -210,6 +213,8 @@ export function createTrainer(deps: Deps) {
     strip.hidden = false;
     if (s.pending) await s.pending;
     if (mine !== turn) return;
+    if (s.step) await perform(s, s.step);
+    else await advance(s, 'next');
   }
 
   function release(): void {
@@ -240,6 +245,11 @@ export function createTrainer(deps: Deps) {
     }).finally(() => { s.pending = undefined; });
     await s.pending;
     if (session !== s || mine !== turn) return;
+    if (s.step) await perform(s, s.step);
+  }
+
+  async function perform(s: Session, step: Step): Promise<void> {
+    if (step.kind === 'study') await study(s, step, step.missed);
   }
 
   function place(position: Chess, lastMove: Key[] = []): void {
@@ -311,6 +321,46 @@ export function createTrainer(deps: Deps) {
     return after;
   }
 
+  async function study(s: Session, question: Question, missed: boolean): Promise<void> {
+    const { card, reply } = question;
+    const mine = ++turn;
+    settle();
+    deps.title(owner.get(card.tree) ?? null);
+    const side = card.position.turn;
+    deps.orient(side);
+    const words = missed || introduced.has(card.tree) ? '' : card.intro();
+    if (words) {
+      const part = mk('section', 'train-part');
+      part.append(mk('h2', '', card.title), mk('p', 'train-note', words));
+      board.setAutoShapes([]);
+      cut(rootPosition(card.tree.startFen));
+      await new Promise<void>((resolve) => {
+        const next = deps.button('Next', 'primary');
+        proceed = resolve;
+        next.addEventListener('click', () => resolve());
+      });
+      if (mine !== turn) return;
+      proceed = null;
+    }
+    introduced.add(card.tree);
+    if (missed) { board.setAutoShapes([]); place(card.position, lastMoveOf(card)); }
+    else if (!await arrive(question, false, mine)) return;
+    if (mine !== turn) return;
+    const { from, to } = moveSquares(card.position, reply.uci);
+    place(afterReply(card, reply), [makeSquare(from), makeSquare(to)]);
+    deps.sound(card.position, parseUci(reply.uci) as NormalMove);
+    board.setAutoShapes(reply.shapes() as DrawShape[]);
+    const yours = mk('section', 'train-part');
+    const note = reply.note();
+    if (note) yours.append(mk('p', 'train-note', note));
+    const others = card.replies.filter((other) => other !== reply).map((other) => other.san);
+    if (others.length) yours.append(mk('p', 'train-aside', `Also in this entry: ${others.join(', ')}`));
+    yours.scrollIntoView({ block: 'nearest' });
+    const next = deps.button('Next', 'primary');
+    proceed = () => void advance(s, 'next');
+    next.addEventListener('click', () => proceed?.());
+  }
+
   function help(): void {
     const s = session;
     if (!s || !asking) return;
@@ -353,6 +403,7 @@ export function createTrainer(deps: Deps) {
       else if ([' ', 'Enter', 'ArrowRight', 'n'].includes(event.key)) {
         if (onButton && [' ', 'Enter'].includes(event.key)) return;
         event.preventDefault();
+        proceed?.();
       } else if (event.key === 'h') { event.preventDefault(); help(); }
     },
   };
