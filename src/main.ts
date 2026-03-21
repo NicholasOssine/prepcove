@@ -357,7 +357,7 @@ new ResizeObserver(sizeBoard).observe(el.boardWrap);
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
 
 function onBoardMove(from: Key, to: Key): void {
-  if (trainer.holding) { return; }
+  if (trainer.holding) { trainer.move(from, to); return; }
   if (!nav || !tree) return render();
   const f = parseSquare(from), t = parseSquare(to);
   if (f === undefined || t === undefined) return render();

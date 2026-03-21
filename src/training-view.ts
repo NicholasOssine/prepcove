@@ -5,15 +5,15 @@ import type { Chess } from 'chessops/chess';
 import type { NormalMove } from 'chessops/types';
 import { chessgroundDests } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
-import { makeSquare, makeUci, parseUci } from 'chessops/util';
+import { makeSquare, makeUci, parseSquare, parseUci } from 'chessops/util';
 
 import { treeOf, type Chapter } from './library.js';
 import { parseGame, type Annotation } from './parser.js';
 import { applyNode, isNullMove, nodeMove, rootPosition } from './position.js';
 import type { GameTree } from './store.js';
 import {
-  matchesMode, moveSquares, TrainingRun, trainingCards, type Outcome, type Question, type Review, type Step,
-  type TrainingCard, type TrainingMode, type TrainingReply, type TrainingSide,
+  matchesMode, matchingReplies, moveSquares, TrainingRun, trainingCards, type Outcome, type Question,
+  type Review, type Step, type TrainingCard, type TrainingMode, type TrainingReply, type TrainingSide,
 } from './trainer.js';
 
 interface Deps {
@@ -415,7 +415,27 @@ export function createTrainer(deps: Deps) {
       if (!off && !document.hidden) left -= (now - last) / 1000;
       last = now;
       paint();
+      if (left <= 0) void wrong(s, 'Time’s up');
     }, 200);
+  }
+
+  function move(from: Key, to: Key): void {
+    const s = session, question = asking;
+    if (!held || !s || !question) return;
+    const { card } = question;
+    const [f, t] = [parseSquare(from)!, parseSquare(to)!];
+    const matching = matchingReplies(card, f, t);
+    const promotes = card.position.board.get(f)?.role === 'pawn' && (t < 8 || t >= 56);
+    if (!promotes) deps.sound(card.position, { from: f, to: t });
+    if (!matching.length) {
+      const mate = (promotes ? ['queen', 'rook', 'bishop', 'knight'] as const : [undefined]).map((promotion) => ({ from: f, to: t, promotion }))
+        .find((candidate) => { const after = card.position.clone(); after.play(candidate); return after.isCheckmate(); });
+      if (mate) void judge(s, question, makeUci(mate), to, true);
+      else void wrong(s, 'Incorrect', to);
+      return;
+    }
+    if (matching[0].uci.length === 5) { choosePromotion(s, question, to); return; }
+    void judge(s, question, matching[0].uci, to);
   }
 
   function choosePromotion(s: Session, question: Question, to: Key): void {
@@ -423,10 +443,40 @@ export function createTrainer(deps: Deps) {
     board.set({ movable: { color: undefined, dests: new Map() } });
   }
 
+  async function judge(s: Session, question: Question, uci: string, at: Key, mate = false): Promise<void> {
+    const { card, reply } = question;
+    const mine = ++turn;
+    settle();
+    if (uci !== reply.uci && !mate) {
+      board.set({ movable: { color: undefined, dests: new Map() } });
+      await pause(1300);
+      if (mine !== turn) return;
+      place(card.position, lastMoveOf(card));
+      ask(s, question);
+      return;
+    }
+    const after = card.position.clone();
+    after.play(parseUci(uci)!);
+    place(after, [makeSquare(moveSquares(card.position, uci).from), at]);
+    await pause(550);
+    if (mine === turn) await advance(s, 'right');
+  }
+
+  async function wrong(s: Session, label: string, at?: Key): Promise<void> {
+    const mine = ++turn;
+    settle();
+    board.set({
+      movable: { color: undefined, dests: new Map() },
+      highlight: { custom: new Map(at ? [[at, 'train-wrong']] : []) },
+    });
+    await pause(900);
+    if (mine === turn) await advance(s, 'wrong');
+  }
+
   function help(): void {
     const s = session;
     if (!s || !asking) return;
-    if (asking.hinted) { return; }
+    if (asking.hinted) { void wrong(s, 'Okay'); return; }
     asking.hinted = true;
     const { from } = moveSquares(asking.card.position, asking.reply.uci);
     board.set({ highlight: { custom: new Map([[makeSquare(from), 'train-hint']]) } });
@@ -444,6 +494,7 @@ export function createTrainer(deps: Deps) {
 
   return {
     get holding(): boolean { return held; },
+    move,
     open(scope?: ScopeId): void {
       visible = true;
       if (scope) { scopeId = scope; summary = null; release(); void setup(); return; }
