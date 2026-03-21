@@ -24,6 +24,7 @@ interface Deps {
   current: () => Chapter | null;
   selected: () => Chapter[];
   side: (chapter: Chapter) => TrainingSide;
+  sideHelp: () => string;
   sound: (before: Chess, move: NormalMove) => void;
   note: (tree: GameTree, node: number) => Annotation;
   button: (label: string, cls?: string) => HTMLButtonElement;
@@ -115,6 +116,14 @@ export function createTrainer(deps: Deps) {
     return group;
   }
 
+  function tip(text: string): HTMLElement {
+    const mark = mk('button', 'train-tip', 'i') as HTMLButtonElement;
+    mark.type = 'button';
+    mark.setAttribute('aria-label', text);
+    mark.dataset.tip = text;
+    return mark;
+  }
+
   async function setup(): Promise<void> {
     const mine = ++turn;
     const available = scopes();
@@ -130,6 +139,8 @@ export function createTrainer(deps: Deps) {
       scopeId = id as ScopeId; summary = null; void setup();
     }));
     const playing = mk('p', 'train-side', sides.size > 1 ? 'You play each entry from its own side' : `You play ${sides.has('white') ? 'White' : 'Black'}`);
+    const help = deps.sideHelp();
+    if (help) playing.append(tip(sides.size > 1 ? `To play one side throughout, ${help}` : `To train as ${sides.has('white') ? 'Black' : 'White'}, ${help}`));
     body.append(playing);
 
     const counts = { review: 0, learn: 0, practice: 0 };

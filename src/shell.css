@@ -460,6 +460,39 @@ body.product-page.chapters-open { overflow: auto; }
 #workspace-header .btn { min-height: 34px; padding: 0 14px; }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
+.train-tip {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--quiet);
+  font-size: var(--t1);
+  font-weight: 600;
+  line-height: 1;
+}
+.train-tip:hover, .train-tip:focus-visible { color: var(--ink); border-color: var(--quiet); }
+.train-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(100%, 300px);
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--t2);
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .12s;
+  pointer-events: none;
+}
+.train-tip:hover::after, .train-tip:focus::after { opacity: 1; visibility: visible; }
 .train-segment { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: var(--sunk); }
 .train-segment button {
   flex: 1 1 0;

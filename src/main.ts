@@ -370,6 +370,7 @@ const trainer = createTrainer({
   board, panel: el.trainView, strip: $('train-strip'),
   chapters: () => chapters, current: () => current, selected: () => pickedChapters(),
   side: (chapter) => sideOf(chapter),
+  sideHelp: () => 'change the board side in Collection settings (⋮ next to the collection name).',
   sound: moveSound,
   note: (t, node) => {
     const annotation = parseComment(rawNoteFor(t, node));
