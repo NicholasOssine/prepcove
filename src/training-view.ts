@@ -3,6 +3,7 @@ import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Chess } from 'chessops/chess';
 import type { NormalMove } from 'chessops/types';
+import { chessgroundDests } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
 import { makeSquare, makeUci, parseUci } from 'chessops/util';
 
@@ -42,6 +43,9 @@ interface Session {
   pending?: Promise<void>;
 }
 
+const TIME = 60;
+const TIMER_KEY = 'prepcove-train-timer';
+
 const mk = (tag: string, cls = '', text?: string): HTMLElement => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -51,6 +55,9 @@ const mk = (tag: string, cls = '', text?: string): HTMLElement => {
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const placement = (position: Chess): string => makeFen(position.toSetup()).split(' ')[0];
+
+const remembered = (key: string): boolean => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const remember = (key: string, on: boolean): void => { try { localStorage.setItem(key, on ? '1' : '0'); } catch {} };
 
 function whenDue(due: number): string {
   const hours = Math.max(1, Math.round((due - Date.now()) / 3_600_000));
@@ -250,6 +257,7 @@ export function createTrainer(deps: Deps) {
 
   async function perform(s: Session, step: Step): Promise<void> {
     if (step.kind === 'study') await study(s, step, step.missed);
+    else if (step.kind === 'quiz') await quiz(s, step, step.rep, step.of, step.again);
   }
 
   function place(position: Chess, lastMove: Key[] = []): void {
@@ -359,6 +367,60 @@ export function createTrainer(deps: Deps) {
     const next = deps.button('Next', 'primary');
     proceed = () => void advance(s, 'next');
     next.addEventListener('click', () => proceed?.());
+  }
+
+  async function quiz(s: Session, question: Question, rep: number, of: number, again: boolean): Promise<void> {
+    const { card } = question;
+    const mine = ++turn;
+    settle();
+    deps.title(owner.get(card.tree) ?? null);
+    deps.orient(card.position.turn);
+    const part = mk('section', 'train-part');
+    const learning = s.run.mode === 'learn';
+    part.append(
+      mk('h2', '', of > 1 ? `Quiz ${rep}/${of}` : s.run.mode === 'practice' ? 'Practice' : 'Review'),
+      mk('p', 'train-prompt', `${card.position.turn === 'white' ? 'White' : 'Black'} to play!`),
+    );
+    if (of > 1) part.append(mk('p', 'train-aside', s.run.missed.has(card.key) ? 'You missed this one. Get it right 3 times in a row.'
+      : learning && rep === 1 ? 'Make the move you were just shown.' : 'Now the whole line from memory.'));
+    if (await arrive(question, again, mine)) ask(s, question);
+  }
+
+  function ask(s: Session, question: Question, left = TIME): void {
+    const { card } = question;
+    asking = { ...question, hinted: false };
+    board.set({
+      turnColor: card.position.turn, lastMove: lastMoveOf(card), highlight: { custom: new Map() },
+      check: card.position.isCheck() ? card.position.turn : false,
+      movable: { color: card.position.turn, dests: chessgroundDests(card.position) },
+    });
+    const hint = deps.button('Hint', 'quiet');
+    hint.addEventListener('click', help);
+    const hold = deps.button('', 'quiet');
+    const bar = mk('div', 'train-clock');
+    const fill = mk('i');
+    bar.append(fill);
+    let off = remembered(TIMER_KEY);
+    const paint = () => {
+      fill.style.width = `${off ? 100 : Math.max(0, left / TIME * 100)}%`;
+      bar.classList.toggle('off', off);
+      hold.textContent = off ? 'Start timer' : 'Pause timer';
+    };
+    hold.addEventListener('click', () => { off = !off; remember(TIMER_KEY, off); paint(); });
+    paint();
+    strip.replaceChildren(bar, hint, hold);
+    let last = performance.now();
+    clock = window.setInterval(() => {
+      const now = performance.now();
+      if (!off && !document.hidden) left -= (now - last) / 1000;
+      last = now;
+      paint();
+    }, 200);
+  }
+
+  function choosePromotion(s: Session, question: Question, to: Key): void {
+    window.clearInterval(clock);
+    board.set({ movable: { color: undefined, dests: new Map() } });
   }
 
   function help(): void {
