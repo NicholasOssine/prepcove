@@ -42,6 +42,7 @@ type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
 interface Scope { id: ScopeId; label: string; entries: Chapter[] }
 interface Session {
   run: TrainingRun;
+  total: number;
   step?: Step;
   pending?: Promise<void>;
 }
@@ -138,6 +139,11 @@ export function createTrainer(deps: Deps) {
     const sides = new Set(scope.entries.map(deps.side));
     const body = mk('div', 'train-body');
     if (summary) body.append(summary);
+    if (session) {
+      const resume = deps.button(`Resume session, ${progressText(session)}`, 'primary');
+      resume.addEventListener('click', () => void take());
+      body.append(resume);
+    }
     if (available.length > 1) body.append(segmented('What to train', available.map((s) => [s.id, s.label]), scope.id, (id) => {
       scopeId = id as ScopeId; summary = null; void setup();
     }));
@@ -215,6 +221,7 @@ export function createTrainer(deps: Deps) {
     summary = null;
     introduced = new WeakSet();
     session = {
+      total,
       run: new TrainingRun({
         cards, mode, reviews: reviews ?? new Map<string, Review>(), breathe: () => pause(0),
         save: (key, review) => void deps.saveReview(key, review)
@@ -356,6 +363,7 @@ export function createTrainer(deps: Deps) {
     if (words) {
       const part = mk('section', 'train-part');
       part.append(mk('h2', '', card.title), mk('p', 'train-note', words));
+      frame(s, [part]);
       board.setAutoShapes([]);
       cut(rootPosition(card.tree.startFen));
       await new Promise<void>((resolve) => {
@@ -369,6 +377,7 @@ export function createTrainer(deps: Deps) {
     }
     introduced.add(card.tree);
     const opponent = card.node ? movePart(`${side === 'white' ? 'Black' : 'White'}’s move`, card, card.node, card.note()) : null;
+    frame(s, opponent ? [opponent] : []);
     message('');
     if (missed) { board.setAutoShapes([]); place(card.position, lastMoveOf(card)); }
     else if (!await arrive(question, false, mine)) return;
@@ -384,6 +393,7 @@ export function createTrainer(deps: Deps) {
     if (note) yours.append(mk('p', 'train-note', note));
     const others = card.replies.filter((other) => other !== reply).map((other) => other.san);
     if (others.length) yours.append(mk('p', 'train-aside', `Also in this entry: ${others.join(', ')}`));
+    frame(s, opponent ? [opponent, yours] : [yours]);
     yours.scrollIntoView({ block: 'nearest' });
     const next = deps.button('Next', 'primary');
     proceed = () => void advance(s, 'next');
@@ -405,6 +415,7 @@ export function createTrainer(deps: Deps) {
     );
     if (of > 1) part.append(mk('p', 'train-aside', s.run.missed.has(card.key) ? 'You missed this one. Get it right 3 times in a row.'
       : learning && rep === 1 ? 'Make the move you were just shown.' : 'Now the whole line from memory.'));
+    frame(s, [part]);
     message('');
     if (await arrive(question, again, mine)) ask(s, question);
   }
@@ -483,6 +494,7 @@ export function createTrainer(deps: Deps) {
     settle();
     if (uci !== reply.uci && !mate) {
       board.set({ movable: { color: undefined, dests: new Map() } });
+      badge('Alternative', 'Good move, but this line goes another way.');
       await pause(1300);
       if (mine !== turn) return;
       place(card.position, lastMoveOf(card));
@@ -492,6 +504,7 @@ export function createTrainer(deps: Deps) {
     const after = card.position.clone();
     after.play(parseUci(uci)!);
     place(after, [makeSquare(moveSquares(card.position, uci).from), at]);
+    badge('Correct');
     await pause(550);
     if (mine === turn) await advance(s, 'right');
   }
@@ -503,6 +516,7 @@ export function createTrainer(deps: Deps) {
       movable: { color: undefined, dests: new Map() },
       highlight: { custom: new Map(at ? [[at, 'train-wrong']] : []) },
     });
+    badge(label);
     await pause(900);
     if (mine === turn) await advance(s, 'wrong');
   }
@@ -527,6 +541,7 @@ export function createTrainer(deps: Deps) {
     }
     if (missed.length) part.append(mk('p', 'train-aside', `Missed: ${missed.map(({ card, reply }) => `${moveLabel(card.tree.ply[reply.node], true)} ${reply.san}`).join(', ')}`));
     else if (s.run.mode !== 'learn' || !moves) part.append(mk('p', 'train-aside', 'Nothing missed.'));
+    frame(s, [part]);
     const next = deps.button('Next line', 'primary');
     proceed = () => void advance(s, 'next');
     next.addEventListener('click', () => proceed?.());
@@ -565,6 +580,28 @@ export function createTrainer(deps: Deps) {
     if (visible) void setup();
   }
 
+  function progressText(s: Session): string {
+    return Number.isFinite(s.total) ? `${Math.min(s.run.settled + s.run.skipped, s.total)} of ${s.total} moves` : `${s.run.settled} moves`;
+  }
+
+  function frame(s: Session, parts: HTMLElement[]): void {
+    const head = mk('div', 'train-head');
+    const skip = deps.button('Skip line', 'quiet');
+    skip.addEventListener('click', () => { if (s.step?.kind !== 'line') void advance(s, 'skip'); });
+    const end = deps.button('End', 'quiet');
+    end.title = 'End session';
+    end.addEventListener('click', leave);
+    head.append(mk('span', '', progressText(s)), skip, end);
+    const bar = mk('div', 'train-progress');
+    const fill = mk('i');
+    fill.style.width = `${Number.isFinite(s.total) && s.total ? Math.min(100, (s.run.settled + s.run.skipped) / s.total * 100) : 0}%`;
+    bar.append(fill);
+    const body = mk('div', 'train-body');
+    body.setAttribute('aria-live', 'polite');
+    body.append(...parts);
+    panel.replaceChildren(head, bar, body);
+  }
+
   function heading(who: string, number: string, san: string, white: boolean): HTMLElement {
     const line = mk('h2');
     line.append(`${who} `);
@@ -585,6 +622,12 @@ export function createTrainer(deps: Deps) {
 
   function message(text: string, actions: HTMLElement[] = []): void {
     strip.replaceChildren(mk('span', 'train-message', text), ...actions);
+  }
+
+  function badge(label: string, text = ''): void {
+    const mark = mk('strong', `train-badge ${label === 'Correct' ? 'right' : label === 'Alternative' || label === 'Okay' ? 'other' : 'wrong'}`, label);
+    mark.setAttribute('role', 'status');
+    strip.replaceChildren(mark, mk('span', 'train-message', text));
   }
 
   const cardOf = (s: Session | null): TrainingCard | undefined => s?.step && s.step.kind !== 'line' ? s.step.card : undefined;
