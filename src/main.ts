@@ -377,6 +377,7 @@ const trainer = createTrainer({
     annotation.prose = stripVendorMarkup(annotation.prose);
     return annotation;
   },
+  san: (san, white) => sanNode(san, white),
   button: actionButton,
   orient: (side) => { if (board.state.orientation !== side) flipBoard(); },
   loadReviews: loadTrainingReviews, saveReview: storeTrainingReview,

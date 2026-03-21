@@ -5,11 +5,12 @@ import type { Chess } from 'chessops/chess';
 import type { NormalMove } from 'chessops/types';
 import { chessgroundDests } from 'chessops/compat';
 import { makeFen } from 'chessops/fen';
+import { makeSan } from 'chessops/san';
 import { makeSquare, makeUci, parseSquare, parseUci } from 'chessops/util';
 
 import { treeOf, type Chapter } from './library.js';
 import { parseGame, type Annotation } from './parser.js';
-import { applyNode, isNullMove, moveLabel, nodeMove, rootPosition } from './position.js';
+import { applyNode, isNullMove, isWhitePly, moveLabel, nodeMove, rootPosition } from './position.js';
 import type { GameTree } from './store.js';
 import {
   LEVELS, matchesMode, matchingReplies, moveSquares, TrainingRun, trainingCards,
@@ -27,6 +28,7 @@ interface Deps {
   sideHelp: () => string;
   sound: (before: Chess, move: NormalMove) => void;
   note: (tree: GameTree, node: number) => Annotation;
+  san: (san: string, white: boolean) => HTMLElement;
   button: (label: string, cls?: string) => HTMLButtonElement;
   orient: (side: TrainingSide) => void;
   loadReviews: () => Promise<Map<string, Review>>;
@@ -265,6 +267,7 @@ export function createTrainer(deps: Deps) {
     await s.pending;
     if (session !== s || mine !== turn) return;
     if (s.step) await perform(s, s.step);
+    else finish(s);
   }
 
   async function perform(s: Session, step: Step): Promise<void> {
@@ -365,15 +368,18 @@ export function createTrainer(deps: Deps) {
       proceed = null;
     }
     introduced.add(card.tree);
+    const opponent = card.node ? movePart(`${side === 'white' ? 'Black' : 'White'}’s move`, card, card.node, card.note()) : null;
     message('');
     if (missed) { board.setAutoShapes([]); place(card.position, lastMoveOf(card)); }
     else if (!await arrive(question, false, mine)) return;
+    await pause(opponent && !missed ? 750 : 450);
     if (mine !== turn) return;
     const { from, to } = moveSquares(card.position, reply.uci);
     place(afterReply(card, reply), [makeSquare(from), makeSquare(to)]);
     deps.sound(card.position, parseUci(reply.uci) as NormalMove);
     board.setAutoShapes(reply.shapes() as DrawShape[]);
     const yours = mk('section', 'train-part');
+    yours.append(heading('Your move', moveLabel(card.tree.ply[reply.node], true), reply.san, side === 'white'));
     const note = reply.note();
     if (note) yours.append(mk('p', 'train-note', note));
     const others = card.replies.filter((other) => other !== reply).map((other) => other.san);
@@ -539,6 +545,42 @@ export function createTrainer(deps: Deps) {
       const mine = ++turn;
       void pause(1200).then(() => { if (mine === turn && tick.checked) proceed?.(); });
     }
+  }
+
+  function finish(s: Session): void {
+    const { run } = s;
+    const missed = [...run.missed.values()];
+    session = null;
+    release();
+    const block = mk('div', 'train-summary');
+    const verb = run.mode === 'learn' ? 'learned' : run.mode === 'review' ? 'reviewed' : 'practised';
+    block.append(mk('h2', '', `${run.settled.toLocaleString()} ${run.settled === 1 ? 'move' : 'moves'} ${verb}`));
+    if (missed.length) {
+      block.append(mk('p', '', `${missed.length} needed another look.`));
+      const again = deps.button('Practice those again');
+      again.addEventListener('click', () => void start(missed[Symbol.iterator](), 'practice', Infinity));
+      block.append(again);
+    } else if (run.settled) block.append(mk('p', '', 'Nothing missed.'));
+    summary = block;
+    if (visible) void setup();
+  }
+
+  function heading(who: string, number: string, san: string, white: boolean): HTMLElement {
+    const line = mk('h2');
+    line.append(`${who} `);
+    const played = mk('span', 'train-move');
+    played.append(`${number} `, deps.san(san, white));
+    line.append(played);
+    return line;
+  }
+
+  function movePart(who: string, card: TrainingCard, node: number, note: string): HTMLElement {
+    const part = mk('section', 'train-part');
+    const ply = card.tree.ply[node];
+    const san = isNullMove(card.tree, node) || !card.beforeOpponentMove ? '--' : makeSan(card.beforeOpponentMove, nodeMove(card.tree, node));
+    part.append(heading(who, moveLabel(ply, true), san, isWhitePly(ply)));
+    if (note) part.append(mk('p', 'train-note', note));
+    return part;
   }
 
   function message(text: string, actions: HTMLElement[] = []): void {

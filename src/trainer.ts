@@ -24,6 +24,7 @@ export interface TrainingCard {
   replies: TrainingReply[];
   tree: GameTree;
   node: number;
+  note: () => string;
   intro: () => string;
   path: () => Question[];
 }
@@ -54,7 +55,8 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
   const lastMove = node && !isNullMove(tree, node) ? nodeMove(tree, node) : undefined;
   return {
     key, title, position, replies, lastMove, beforeOpponentMove: lastMove ? before : undefined,
-    tree, node, intro: () => node === 0 || tree.parent[node] === 0 ? note(0).prose : '',
+    tree, node, note: () => note(node).prose,
+    intro: () => node === 0 || tree.parent[node] === 0 ? note(0).prose : '',
     path: () => {
       const nodes = tree.pathTo(node), out: Question[] = [];
       let at = rootPosition(tree.startFen), earlier: Chess | undefined;
