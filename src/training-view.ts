@@ -9,11 +9,11 @@ import { makeSquare, makeUci, parseSquare, parseUci } from 'chessops/util';
 
 import { treeOf, type Chapter } from './library.js';
 import { parseGame, type Annotation } from './parser.js';
-import { applyNode, isNullMove, nodeMove, rootPosition } from './position.js';
+import { applyNode, isNullMove, moveLabel, nodeMove, rootPosition } from './position.js';
 import type { GameTree } from './store.js';
 import {
-  matchesMode, matchingReplies, moveSquares, TrainingRun, trainingCards, type Outcome, type Question,
-  type Review, type Step, type TrainingCard, type TrainingMode, type TrainingReply, type TrainingSide,
+  LEVELS, matchesMode, matchingReplies, moveSquares, TrainingRun, trainingCards,
+  type Outcome, type Question, type Review, type Step, type TrainingCard, type TrainingMode, type TrainingReply, type TrainingSide,
 } from './trainer.js';
 
 interface Deps {
@@ -46,6 +46,7 @@ interface Session {
 
 const TIME = 60;
 const TIMER_KEY = 'prepcove-train-timer';
+const AUTO_KEY = 'prepcove-train-auto-next';
 
 const mk = (tag: string, cls = '', text?: string): HTMLElement => {
   const e = document.createElement(tag);
@@ -269,6 +270,7 @@ export function createTrainer(deps: Deps) {
   async function perform(s: Session, step: Step): Promise<void> {
     if (step.kind === 'study') await study(s, step, step.missed);
     else if (step.kind === 'quiz') await quiz(s, step, step.rep, step.of, step.again);
+    else lineDone(s, step.moves, step.missed);
   }
 
   function place(position: Chess, lastMove: Key[] = []): void {
@@ -357,11 +359,13 @@ export function createTrainer(deps: Deps) {
         const next = deps.button('Next', 'primary');
         proceed = resolve;
         next.addEventListener('click', () => resolve());
+        message('When ready, click Next for the first move.', [next]);
       });
       if (mine !== turn) return;
       proceed = null;
     }
     introduced.add(card.tree);
+    message('');
     if (missed) { board.setAutoShapes([]); place(card.position, lastMoveOf(card)); }
     else if (!await arrive(question, false, mine)) return;
     if (mine !== turn) return;
@@ -378,6 +382,7 @@ export function createTrainer(deps: Deps) {
     const next = deps.button('Next', 'primary');
     proceed = () => void advance(s, 'next');
     next.addEventListener('click', () => proceed?.());
+    message(missed ? '' : 'Study this move. When ready, click Next for the quiz.', [next]);
   }
 
   async function quiz(s: Session, question: Question, rep: number, of: number, again: boolean): Promise<void> {
@@ -394,6 +399,7 @@ export function createTrainer(deps: Deps) {
     );
     if (of > 1) part.append(mk('p', 'train-aside', s.run.missed.has(card.key) ? 'You missed this one. Get it right 3 times in a row.'
       : learning && rep === 1 ? 'Make the move you were just shown.' : 'Now the whole line from memory.'));
+    message('');
     if (await arrive(question, again, mine)) ask(s, question);
   }
 
@@ -450,8 +456,19 @@ export function createTrainer(deps: Deps) {
   }
 
   function choosePromotion(s: Session, question: Question, to: Key): void {
+    const { card } = question;
     window.clearInterval(clock);
     board.set({ movable: { color: undefined, dests: new Map() } });
+    const file = parseSquare(to)!;
+    message('Promote to', [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']].map(([suffix, label]) => {
+      const choice = deps.button(label);
+      choice.addEventListener('click', () => {
+        const reply = card.replies.find((candidate) => candidate.uci.endsWith(suffix) && parseUci(candidate.uci)!.to === file);
+        if (reply) { deps.sound(card.position, parseUci(reply.uci) as NormalMove); void judge(s, question, reply.uci, to); }
+        else void wrong(s, 'Incorrect', to);
+      });
+      return choice;
+    }));
   }
 
   async function judge(s: Session, question: Question, uci: string, at: Key, mate = false): Promise<void> {
@@ -493,6 +510,39 @@ export function createTrainer(deps: Deps) {
     board.set({ highlight: { custom: new Map([[makeSquare(from), 'train-hint']]) } });
     const button = strip.querySelector('button');
     if (button) button.textContent = 'I don’t know';
+  }
+
+  function lineDone(s: Session, moves: number, missed: Question[]): void {
+    settle();
+    const part = mk('section', 'train-part');
+    part.append(mk('h2', '', 'Line complete'));
+    if (s.run.mode === 'learn' && moves) {
+      part.append(mk('p', 'train-aside', `${moves} ${moves === 1 ? 'move' : 'moves'} learned. First review ${whenDue(Date.now() + LEVELS[0] * 86_400_000)}.`));
+    }
+    if (missed.length) part.append(mk('p', 'train-aside', `Missed: ${missed.map(({ card, reply }) => `${moveLabel(card.tree.ply[reply.node], true)} ${reply.san}`).join(', ')}`));
+    else if (s.run.mode !== 'learn' || !moves) part.append(mk('p', 'train-aside', 'Nothing missed.'));
+    const next = deps.button('Next line', 'primary');
+    proceed = () => void advance(s, 'next');
+    next.addEventListener('click', () => proceed?.());
+    const repeat = deps.button('Repeat', 'quiet');
+    repeat.title = 'Go through this line again';
+    repeat.addEventListener('click', () => void advance(s, 'repeat'));
+    const auto = document.createElement('label');
+    auto.className = 'train-auto';
+    const tick = document.createElement('input');
+    tick.type = 'checkbox';
+    tick.checked = remembered(AUTO_KEY);
+    tick.addEventListener('change', () => remember(AUTO_KEY, tick.checked));
+    auto.append(tick, 'Auto next');
+    message('', [repeat, auto, next]);
+    if (tick.checked) {
+      const mine = ++turn;
+      void pause(1200).then(() => { if (mine === turn && tick.checked) proceed?.(); });
+    }
+  }
+
+  function message(text: string, actions: HTMLElement[] = []): void {
+    strip.replaceChildren(mk('span', 'train-message', text), ...actions);
   }
 
   const cardOf = (s: Session | null): TrainingCard | undefined => s?.step && s.step.kind !== 'line' ? s.step.card : undefined;
