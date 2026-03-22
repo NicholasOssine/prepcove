@@ -460,6 +460,15 @@ body.product-page.chapters-open { overflow: auto; }
 #workspace-header .btn { min-height: 34px; padding: 0 14px; }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
+.train-side, .train-part, .train-summary, .train-empty { padding-left: 4px; }
+.train-side {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--quiet);
+  font-size: var(--t2);
+}
 .train-tip {
   width: 18px;
   height: 18px;
@@ -493,6 +502,15 @@ body.product-page.chapters-open { overflow: auto; }
   pointer-events: none;
 }
 .train-tip:hover::after, .train-tip:focus::after { opacity: 1; visibility: visible; }
+.train-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow: auto;
+}
 .train-segment { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: var(--sunk); }
 .train-segment button {
   flex: 1 1 0;
@@ -531,6 +549,81 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .train-choice.lead small { color: inherit; opacity: .68; }
 .train-choice:disabled { opacity: .45; }
+.train-empty { color: var(--quiet); font-size: var(--t2); }
+#training-panel > .train-empty { padding: 18px; }
+.train-empty:empty { display: none; }
+.train-summary { display: grid; justify-items: start; gap: 6px; padding-bottom: 4px; }
+.train-summary h2 { font-size: var(--t5); line-height: 1.25; letter-spacing: -.03em; }
+.train-summary p { color: var(--quiet); font-size: var(--t2); }
+.train-summary .btn { margin-top: 6px; }
+.train-head {
+  flex: none;
+  padding: 8px 12px 8px 18px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--t2);
+}
+.train-head span { margin-right: auto; color: var(--quiet); font-variant-numeric: tabular-nums; }
+:is(#training-panel, #train-strip) .btn { min-height: 34px; padding: 7px 14px; }
+#train-strip .btn.primary { min-width: 92px; min-height: 40px; }
+:is(#training-panel, #train-strip) .btn.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
+}
+:is(#training-panel, #train-strip) .btn.quiet:hover { background: var(--paper-2); color: var(--ink); }
+#train-strip .btn.quiet:hover { background: var(--paper); }
+.train-progress {
+  flex: none;
+  height: 4px;
+  margin: 0 18px 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--sunk);
+}
+.train-progress i, .train-clock i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+.train-part { display: grid; gap: 7px; }
+.train-part h2 { font-size: var(--t4); line-height: 1.4; letter-spacing: -.015em; }
+.train-move { padding: 2px 8px; border-radius: 8px; background: var(--paper-3); white-space: nowrap; }
+.train-prompt { font-size: var(--t5); font-weight: 600; letter-spacing: -.03em; }
+.train-note {
+  color: var(--ink-2);
+  font-size: var(--t3);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.train-aside { color: var(--quiet); font-size: var(--t2); line-height: 1.5; }
+#train-strip {
+  width: min(100%, 720px);
+  min-height: 50px;
+  margin-inline: auto;
+  padding: 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+#train-strip[hidden] { display: none; }
+.train-message { flex: 1; min-width: 0; color: var(--ink-2); font-size: var(--t3); line-height: 1.4; }
+.train-clock { flex: 1; height: 8px; overflow: hidden; border-radius: 8px; background: var(--paper-3); }
+.train-clock i { background: rgb(64 160 104); transition: width .2s linear; }
+.train-clock.off i { opacity: .3; }
+.train-badge { padding: 7px 15px; border-radius: 99px; color: #fff; font-size: var(--t3); font-weight: 600; }
+.train-badge.right { background: rgb(36 124 74); }
+.train-badge.wrong { background: rgb(190 52 52); }
+.train-badge.other { background: rgb(64 96 160); }
+.train-auto { display: flex; align-items: center; gap: 7px; color: var(--quiet); font-size: var(--t2); }
+cg-board square.train-wrong { background: rgb(214 78 78 / .6); }
+cg-board square.train-hint { background: rgb(240 178 50 / .65); }
+.training-workspace #forks { display: none; }
+.training-workspace #eval-bar { visibility: hidden; }
 .workspace-library b { color: var(--quiet); font-weight: 400; }
 .workspace-library strong {
   max-width: min(36vw, 360px);
