@@ -1716,6 +1716,7 @@ function openGroupContextMenu(x: number, y: number, group: string): void {
     }),
     menuItem(`Paste into ${label}`, () => void pasteEntries(group), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
     menuSep(),
+    menuItem('Train group', () => trainEntries(members, 'group'), { icon: 'train', disabled: !count || !group }),
     ...(count ? [sideItem(members)] : []),
     menuItem(count >= 2 ? `Merge ${count} entries…` : 'Merge entries', () => mergeSelected(members), {
       icon: 'merge', disabled: count < 2,
@@ -1745,6 +1746,12 @@ function sideItem(entries: Chapter[]): HTMLElement {
   return menuItem(`Set side to ${side === 'white' ? 'White' : 'Black'}`, () => { rememberUndo('board side'); setSide(entries, side); }, { icon: 'side' });
 }
 
+function trainEntries(entries: Chapter[], scope: 'entry' | 'selected' | 'group'): void {
+  if (!current || !entries.includes(current)) openChapter(entries[0]);
+  setPositionPane('train');
+  trainer.open(scope);
+}
+
 function openChapterMenu(x: number, y: number, context: Chapter): void {
   if (!selected.has(context.id)) {
     selected.clear();
@@ -1752,6 +1759,15 @@ function openChapterMenu(x: number, y: number, context: Chapter): void {
   }
   const picked = pickedChapters();
   const items: HTMLElement[] = [];
+  items.push(
+    menuItem(picked.length === 1 ? 'Export PGN' : `Export ${picked.length} as PGN`, () => void exportEntries(picked), { icon: 'download' }),
+    menuItem(picked.length === 1 ? 'Copy entry' : `Copy ${picked.length} entries`, () => copyEntries(picked), { icon: 'clipboard', shortcut: 'Ctrl+C' }),
+    menuItem(picked.length === 1 ? 'Cut entry' : `Cut ${picked.length} entries`, () => copyEntries(picked, true), { icon: 'scissors', shortcut: 'Ctrl+X' }),
+    menuItem('Paste entries', () => void pasteEntries(), { icon: 'clipboard', shortcut: 'Ctrl+V' }),
+    menuSep(),
+    menuItem(picked.length === 1 ? 'Train' : `Train ${picked.length} entries`, () => trainEntries(picked, picked.length === 1 ? 'entry' : 'selected'), { icon: 'train' }),
+    sideItem(picked),
+  );
   if (picked.length === 1) items.push(menuItem('Rename…', () => renameChapter(picked[0]), { icon: 'pencil' }));
   items.push(menuItem(picked.length === 1 ? 'Add to group…' : `Add ${picked.length} to group…`, () => addPickedToGroup(picked), { icon: 'group' }));
   items.push(menuItem(
