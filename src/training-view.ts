@@ -633,9 +633,16 @@ export function createTrainer(deps: Deps) {
   const cardOf = (s: Session | null): TrainingCard | undefined => s?.step && s.step.kind !== 'line' ? s.step.card : undefined;
 
   function leave(): void {
+    const card = cardOf(session);
     session = null;
     release();
+    if (card) showInStudy(card);
     if (visible) void setup();
+  }
+
+  function showInStudy(card: TrainingCard): void {
+    const chapter = owner.get(card.tree);
+    if (!chapter || !deps.chapters().includes(chapter)) return;
   }
 
   return {
@@ -652,7 +659,9 @@ export function createTrainer(deps: Deps) {
     refresh(): void { if (visible && !held) { summary = null; void setup(); } },
     close(): void {
       visible = false;
+      const card = held ? cardOf(session) : undefined;
       release();
+      if (card) showInStudy(card);
     },
     yield: release,
     stop(): void { session = null; summary = null; reviews = null; release(); },
