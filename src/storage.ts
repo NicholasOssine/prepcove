@@ -166,6 +166,23 @@ export async function markWorkspaceOpened(id: string): Promise<void> {
   } finally { db.close(); }
 }
 
+export async function readLibraryBackup(): Promise<{ workspaces: StoredWorkspace[]; sources: (StoredSourceMeta & { data: ArrayBuffer })[] }> {
+  const db = await database();
+  try {
+    const tx = db.transaction([WORKSPACES, SOURCES, META], 'readonly');
+    const complete = done(tx);
+    const [workspaces, blobs, metadata] = await Promise.all([
+      request<StoredWorkspace[]>(tx.objectStore(WORKSPACES).getAll()),
+      request<{ id: string; data: ArrayBuffer }[]>(tx.objectStore(SOURCES).getAll()),
+      request<StoredSourceMeta[]>(tx.objectStore(META).getAll()),
+    ]);
+    await complete;
+    const data = new Map(blobs.map((blob) => [blob.id, blob.data]));
+    const sources = metadata.filter((meta) => data.has(meta.id)).map((meta) => ({ ...meta, data: data.get(meta.id)! }));
+    return { workspaces, sources };
+  } finally { db.close(); }
+}
+
 export async function loadTrainingReviews(): Promise<Map<string, { due: number; interval: number }>> {
   const db = await database();
   try {
