@@ -1,6 +1,7 @@
 import './shell.css';
 
-import { stopTraining } from './main.js';
+import { flushLocalWorkspace, stopTraining } from './main.js';
+import { restoreArchive } from './backup.js';
 import { parseGame, scanGames } from './parser.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
@@ -506,6 +507,49 @@ async function renderSettings(section: SettingsSection): Promise<void> {
       });
     });
   } else if (section === 'sound') renderSoundSettings(content);
+}
+
+function mountBackupSettings(content: HTMLElement): void {
+  const panel = document.createElement('section');
+  panel.className = 'backup-settings';
+  panel.innerHTML = `<h2>Backups</h2>
+    <p>Save everything in My Cove (collections, original PGNs and training progress) and bring it back later.</p>
+    <section class="backup-group"><div><h3>This device</h3><p>A backup file you can keep anywhere.</p></div><div class="sharing-actions" data-local></div></section>
+    <section class="backup-group"><div><h3>Online <button type="button" class="backup-when" hidden aria-label="Last online backup"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M10 6.2V10l2.6 1.6"/></svg><span role="tooltip"></span></button></h3><p data-online-note>A private copy on your account, for your other devices.</p></div><div class="sharing-actions" data-online></div></section>
+    <p class="backup-status" role="status"></p>`;
+  const status = panel.querySelector<HTMLElement>('.backup-status')!;
+  const local = panel.querySelector<HTMLElement>('[data-local]')!;
+  let busy = false;
+  const update = async (description: string, run: () => Promise<void>) => {
+    if (busy) return;
+    busy = true;
+    panel.querySelectorAll<HTMLButtonElement>('.sharing-actions button').forEach((button) => { button.disabled = true; });
+    status.textContent = description;
+    try { await run(); }
+    catch (error) { status.textContent = error instanceof Error ? error.message : 'Something went wrong.'; }
+    finally {
+      busy = false;
+      panel.querySelectorAll<HTMLButtonElement>('.sharing-actions button').forEach((button) => { button.disabled = false; });
+    }
+  };
+  const restore = async (blob: Blob) => {
+    await flushLocalWorkspace();
+    const count = await restoreArchive(blob);
+    status.textContent = count ? `Restored ${count} collections to My Cove.` : 'No collections were added.';
+  };
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = '.prepcove';
+  file.hidden = true;
+  file.onchange = () => {
+    const chosen = file.files?.[0];
+    file.value = '';
+    if (chosen) void update('Reading backup…', () => restore(chosen));
+  };
+  local.append(
+    file,
+  );
+  content.append(panel);
 }
 
 document.addEventListener('click', (event) => {
