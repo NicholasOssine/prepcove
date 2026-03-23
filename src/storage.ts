@@ -183,6 +183,35 @@ export async function readLibraryBackup(): Promise<{ workspaces: StoredWorkspace
   } finally { db.close(); }
 }
 
+export async function restoreLibraryBackup(workspaces: StoredWorkspace[], sources: (StoredSourceMeta & { data: ArrayBuffer })[],
+  reviews: [string, { due: number; interval: number }][] = []): Promise<void> {
+  const db = await database();
+  try {
+    const tx = db.transaction([WORKSPACES, SOURCES, META, REVIEWS], 'readwrite');
+    const complete = done(tx);
+    const sourceIds = new Map<string, string>();
+    for (const source of sources) {
+      const id = crypto.randomUUID();
+      sourceIds.set(source.id, id);
+      const { data, ...meta } = source;
+      tx.objectStore(SOURCES).add({ id, data });
+      tx.objectStore(META).add({ ...meta, id });
+    }
+    for (const workspace of workspaces) {
+      const chapters = workspace.chapters.map((chapter) => ({
+        ...chapter, sourceId: chapter.sourceId ? sourceIds.get(chapter.sourceId) : undefined,
+      }));
+      tx.objectStore(WORKSPACES).add({ ...workspace, chapters, id: crypto.randomUUID() });
+    }
+    const reviewStore = tx.objectStore(REVIEWS);
+    for (const [key, review] of reviews) {
+      const existing = reviewStore.get(key);
+      existing.onsuccess = () => { if (existing.result === undefined) reviewStore.add(review, key); };
+    }
+    await complete;
+  } finally { db.close(); }
+}
+
 export async function loadTrainingReviews(): Promise<Map<string, { due: number; interval: number }>> {
   const db = await database();
   try {

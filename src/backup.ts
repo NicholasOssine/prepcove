@@ -1,6 +1,4 @@
-import {
-  loadTrainingReviews, readLibraryBackup, type StoredSourceMeta, type StoredWorkspace,
-} from './storage.js';
+import { loadTrainingReviews, readLibraryBackup, restoreLibraryBackup, type StoredSourceMeta, type StoredWorkspace } from './storage.js';
 
 const FORMAT = 'PrepCove Library';
 const HEADER_LIMIT = 64 * 1024 * 1024;
@@ -51,4 +49,11 @@ export async function readLibraryArchive(blob: Blob): Promise<LibraryArchive & {
   if (!Array.isArray(reviews) || reviews.some((item) => !Array.isArray(item) || typeof item[0] !== 'string' ||
       !Number.isFinite(item[1]?.due) || !Number.isFinite(item[1]?.interval) || item[1].interval < 0)) throw invalid();
   return { workspaces: header.workspaces, sources, reviews };
+}
+
+export async function restoreArchive(blob: Blob): Promise<number> {
+  const { workspaces, sources, reviews } = await readLibraryArchive(blob);
+  if (!confirm(`Restore ${workspaces.length} collections and ${sources.length} imported sources as new copies?`)) return 0;
+  await restoreLibraryBackup(workspaces, sources, reviews);
+  return workspaces.length;
 }
