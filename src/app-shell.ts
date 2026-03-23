@@ -11,7 +11,7 @@ import { inOrder, placeBeside } from './library-order.js';
 import { lichessLanding } from './lichess.js';
 
 import {
-  emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listWorkspaces, markWorkspaceOpened,
+  emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listSources, listWorkspaces, markWorkspaceOpened,
   permanentlyRemoveWorkspace, restoreDeletedWorkspace, storeWorkspace, storeImportedCollection,
   trashWorkspace, type StoredChapter, type StoredSourceMeta, type StoredWorkspace,
 } from './storage.js';
@@ -507,6 +507,13 @@ async function renderSettings(section: SettingsSection): Promise<void> {
       });
     });
   } else if (section === 'sound') renderSoundSettings(content);
+  else if (section === 'storage') {
+    const [workspaces, sources] = await Promise.all([listWorkspaces(), listSources()]);
+    const estimate = await navigator.storage?.estimate?.();
+    const used = estimate?.usage ? formatBytes(estimate.usage) : 'Unavailable';
+    content.innerHTML = `<div class="setting-head"><h2>Storage</h2><p>Large files remain quick because PrepCove reads and saves them in this browser.</p></div><div class="storage-summary"><div><strong>${workspaces.length}</strong><span>Collections</span></div><div><strong>${sources.length}</strong><span>Imported sources</span></div><div><strong>${used}</strong><span>Browser storage used</span></div></div>`;
+    mountBackupSettings(content);
+  }
 }
 
 function mountBackupSettings(content: HTMLElement): void {
@@ -550,6 +557,12 @@ function mountBackupSettings(content: HTMLElement): void {
     file,
   );
   content.append(panel);
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1_048_576).toFixed(1)} MB`;
 }
 
 document.addEventListener('click', (event) => {
