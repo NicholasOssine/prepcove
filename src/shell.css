@@ -636,6 +636,68 @@ cg-board square.train-wrong { background: rgb(214 78 78 / .6); }
 cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .training-workspace #forks { display: none; }
 .training-workspace #eval-bar { visibility: hidden; }
+.backup-settings { margin-top: 34px; display: grid; gap: 8px; }
+.backup-settings h2 { font-size: var(--t5); letter-spacing: -.02em; }
+.backup-settings p { color: var(--quiet); font-size: var(--t2); line-height: 1.5; }
+.backup-settings .sharing-actions { margin: 0; justify-content: end; }
+.backup-group {
+  margin-top: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  border-radius: var(--r-2);
+  background: var(--paper-2);
+}
+.backup-group h3 {
+  margin: 0;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t3);
+}
+.backup-group p { margin: 3px 0 0; }
+.backup-when {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--pill);
+  color: var(--quiet);
+}
+.backup-when[hidden] { display: none; }
+.backup-when:is(:hover, :focus-visible) { color: var(--ink); }
+.backup-when svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.backup-when span {
+  position: absolute;
+  left: -6px;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  padding: 6px 10px;
+  white-space: nowrap;
+  border-radius: var(--r-1);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--t1);
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(3px);
+  transition: opacity .14s, transform .14s;
+}
+.backup-when:is(:hover, :focus) span { opacity: 1; transform: none; }
+.backup-status:empty { display: none; }
 .workspace-library b { color: var(--quiet); font-weight: 400; }
 .workspace-library strong {
   max-width: min(36vw, 360px);
