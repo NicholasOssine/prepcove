@@ -637,5 +637,7 @@ document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); navigate('settings'); }
 });
 
+if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js');
+
 $('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
 void renderRoute();
