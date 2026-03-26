@@ -5,6 +5,7 @@ const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.ur
 export default defineConfig({
   base: '/',
   define: { __PREPCOVE_VERSION__: JSON.stringify(version) },
+  server: { proxy: { '/api': 'http://127.0.0.1:' + (process.env.PREPCOVE_AUTH_PORT || '8787') } },
   worker: { format: 'es' },
   build: { target: 'es2022' },
 });
