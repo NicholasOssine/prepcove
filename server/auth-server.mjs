@@ -71,6 +71,31 @@ function parseCookies(value = '') {
   return Object.fromEntries(value.split(';').map((part) => part.trim().split('=')).filter(([key, item]) => key && item));
 }
 
+function readBytes(request, limit) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    request.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        chunks.length = 0;
+        reject(Object.assign(new Error('Request too large.'), { status: 413 }));
+      } else chunks.push(chunk);
+    });
+    request.on('end', () => {
+      if (size > limit) return;
+      resolveBody(Buffer.concat(chunks));
+    });
+    request.on('error', reject);
+  });
+}
+
+async function readBody(request, limit = 32_768) {
+  const bytes = await readBytes(request, limit);
+  try { return bytes.length ? JSON.parse(bytes.toString('utf8')) : {}; }
+  catch { throw Object.assign(new Error('Invalid JSON.'), { status: 400 }); }
+}
+
 function passwordHash(password, salt = randomBytes(16).toString('hex')) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
 }
@@ -85,6 +110,8 @@ function passwordMatches(password, stored) {
 
 function tokenHash(token) { return createHash('sha256').update(token).digest('hex'); }
 
+function publicUser(user) { return { id: user.id, name: user.name, handle: user.handle, avatar: user.avatar ?? '' }; }
+
 function createSession(response, userId) {
   const token = randomBytes(32).toString('base64url');
   const maxAge = sessionDays * 86_400;
@@ -96,6 +123,14 @@ function currentUser(request) {
   const token = parseCookies(request.headers.cookie).prepcove_session;
   if (!token) return undefined;
   return database.prepare('SELECT users.id,users.name,users.email,users.handle,users.avatar FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash(token), Date.now());
+}
+
+function userByLogin(login) {
+  const value = String(login || '').trim();
+  if (!value) return undefined;
+  return value.includes('@')
+    ? database.prepare('SELECT id,name,email,handle,avatar,password_hash FROM users WHERE email=?').get(value.toLowerCase())
+    : database.prepare('SELECT id,name,email,handle,avatar,password_hash FROM users WHERE handle=? COLLATE NOCASE').get(value);
 }
 
 function rateLimited(request, ledger = attempts, limit = 12) {
@@ -114,8 +149,25 @@ const server = createServer(async (request, response) => {
     response.writeHead(204, { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
     return response.end();
   }
+  const path = new URL(request.url || '/', 'http://localhost').pathname;
   database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
+    if (request.method === 'POST' && (path === '/api/auth/signup' || path === '/api/auth/login')) {
+      if (rateLimited(request)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
+      const body = await readBody(request);
+      const password = String(body.password || '');
+      if (password.length < 8 || password.length > 256) return send(response, 400, { message: 'Password must be between 8 and 256 characters.' }, origin);
+      if (path.endsWith('/signup')) {
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!/^\S+@\S+\.\S+$/.test(email)) return send(response, 400, { message: 'Enter a valid email address.' }, origin);
+        if (database.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return send(response, 409, { message: 'An account with that email already exists. Log in, or reset your password.' }, origin);
+        return send(response, 201, {}, origin);
+      }
+      const user = userByLogin(body.login ?? body.email);
+      if (!user || !passwordMatches(password, user.password_hash)) return send(response, 401, { message: 'That username or email and password don’t match.' }, origin);
+      createSession(response, user.id);
+      return send(response, 200, { user: publicUser(user) }, origin);
+    }
     return send(response, 404, { message: 'Not found.' }, origin);
   } catch (error) {
     const status = Number(error?.status) || 500;
