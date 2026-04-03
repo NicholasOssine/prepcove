@@ -1,4 +1,4 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -12,6 +12,7 @@ const databasePath = configuredDatabase === ':memory:' ? configuredDatabase
 const port = Number(process.env.PREPCOVE_AUTH_PORT || 8787);
 const production = process.env.NODE_ENV === 'production';
 const configuredOrigin = process.env.PREPCOVE_ORIGIN || '';
+const sessionDays = 30;
 
 if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: true });
 const database = new DatabaseSync(databasePath);
@@ -64,6 +65,10 @@ function send(response, status, data, origin = '') {
   response.end(body);
 }
 
+function parseCookies(value = '') {
+  return Object.fromEntries(value.split(';').map((part) => part.trim().split('=')).filter(([key, item]) => key && item));
+}
+
 function passwordHash(password, salt = randomBytes(16).toString('hex')) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
 }
@@ -74,6 +79,21 @@ function passwordMatches(password, stored) {
   const actual = scryptSync(password, salt, 64);
   const expected = Buffer.from(digest, 'hex');
   return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+function tokenHash(token) { return createHash('sha256').update(token).digest('hex'); }
+
+function createSession(response, userId) {
+  const token = randomBytes(32).toString('base64url');
+  const maxAge = sessionDays * 86_400;
+  database.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(tokenHash(token), userId, Date.now() + maxAge * 1000);
+  response.setHeader('Set-Cookie', `prepcove_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${production ? '; Secure' : ''}`);
+}
+
+function currentUser(request) {
+  const token = parseCookies(request.headers.cookie).prepcove_session;
+  if (!token) return undefined;
+  return database.prepare('SELECT users.id,users.name,users.email,users.handle,users.avatar FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash(token), Date.now());
 }
 
 const server = createServer(async (request, response) => {
