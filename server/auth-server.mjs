@@ -1,3 +1,4 @@
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -61,6 +62,18 @@ function send(response, status, data, origin = '') {
     ...(origin && allowedOrigin(origin) ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' } : {}),
   });
   response.end(body);
+}
+
+function passwordHash(password, salt = randomBytes(16).toString('hex')) {
+  return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
+}
+
+function passwordMatches(password, stored) {
+  const [salt, digest] = String(stored).split(':');
+  if (!salt || !digest) return false;
+  const actual = scryptSync(password, salt, 64);
+  const expected = Buffer.from(digest, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 const server = createServer(async (request, response) => {
