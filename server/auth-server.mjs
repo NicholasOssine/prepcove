@@ -45,6 +45,8 @@ database.exec(`
   );
 `);
 
+const attempts = new Map();
+
 function allowedOrigin(origin) {
   if (!origin) return true;
   if (configuredOrigin) return origin === configuredOrigin;
@@ -94,6 +96,15 @@ function currentUser(request) {
   const token = parseCookies(request.headers.cookie).prepcove_session;
   if (!token) return undefined;
   return database.prepare('SELECT users.id,users.name,users.email,users.handle,users.avatar FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash(token), Date.now());
+}
+
+function rateLimited(request, ledger = attempts, limit = 12) {
+  const key = request.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const recent = (ledger.get(key) || []).filter((time) => now - time < 10 * 60_000);
+  if (recent.length >= limit) return true;
+  recent.push(now); ledger.set(key, recent);
+  return false;
 }
 
 const server = createServer(async (request, response) => {
