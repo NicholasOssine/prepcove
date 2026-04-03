@@ -1,8 +1,47 @@
+import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const configuredDatabase = process.env.PREPCOVE_DB_PATH;
+const databasePath = configuredDatabase === ':memory:' ? configuredDatabase
+  : resolve(configuredDatabase || resolve(root, 'data', 'prepcove.sqlite'));
 const port = Number(process.env.PREPCOVE_AUTH_PORT || 8787);
 const production = process.env.NODE_ENV === 'production';
 const configuredOrigin = process.env.PREPCOVE_ORIGIN || '';
+
+if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: true });
+const database = new DatabaseSync(databasePath);
+database.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+  CREATE TABLE IF NOT EXISTS library_backups (
+    owner TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    updated_at INTEGER NOT NULL, archive BLOB NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS recovery_codes (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS support_reports (
+    id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, email TEXT NOT NULL, report TEXT NOT NULL
+  );
+`);
 
 function allowedOrigin(origin) {
   if (!origin) return true;
@@ -31,6 +70,7 @@ const server = createServer(async (request, response) => {
     response.writeHead(204, { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
     return response.end();
   }
+  database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
     return send(response, 404, { message: 'Not found.' }, origin);
   } catch (error) {
@@ -43,7 +83,7 @@ server.listen(port, '127.0.0.1', () => console.log(`PrepCove account service lis
 
 function shutdown() {
   server.closeAllConnections();
-  server.close(() => { process.exit(0); });
+  server.close(() => { database.close(); process.exit(0); });
   setTimeout(() => process.exit(0), 1_000).unref();
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutdown);
