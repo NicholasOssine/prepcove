@@ -152,6 +152,16 @@ const server = createServer(async (request, response) => {
   const path = new URL(request.url || '/', 'http://localhost').pathname;
   database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
+    if (request.method === 'GET' && path === '/api/auth/me') {
+      const user = currentUser(request);
+      return user ? send(response, 200, { user: publicUser(user) }, origin) : send(response, 401, { message: 'Not signed in.' }, origin);
+    }
+    if (request.method === 'POST' && path === '/api/auth/logout') {
+      const token = parseCookies(request.headers.cookie).prepcove_session;
+      if (token) database.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(token));
+      response.setHeader('Set-Cookie', `prepcove_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${production ? '; Secure' : ''}`);
+      return send(response, 200, { ok: true }, origin);
+    }
     if (request.method === 'POST' && (path === '/api/auth/signup' || path === '/api/auth/login')) {
       if (rateLimited(request)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
       const body = await readBody(request);
