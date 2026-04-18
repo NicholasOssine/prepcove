@@ -137,6 +137,22 @@
     </form>
   </dialog>
 
+  <section id="auth-view" class="site-view auth-view" hidden>
+    <div class="auth-card">
+      <a class="brand auth-brand" href="/" data-route="home"><svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true"><path class="cove" d="M6 23.5c4.7-1.1 7.1-5.6 8.6-11.8 4.1 4.1 8.6 6.2 15.4 6.3-2.9 7.2-8.2 11-15.2 11C10.9 29 7.9 27.2 6 23.5Z"/><path class="wave" d="M8 19.5c4.4.2 7.8 2 10.1 5.3"/></svg><span>PrepCove</span></a>
+      <h1 id="auth-title"></h1><p id="auth-intro"></p>
+      <p class="auth-or"><span id="auth-or-text">or with email</span></p>
+      <form id="auth-form">
+        <label id="auth-handle-field">Username<input id="auth-handle" name="handle" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_\-]{3,24}" spellcheck="false" autocapitalize="off" title="3 to 24 letters, digits, dashes or underscores"></label>
+        <label><span id="auth-login-label">Email</span><input id="auth-email" name="email" type="email" autocomplete="email" spellcheck="false" autocapitalize="off" required></label>
+        <label><span class="label-row"><span>Password</span><button id="auth-forgot" class="text-btn" type="button">Forgot password?</button></span><span class="password-field"><input id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" required></span></label>
+        <p id="auth-message" class="form-message" role="status"></p>
+        <button id="auth-submit" class="btn primary large" type="submit"></button>
+      </form>
+      <p id="auth-switch" class="auth-switch"></p>
+    </div>
+  </section>
+
   <section id="settings-view" class="site-view page-view settings-view" hidden>
     <header class="page-head"><div><h1>Settings</h1><p>Customize your cove to fit you.</p></div></header>
     <div class="settings-layout">

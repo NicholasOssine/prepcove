@@ -22,7 +22,8 @@ import { createSample } from './sample.js';
 import { showHomePreview } from './home-preview.js';
 
 const views = {
-  home: $('home-view'), library: $('library-view'), settings: $('settings-view'), workspace: $('workspace-view'),
+  home: $('home-view'), library: $('library-view'), auth: $('auth-view'),
+  settings: $('settings-view'), workspace: $('workspace-view'),
 };
 
 const siteHeader = $('site-header');
@@ -121,6 +122,9 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     document.title = 'Settings - PrepCove';
     await renderSettings(landingSection);
     landingSection = 'appearance';
+  } else if (next === 'login' || next === 'signup') {
+    views.auth.hidden = false;
+    renderAuth(next);
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -452,6 +456,29 @@ async function renderLibrary(): Promise<void> {
     });
     return row;
   }));
+}
+
+function renderAuth(kind: 'login' | 'signup'): void {
+  const signup = kind === 'signup';
+  $('auth-title').textContent = signup ? 'Bring all your theory home.' : 'Welcome back to your cove.';
+  $('auth-intro').textContent = signup ? 'One warm, quiet place for every line you play. Free, with no limits.' : 'Your repertoire is right where you left it.';
+  $('auth-handle-field').hidden = !signup;
+  $<HTMLInputElement>('auth-handle').required = signup;
+  const login = $<HTMLInputElement>('auth-email');
+  login.type = signup ? 'email' : 'text';
+  login.autocomplete = signup ? 'email' : 'username';
+  $('auth-login-label').textContent = signup ? 'Email' : 'Username or email';
+  $('auth-or-text').textContent = signup ? 'or with email' : 'or with your password';
+  $('auth-forgot').hidden = signup;
+  const password = $<HTMLInputElement>('auth-password');
+  password.autocomplete = signup ? 'new-password' : 'current-password';
+  $('auth-submit').textContent = signup ? 'Create account' : 'Log in';
+  $('auth-switch').innerHTML = signup ? 'Already have an account? <a href="/login" data-auth-link>Log in</a>' : 'New to PrepCove? <a href="/signup" data-auth-link>Create an account</a>';
+  $('auth-switch').querySelector('a')!.addEventListener('click', (event) => { event.preventDefault(); navigate(signup ? 'login' : 'signup'); });
+  const error = new URLSearchParams(location.hash.slice(1)).get('error');
+  $('auth-message').textContent = error === 'google' ? 'Google sign-in did not finish. Try again, or use email.' : '';
+  if (error) history.replaceState({}, '', location.pathname);
+  document.title = `${signup ? 'Create account' : 'Log in'} - PrepCove`;
 }
 
 const PIECE_SETS = [
