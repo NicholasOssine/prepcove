@@ -334,6 +334,44 @@ body.product-page.chapters-open { overflow: auto; }
 .deleted-row small { color: var(--quiet); }
 .btn.subtle.danger { background: transparent; border-color: transparent; }
 
+.auth-aside {
+  position: relative;
+  margin: 14px;
+  overflow: hidden;
+  border-radius: var(--r-3);
+  background: var(--sq-dark);
+}
+.auth-aside { display: flex; flex-direction: column; padding: 11% 10%; }
+.auth-aside h2 {
+  position: relative;
+  z-index: 2;
+  max-width: 11em;
+  margin: 0;
+  color: #000;
+  font-size: clamp(30px, 3.2vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+}
+.auth-aside h2 span { display: block; margin-top: .14em; color: rgb(0 0 0 / .5); }
+.hero-points.auth-points {
+  position: relative;
+  z-index: 2;
+  max-width: 30em;
+  margin-top: 34px;
+  color: rgb(0 0 0 / .82);
+  font-size: var(--t3);
+}
+.hero-points.auth-points svg { background: #000; stroke: #fff; }
+.auth-cove {
+  position: absolute;
+  right: -8%;
+  bottom: -16%;
+  width: 78%;
+  fill: var(--sq-light);
+  opacity: .55;
+  transform: rotate(-7deg);
+}
+
 .settings-layout { margin-top: 54px; display: grid; grid-template-columns: 210px minmax(0,700px); gap: 72px; }
 .settings-nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .settings-nav button {
@@ -764,6 +802,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 
 @media (max-width: 1000px) {
   .collection-grid { grid-template-columns: repeat(2,1fr); }
+  .auth-aside { display: none; }
 }
 
 @media (max-width: 720px) {
