@@ -345,6 +345,19 @@ body.product-page.chapters-open { overflow: auto; }
 .auth-card h1 { margin: 0 0 0 -.04em; font-size: 42px; line-height: 1.03; letter-spacing: -.05em; }
 .auth-card > p:not(.auth-switch) { margin-top: 14px; color: var(--quiet); line-height: 1.55; }
 #auth-form { margin-top: 18px; display: grid; gap: 14px; }
+.auth-providers { margin-top: 30px; display: grid; gap: 10px; }
+.auth-providers .provider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+.auth-providers .provider:hover { border-color: var(--quiet); background: var(--paper-2); }
 .auth-or {
   display: flex;
   align-items: center;

@@ -40,9 +40,11 @@ const collectionName = $('workspace-collection-name');
 const globalSave = $('global-save-state');
 const workspaceSave = $('workspace-save-state');
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
+const API_URL = (import.meta.env.VITE_PREPCOVE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api';
 
 type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile' | 'login' | 'signup' | 'settings' | 'privacy' | 'terms';
 type SettingsSection = 'profile' | 'appearance' | 'sound' | 'storage' | 'account';
+type Account = {};
 let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let afterAuth: (() => void) | null = null;
@@ -136,6 +138,16 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
 
 function openWorkspace(id = currentCollectionId): void {
   navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
+}
+
+async function apiRequest<T>(path: string, body?: object): Promise<T> {
+  const response = await fetch(`${API_URL}/${path}`, {
+    credentials: 'include', cache: 'no-store',
+    ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw Object.assign(new Error(data?.message || 'The account service is unavailable.'), { status: response.status });
+  return data as T;
 }
 
 const quickDialog = $<HTMLDialogElement>('quick-start-dialog');
@@ -478,7 +490,37 @@ function renderAuth(kind: 'login' | 'signup'): void {
   const error = new URLSearchParams(location.hash.slice(1)).get('error');
   $('auth-message').textContent = error === 'google' ? 'Google sign-in did not finish. Try again, or use email.' : '';
   if (error) history.replaceState({}, '', location.pathname);
+  const next = afterAuth ? location.pathname : '/library';
+  $<HTMLAnchorElement>('auth-google').href = `${API_URL}/auth/google/start?next=${encodeURIComponent(next === '/login' || next === '/signup' ? '/library' : next)}`;
   document.title = `${signup ? 'Create account' : 'Log in'} - PrepCove`;
+}
+
+async function submitAuth(event: SubmitEvent): Promise<void> {
+  event.preventDefault();
+  const message = $('auth-message');
+  const signup = route === 'signup';
+  const button = $<HTMLButtonElement>('auth-submit');
+  button.disabled = true; button.textContent = signup ? 'Creating account…' : 'Logging in…';
+  const value = (id: string) => $<HTMLInputElement>(id).value.trim();
+  try {
+    const response = await fetch(`${API_URL}/auth/${signup ? 'signup' : 'login'}`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(signup
+        ? { handle: value('auth-handle'), email: value('auth-email'), password: $<HTMLInputElement>('auth-password').value }
+        : { login: value('auth-email'), password: $<HTMLInputElement>('auth-password').value }),
+    });
+    const data = await response.json().catch(() => ({})) as { user?: Account; message?: string };
+    if (!response.ok || !data.user) throw new Error(data.message || 'Could not log in.');
+    $<HTMLFormElement>('auth-form').reset();
+    signedIn(data.user);
+  } catch (error) { message.textContent = error instanceof Error ? error.message : 'Could not reach the account service.'; }
+  finally { button.disabled = false; button.textContent = signup ? 'Create account' : 'Log in'; }
+}
+
+function signedIn(user: Account): void {
+  const resume = afterAuth;
+  afterAuth = null;
+  if (resume) resume(); else navigate('library');
 }
 
 const PIECE_SETS = [
@@ -619,6 +661,7 @@ $('global-settings').addEventListener('click', () => navigate('settings'));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
+$<HTMLFormElement>('auth-form').addEventListener('submit', (event) => void submitAuth(event));
 libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLibrarySearch));
 libraryFilter.addEventListener('input', () => void renderLibrary());
 librarySort.addEventListener('change', () => {
