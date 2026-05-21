@@ -77,6 +77,7 @@ function routePath(next: Route, id = currentCollectionId): string {
 }
 
 function navigate(next: Route, id?: string, replace = false): void {
+  showPassword(false);
   const path = routePath(next, id);
   if (location.pathname !== path) history[replace ? 'replaceState' : 'pushState']({}, '', path);
   void renderRoute(next, id);
@@ -711,3 +712,23 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.service
 
 $('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
 void renderRoute();
+
+function showPassword(shown: boolean): void {
+  const reveal = document.getElementById('auth-reveal'), password = document.getElementById('auth-password') as HTMLInputElement | null;
+  if (!reveal || !password) return;
+  password.type = shown ? 'text' : 'password';
+  reveal.setAttribute('aria-pressed', String(shown));
+  reveal.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+  reveal.title = shown ? 'Hide password' : 'Show password';
+}
+document.getElementById('auth-reveal')?.addEventListener('click', (event) => {
+  event.preventDefault();
+  const password = document.getElementById('auth-password') as HTMLInputElement | null;
+  const end = password?.selectionEnd ?? null;
+  showPassword(password?.type === 'password');
+  password?.focus();
+  if (end !== null) password?.setSelectionRange(end, end);
+});
+document.getElementById('auth-form')?.addEventListener('submit', () => showPassword(false));
+window.addEventListener('popstate', () => showPassword(false));
+showPassword(false);

@@ -379,6 +379,29 @@ body.product-page.chapters-open { overflow: auto; }
 }
 #auth-form .password-field { position: relative; display: block; }
 #auth-form .password-field input { padding-right: 52px; }
+#auth-reveal {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-50%);
+  border-radius: var(--pill);
+  color: var(--quiet);
+}
+#auth-reveal:hover { color: var(--ink); background: var(--paper-2); }
+#auth-reveal svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#auth-reveal[aria-pressed="true"] .eye-open, #auth-reveal[aria-pressed="false"] .eye-shut { display: none; }
 #auth-form input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px var(--paper-3); }
 #auth-form .btn { margin-top: 4px; width: 100%; }
 .form-message { min-height: 18px; color: var(--bad); font-size: var(--t1); line-height: 1.4; }
