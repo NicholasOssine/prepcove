@@ -3,6 +3,7 @@ import './shell.css';
 import { flushLocalWorkspace, stopTraining } from './main.js';
 import { restoreArchive } from './backup.js';
 import { parseGame, scanGames } from './parser.js';
+import { profileUrl } from './sharing.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
@@ -44,9 +45,10 @@ const API_URL = (import.meta.env.VITE_PREPCOVE_API_URL as string | undefined)?.r
 
 type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile' | 'login' | 'signup' | 'settings' | 'privacy' | 'terms';
 type SettingsSection = 'profile' | 'appearance' | 'sound' | 'storage' | 'account';
-type Account = {};
+type Account = { name?: string; email: string; handle?: string; avatar?: string };
 let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
+let account: Account | null = null;
 let afterAuth: (() => void) | null = null;
 let openDeleted = false;
 let landingSection: SettingsSection = lichessLanding ? 'account' : 'appearance';
@@ -73,6 +75,7 @@ function pathRoute(pathname = location.pathname): { route: Route; id?: string } 
 function routePath(next: Route, id = currentCollectionId): string {
   if (next === 'home') return '/';
   if (next === 'workspace') return `/workspace/${encodeURIComponent(id || 'current')}`;
+  if (next === 'profile') return profileUrl(id || account?.handle || '');
   return `/${next}`;
 }
 
@@ -519,9 +522,23 @@ async function submitAuth(event: SubmitEvent): Promise<void> {
 }
 
 function signedIn(user: Account): void {
+  account = user;
+  updateAccountUI();
   const resume = afterAuth;
   afterAuth = null;
   if (resume) resume(); else navigate('library');
+}
+
+function updateAccountUI(): void {
+  const signedIn = Boolean(account);
+  $('login-link').hidden = signedIn; $('signup-link').hidden = signedIn;
+  const chip = $('account-chip'); chip.hidden = !signedIn;
+  const face = chip.querySelector('span')!;
+  face.textContent = account?.avatar ? '' : (account?.name || account?.email || '').slice(0, 1).toUpperCase();
+  face.style.backgroundImage = account?.avatar ? `url("${account.avatar}")` : '';
+  chip.classList.toggle('has-photo', Boolean(account?.avatar));
+  chip.setAttribute('aria-label', 'Your profile');
+  chip.title = 'Your profile';
 }
 
 const PIECE_SETS = [
@@ -662,6 +679,10 @@ $('global-settings').addEventListener('click', () => navigate('settings'));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
+$('account-chip').addEventListener('click', () => {
+  if (account?.handle) navigate('profile', account.handle);
+  else { landingSection = 'profile'; navigate('settings'); }
+});
 $<HTMLFormElement>('auth-form').addEventListener('submit', (event) => void submitAuth(event));
 libraryFilter.addEventListener('focus', () => void listWorkspaces().then(warmLibrarySearch));
 libraryFilter.addEventListener('input', () => void renderLibrary());
@@ -710,6 +731,14 @@ document.addEventListener('keydown', (event) => {
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js');
 
+const accountReady = fetch(`${API_URL}/auth/me`, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(async (response) => {
+  if (response.status !== 401 && !response.ok) return;
+  const data = await response.json().catch(() => ({})) as { user?: Account };
+  account = data.user ?? null; updateAccountUI();
+  if (pathRoute().route === 'home' && account) navigate('library', undefined, true);
+}).catch(() => undefined);
+
+updateAccountUI();
 $('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
 void renderRoute();
 
