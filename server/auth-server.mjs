@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { freeHandle, HANDLE, migrateUsers } from './people.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configuredDatabase = process.env.PREPCOVE_DB_PATH;
@@ -44,6 +45,8 @@ database.exec(`
     id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, email TEXT NOT NULL, report TEXT NOT NULL
   );
 `);
+
+migrateUsers(database);
 
 const attempts = new Map();
 
@@ -152,6 +155,11 @@ const server = createServer(async (request, response) => {
   const path = new URL(request.url || '/', 'http://localhost').pathname;
   database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
+    if (request.method === 'GET' && path === '/api/auth/handle') {
+      const handle = String(new URL(request.url, 'http://localhost').searchParams.get('handle') || '');
+      const valid = HANDLE.test(handle);
+      return send(response, 200, { valid, free: valid && !database.prepare('SELECT 1 FROM users WHERE handle=? COLLATE NOCASE').get(handle) }, origin);
+    }
     if (request.method === 'GET' && path === '/api/auth/me') {
       const user = currentUser(request);
       return user ? send(response, 200, { user: publicUser(user) }, origin) : send(response, 401, { message: 'Not signed in.' }, origin);
@@ -170,8 +178,15 @@ const server = createServer(async (request, response) => {
       if (path.endsWith('/signup')) {
         const email = String(body.email || '').trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(email)) return send(response, 400, { message: 'Enter a valid email address.' }, origin);
+        const handle = String(body.handle ?? '').trim() || (body.name ? freeHandle(database, String(body.name)) : '');
+        const name = (String(body.name || '').trim() || handle).slice(0, 80);
+        if (!HANDLE.test(handle)) return send(response, 400, { message: 'A username has 3 to 24 letters, digits, dashes or underscores.' }, origin);
+        if (database.prepare('SELECT 1 FROM users WHERE handle=? COLLATE NOCASE').get(handle)) return send(response, 409, { message: 'That username is taken.' }, origin);
         if (database.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return send(response, 409, { message: 'An account with that email already exists. Log in, or reset your password.' }, origin);
-        return send(response, 201, {}, origin);
+        const user = { id: randomBytes(16).toString('hex'), name, email, handle, avatar: '' };
+        database.prepare('INSERT INTO users(id,name,email,password_hash,created_at,handle) VALUES(?,?,?,?,?,?)').run(user.id, user.name, user.email, passwordHash(password), Date.now(), user.handle);
+        createSession(response, user.id);
+        return send(response, 201, { user: publicUser(user) }, origin);
       }
       const user = userByLogin(body.login ?? body.email);
       if (!user || !passwordMatches(password, user.password_hash)) return send(response, 401, { message: 'That username or email and password don’t match.' }, origin);
