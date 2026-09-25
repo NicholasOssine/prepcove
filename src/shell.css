@@ -1000,6 +1000,8 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 #auth-form .label-row .text-btn { padding: 0; font-size: var(--t2); }
 #auth-form .label-row .text-btn:hover { color: var(--ink); }
 #auth-form [hidden] { display: none; }
+#auth-form .field-note { padding-left: 18px; color: #d64545; font-weight: 500; }
+#auth-form .field-note[hidden] { display: none; }
 
 .quick-start-dialog { width: min(500px, calc(100vw - 32px)); }
 .quick-start-dialog .sharing-form { display: grid; gap: 18px; }

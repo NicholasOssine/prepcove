@@ -529,6 +529,27 @@ function signedIn(user: Account): void {
   if (resume) resume(); else navigate('library');
 }
 
+const handleInput = $<HTMLInputElement>('auth-handle');
+let handleCheck = 0;
+function paintHandle(): void {
+  const handle = handleInput.value.trim();
+  const run = ++handleCheck;
+  const note = $('auth-handle-note');
+  handleInput.setCustomValidity('');
+  note.hidden = true;
+  if (!/^[A-Za-z0-9_-]{3,24}$/.test(handle)) return;
+  window.setTimeout(() => {
+    if (run !== handleCheck) return;
+    void apiRequest<{ free: boolean }>('auth/handle?handle=' + encodeURIComponent(handle)).then(({ free }) => {
+      if (run !== handleCheck) return;
+      handleInput.setCustomValidity(free ? '' : 'That username is taken.');
+      note.hidden = free;
+    }).catch(() => undefined);
+  }, 300);
+}
+handleInput.addEventListener('input', paintHandle);
+$<HTMLFormElement>('auth-form').addEventListener('reset', () => window.setTimeout(paintHandle));
+
 function updateAccountUI(): void {
   const signedIn = Boolean(account);
   $('login-link').hidden = signedIn; $('signup-link').hidden = signedIn;
