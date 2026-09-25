@@ -600,6 +600,28 @@ async function renderSettings(section: SettingsSection): Promise<void> {
     const used = estimate?.usage ? formatBytes(estimate.usage) : 'Unavailable';
     content.innerHTML = `<div class="setting-head"><h2>Storage</h2><p>Large files remain quick because PrepCove reads and saves them in this browser.</p></div><div class="storage-summary"><div><strong>${workspaces.length}</strong><span>Collections</span></div><div><strong>${sources.length}</strong><span>Imported sources</span></div><div><strong>${used}</strong><span>Browser storage used</span></div></div>`;
     mountBackupSettings(content);
+  } else if (section === 'account') {
+    content.innerHTML = account
+      ? `<div class="setting-head"><h2>Account</h2><p>How you sign in, and the services PrepCove connects to.</p></div><div class="setting-row account-row"><span class="account-face"></span><span><strong>${escapeHtml(account.name || account.handle || 'You')}</strong><small>${escapeHtml([account.email, account.handle ? '@' + account.handle : ''].filter(Boolean).join(' · '))}</small></span><button id="logout" class="btn" type="button">Log out</button></div>`
+      : `<div class="setting-head"><h2>Account</h2><p>Log in to put collections online, collaborate and add friends.</p></div><div class="account-callout"><div><strong>Your collections are ready.</strong><p>You can keep editing and exporting collections in this browser as a guest.</p></div><a class="btn primary" href="/signup" data-settings-signup>Create account</a><a class="btn" href="/login" data-settings-login>Log in</a></div>`;
+    content.querySelector('[data-settings-signup]')?.addEventListener('click', (event) => { event.preventDefault(); navigate('signup'); });
+    content.querySelector('[data-settings-login]')?.addEventListener('click', (event) => { event.preventDefault(); navigate('login'); });
+    content.querySelector<HTMLButtonElement>('#logout')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      try {
+        const response = await fetch(`${API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+        if (!response.ok) throw new Error();
+        account = null; updateAccountUI();
+        navigate('home');
+      } catch {
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Could not log out. Check your connection and try again.';
+        content.querySelector('[role="status"]')?.remove();
+        content.append(status);
+      } finally { button.disabled = false; }
+    });
   }
 }
 
