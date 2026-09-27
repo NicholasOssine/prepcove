@@ -1,10 +1,11 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { freeHandle, HANDLE, migrateUsers } from './people.mjs';
+import { mailConfigured, sendMail } from './mail.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configuredDatabase = process.env.PREPCOVE_DB_PATH;
@@ -49,6 +50,8 @@ database.exec(`
 migrateUsers(database);
 
 const attempts = new Map();
+const recoveryAttempts = new Map();
+const RECOVERY_MINUTES = 15;
 
 function allowedOrigin(origin) {
   if (!origin) return true;
@@ -113,7 +116,8 @@ function passwordMatches(password, stored) {
 
 function tokenHash(token) { return createHash('sha256').update(token).digest('hex'); }
 
-function publicUser(user) { return { id: user.id, name: user.name, handle: user.handle, avatar: user.avatar ?? '' }; }
+const realEmail = (email) => email.endsWith('.invalid') ? '' : email;
+function publicUser(user) { return { id: user.id, name: user.name, email: realEmail(user.email), handle: user.handle, avatar: user.avatar ?? '' }; }
 
 function createSession(response, userId) {
   const token = randomBytes(32).toString('base64url');
@@ -134,6 +138,19 @@ function userByLogin(login) {
   return value.includes('@')
     ? database.prepare('SELECT id,name,email,handle,avatar,password_hash FROM users WHERE email=?').get(value.toLowerCase())
     : database.prepare('SELECT id,name,email,handle,avatar,password_hash FROM users WHERE handle=? COLLATE NOCASE').get(value);
+}
+
+const codeHash = (userId, code) => tokenHash(userId + ':' + code);
+
+async function sendRecoveryCode(user) {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  database.prepare('INSERT OR REPLACE INTO recovery_codes(user_id,code_hash,expires_at,tries) VALUES(?,?,?,0)')
+    .run(user.id, codeHash(user.id, code), Date.now() + RECOVERY_MINUTES * 60_000);
+  await sendMail({
+    to: user.email,
+    subject: `${code} is your PrepCove code`,
+    text: `${code} is your PrepCove code.\n\nEnter it to choose a new password. It expires in ${RECOVERY_MINUTES} minutes.\n\nIf you didn't ask for this, ignore this email. Your password won't change.\n\nPrepCove · ${configuredOrigin || 'http://localhost:5173'}`,
+  });
 }
 
 function rateLimited(request, ledger = attempts, limit = 12) {
@@ -168,6 +185,17 @@ const server = createServer(async (request, response) => {
       const token = parseCookies(request.headers.cookie).prepcove_session;
       if (token) database.prepare('DELETE FROM sessions WHERE token_hash=?').run(tokenHash(token));
       response.setHeader('Set-Cookie', `prepcove_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${production ? '; Secure' : ''}`);
+      return send(response, 200, { ok: true }, origin);
+    }
+    if (request.method === 'POST' && path === '/api/auth/recover/start') {
+      if (rateLimited(request, recoveryAttempts, 6)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
+      if (!mailConfigured()) return send(response, 503, { message: 'Email isn’t set up on this server yet, so codes can’t be sent.' }, origin);
+      const body = await readBody(request);
+      const user = userByLogin(body.login);
+      if (user && realEmail(user.email)) {
+        try { await sendRecoveryCode(user); }
+        catch (error) { console.error('Recovery email failed:', error.message); return send(response, 502, { message: 'The email could not be sent. Try again in a minute.' }, origin); }
+      }
       return send(response, 200, { ok: true }, origin);
     }
     if (request.method === 'POST' && (path === '/api/auth/signup' || path === '/api/auth/login')) {
