@@ -550,6 +550,40 @@ function paintHandle(): void {
 handleInput.addEventListener('input', paintHandle);
 $<HTMLFormElement>('auth-form').addEventListener('reset', () => window.setTimeout(paintHandle));
 
+const recoverDialog = $<HTMLDialogElement>('recover-dialog');
+const recoverSteps = { ask: $<HTMLFormElement>('recover-ask') };
+const codeInput = $<HTMLInputElement>('recover-code');
+let recoverLogin = '';
+function recoverStep(step: keyof typeof recoverSteps): void {
+  for (const [key, form] of Object.entries(recoverSteps)) form.hidden = key !== step;
+  $('recover-title').textContent = step === 'ask' ? 'Forgot your password?' : step === 'code' ? 'Enter the code we emailed you' : 'Choose a new password';
+  for (const status of recoverDialog.querySelectorAll('.sharing-status')) status.textContent = '';
+  (step === 'ask' ? $<HTMLInputElement>('recover-login') : step === 'code' ? codeInput : $<HTMLInputElement>('recover-password')).focus();
+}
+function openRecovery(): void {
+  for (const form of Object.values(recoverSteps)) form.reset();
+  $<HTMLInputElement>('recover-login').value = $<HTMLInputElement>('auth-email').value.trim();
+  recoverDialog.showModal();
+  recoverStep('ask');
+}
+async function sendCode(status: HTMLElement): Promise<boolean> {
+  status.textContent = 'Sending…';
+  try {
+    await apiRequest('auth/recover/start', { login: recoverLogin });
+    status.textContent = '';
+    return true;
+  } catch (error) { status.textContent = error instanceof Error ? error.message : 'Could not send the code.'; return false; }
+}
+$('auth-forgot').addEventListener('click', openRecovery);
+$('recover-close').addEventListener('click', () => recoverDialog.close());
+recoverSteps.ask.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = recoverSteps.ask.querySelector<HTMLButtonElement>('[type=submit]')!;
+  recoverLogin = $<HTMLInputElement>('recover-login').value.trim();
+  button.disabled = true;
+  button.disabled = false;
+});
+
 function updateAccountUI(): void {
   const signedIn = Boolean(account);
   $('login-link').hidden = signedIn; $('signup-link').hidden = signedIn;
