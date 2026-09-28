@@ -551,9 +551,10 @@ handleInput.addEventListener('input', paintHandle);
 $<HTMLFormElement>('auth-form').addEventListener('reset', () => window.setTimeout(paintHandle));
 
 const recoverDialog = $<HTMLDialogElement>('recover-dialog');
-const recoverSteps = { ask: $<HTMLFormElement>('recover-ask') };
+const recoverSteps = { ask: $<HTMLFormElement>('recover-ask'), code: $<HTMLFormElement>('recover-code-form'), finish: $<HTMLFormElement>('recover-finish') };
 const codeInput = $<HTMLInputElement>('recover-code');
 let recoverLogin = '';
+let recoverCode = '';
 function recoverStep(step: keyof typeof recoverSteps): void {
   for (const [key, form] of Object.entries(recoverSteps)) form.hidden = key !== step;
   $('recover-title').textContent = step === 'ask' ? 'Forgot your password?' : step === 'code' ? 'Enter the code we emailed you' : 'Choose a new password';
@@ -581,7 +582,50 @@ recoverSteps.ask.addEventListener('submit', async (event) => {
   const button = recoverSteps.ask.querySelector<HTMLButtonElement>('[type=submit]')!;
   recoverLogin = $<HTMLInputElement>('recover-login').value.trim();
   button.disabled = true;
+  if (await sendCode($('recover-ask-status'))) recoverStep('code');
   button.disabled = false;
+});
+let checking = false;
+async function checkCode(): Promise<void> {
+  const code = codeInput.value.replace(/\D/g, '');
+  if (code.length !== 6 || checking) return;
+  checking = true;
+  const status = $('recover-code-status');
+  status.textContent = 'Checking…';
+  try {
+    await apiRequest('auth/recover/verify', { login: recoverLogin, code });
+    recoverCode = code;
+    recoverStep('finish');
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : 'That code didn’t work.';
+  } finally { checking = false; }
+}
+codeInput.addEventListener('input', () => {
+  const digits = codeInput.value.replace(/\D/g, '').slice(0, 6);
+  if (codeInput.value !== digits) codeInput.value = digits;
+  void checkCode();
+});
+recoverSteps.code.addEventListener('submit', (event) => { event.preventDefault(); void checkCode(); });
+$('recover-again').addEventListener('click', async () => {
+  const status = $('recover-code-status');
+  codeInput.value = '';
+  if (await sendCode(status)) status.textContent = 'New code sent.';
+  codeInput.focus();
+});
+recoverSteps.finish.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = recoverSteps.finish.querySelector<HTMLButtonElement>('[type=submit]')!;
+  const status = $('recover-finish-status');
+  button.disabled = true; status.textContent = 'Saving…';
+  try {
+    const { user } = await apiRequest<{ user: Account }>('auth/recover/finish', {
+      login: recoverLogin, code: recoverCode, password: $<HTMLInputElement>('recover-password').value,
+    });
+    recoverDialog.close();
+    window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: 'Password saved. You’re logged in.' }));
+    signedIn(user);
+  } catch (error) { status.textContent = error instanceof Error ? error.message : 'Could not save the password.'; }
+  finally { button.disabled = false; }
 });
 
 function updateAccountUI(): void {

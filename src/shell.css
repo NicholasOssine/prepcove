@@ -1023,6 +1023,8 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .code-input::placeholder { color: var(--line-2); }
 .code-input::selection { background: var(--line-2); color: var(--ink); }
 .code-input:focus { border-color: var(--ink); background: var(--paper); }
+#recover-again { justify-self: center; padding: 2px 0; }
+#recover-again:hover { color: var(--ink); }
 
 .quick-start-dialog { width: min(500px, calc(100vw - 32px)); }
 .quick-start-dialog .sharing-form { display: grid; gap: 18px; }

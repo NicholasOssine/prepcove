@@ -173,13 +173,17 @@
     <header class="sharing-dialog-head"><h2 id="recover-title">Forgot your password?</h2><button type="button" class="icon-btn" id="recover-close" aria-label="Close"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg></button></header>
     <form id="recover-ask" class="sharing-form">
       <label class="sharing-field">Username or email<input id="recover-login" name="login" autocomplete="username" spellcheck="false" autocapitalize="off" required></label>
+      <p id="recover-ask-status" class="sharing-status" role="status"></p>
       <div class="sharing-actions"><button type="submit" class="btn primary">Send code</button></div>
     </form>
     <form id="recover-code-form" class="sharing-form" hidden>
       <input id="recover-code" class="code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" aria-label="Code" spellcheck="false">
+      <p id="recover-code-status" class="sharing-status" role="status"></p>
+      <button id="recover-again" type="button" class="text-btn">Resend code</button>
     </form>
     <form id="recover-finish" class="sharing-form" hidden>
       <label class="sharing-field">New password<input id="recover-password" name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <p id="recover-finish-status" class="sharing-status" role="status"></p>
       <div class="sharing-actions"><button type="submit" class="btn primary">Save password</button></div>
     </form>
   </dialog>
