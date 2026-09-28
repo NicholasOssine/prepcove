@@ -150,8 +150,25 @@ async function sendRecoveryCode(user) {
     to: user.email,
     subject: `${code} is your PrepCove code`,
     text: `${code} is your PrepCove code.\n\nEnter it to choose a new password. It expires in ${RECOVERY_MINUTES} minutes.\n\nIf you didn't ask for this, ignore this email. Your password won't change.\n\nPrepCove · ${configuredOrigin || 'http://localhost:5173'}`,
+    html: recoveryHtml(code, user.handle),
   });
 }
+
+function recoveryHtml(code, handle) {
+  const site = (configuredOrigin || 'http://localhost:5173').replace(/\/$/, '');
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#f4f4f5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#fff;border-radius:16px;padding:32px">
+<tr><td style="font-size:17px;font-weight:700;padding-bottom:24px">PrepCove</td></tr>
+<tr><td style="font-size:15px;line-height:1.5;padding-bottom:16px">Hi @${escapeHtml(handle)}, here is your code to reset your password:</td></tr>
+<tr><td align="center" style="padding:8px 0 20px"><div style="display:inline-block;padding:14px 22px;border-radius:12px;background:#f4f4f5;font-size:32px;font-weight:700;letter-spacing:8px;font-family:'SF Mono',Menlo,Consolas,monospace;user-select:all">${code}</div></td></tr>
+<tr><td style="font-size:14px;line-height:1.5;color:#555">It expires in ${RECOVERY_MINUTES} minutes. If you didn't ask for it, ignore this email. Your password won't change.</td></tr>
+<tr><td style="font-size:12px;color:#888;padding-top:28px;border-top:1px solid #eee;margin-top:24px"><a href="${site}" style="color:#888">${site.replace(/^https?:\/\//, '')}</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 function rateLimited(request, ledger = attempts, limit = 12) {
   const key = request.socket.remoteAddress || 'unknown';
