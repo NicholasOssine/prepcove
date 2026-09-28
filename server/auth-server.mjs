@@ -170,6 +170,8 @@ function recoveryHtml(code, handle) {
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
+const userById = (id) => database.prepare('SELECT id,name,email,handle,avatar FROM users WHERE id=?').get(id);
+
 function rateLimited(request, ledger = attempts, limit = 12) {
   const key = request.socket.remoteAddress || 'unknown';
   const now = Date.now();
@@ -214,6 +216,28 @@ const server = createServer(async (request, response) => {
         catch (error) { console.error('Recovery email failed:', error.message); return send(response, 502, { message: 'The email could not be sent. Try again in a minute.' }, origin); }
       }
       return send(response, 200, { ok: true }, origin);
+    }
+    if (request.method === 'POST' && (path === '/api/auth/recover/finish' || path === '/api/auth/recover/verify')) {
+      if (rateLimited(request, recoveryAttempts, 20)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
+      const body = await readBody(request);
+      const checking = path.endsWith('/verify');
+      const password = String(body.password || '');
+      if (!checking && (password.length < 8 || password.length > 256)) return send(response, 400, { message: 'Password must be between 8 and 256 characters.' }, origin);
+      const user = userByLogin(body.login);
+      const row = user && database.prepare('SELECT code_hash,expires_at,tries FROM recovery_codes WHERE user_id=?').get(user.id);
+      const code = String(body.code || '').replace(/\s+/g, '');
+      const wrong = () => send(response, 400, { message: 'That code didn’t work. Check it, or send a new one.' }, origin);
+      if (!row || row.expires_at < Date.now() || row.tries >= 5) return wrong();
+      if (!/^\d{6}$/.test(code) || !timingSafeEqual(Buffer.from(codeHash(user.id, code)), Buffer.from(row.code_hash))) {
+        database.prepare('UPDATE recovery_codes SET tries=tries+1 WHERE user_id=?').run(user.id);
+        return wrong();
+      }
+      if (checking) return send(response, 200, { ok: true }, origin);
+      database.prepare('DELETE FROM recovery_codes WHERE user_id=?').run(user.id);
+      database.prepare('UPDATE users SET password_hash=? WHERE id=?').run(passwordHash(password), user.id);
+      database.prepare('DELETE FROM sessions WHERE user_id=?').run(user.id);
+      createSession(response, user.id);
+      return send(response, 200, { user: publicUser(userById(user.id)) }, origin);
     }
     if (request.method === 'POST' && (path === '/api/auth/signup' || path === '/api/auth/login')) {
       if (rateLimited(request)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
