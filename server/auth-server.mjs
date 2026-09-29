@@ -17,6 +17,7 @@ const configuredOrigin = process.env.PREPCOVE_ORIGIN || '';
 const sessionDays = 30;
 const googleClient = process.env.PREPCOVE_GOOGLE_CLIENT_ID || '';
 const googleSecret = process.env.PREPCOVE_GOOGLE_CLIENT_SECRET || '';
+const lichessApi = (process.env.PREPCOVE_LICHESS_API || 'https://lichess.org').replace(/\/$/, '');
 
 if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: true });
 const database = new DatabaseSync(databasePath);
@@ -134,6 +135,15 @@ function currentUser(request) {
   return database.prepare('SELECT users.id,users.name,users.email,users.handle,users.avatar FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash(token), Date.now());
 }
 
+function importLichess(id, lichess, rated) {
+  const row = database.prepare('SELECT ratings, links FROM users WHERE id=?').get(id);
+  const parse = (text) => { try { return JSON.parse(text || '{}'); } catch { return {}; } };
+  const ratings = Object.fromEntries(Object.entries(parse(row.ratings)).filter(([kind]) => kind !== 'lichess' && !kind.startsWith('lichess_')));
+  const links = parse(row.links);
+  if (!links.lichess) links.lichess = lichess.username;
+  database.prepare('UPDATE users SET ratings=?, links=? WHERE id=?').run(JSON.stringify({ ...ratings, ...rated }), JSON.stringify(links), id);
+}
+
 function providerUser(column, subject, { email = '', name, handle, links = {}, ratings = {} }) {
   let found = database.prepare(`SELECT id FROM users WHERE ${column}=?`).get(subject);
   if (!found && email) {
@@ -245,6 +255,30 @@ const server = createServer(async (request, response) => {
         response.writeHead(302, { Location: safeNext(decodeURIComponent(next || '')), 'Cache-Control': 'no-store' });
         return response.end();
       } catch { return redirect(response, '/login#error=google', clear); }
+    }
+    if (request.method === 'POST' && (path === '/api/auth/lichess' || path === '/api/auth/lichess/connect')) {
+      if (rateLimited(request)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
+      const connecting = path.endsWith('/connect');
+      const signedIn = connecting ? currentUser(request) : null;
+      if (connecting && !signedIn) return send(response, 401, { message: 'Log in first.' }, origin);
+      const { token } = await readBody(request);
+      if (typeof token !== 'string' || !/^[\w-]{8,200}$/.test(token)) return send(response, 400, { message: 'Lichess did not send a sign-in.' }, origin);
+      const ask = (route) => fetch(lichessApi + route, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+      const reply = await ask('/api/account').catch(() => null);
+      if (!reply?.ok) return send(response, 401, { message: 'Lichess did not confirm who you are. Try again.' }, origin);
+      const lichess = await reply.json();
+      if (!lichess?.id || !lichess.username) return send(response, 401, { message: 'Lichess did not confirm who you are. Try again.' }, origin);
+      const rated = Object.fromEntries(['classical', 'rapid', 'blitz', 'bullet']
+        .filter((kind) => lichess.perfs?.[kind]?.rating && (lichess.perfs[kind].games ?? 1) > 0)
+        .map((kind) => ['lichess_' + kind, Math.round(lichess.perfs[kind].rating)]));
+      let id = signedIn?.id;
+      if (!id) {
+        const email = await ask('/api/account/email').then((answer) => answer.ok ? answer.json() : {}).then((data) => String(data.email || '').toLowerCase()).catch(() => '');
+        id = providerUser('lichess_id', String(lichess.id), { email, name: lichess.username, handle: lichess.username });
+        createSession(response, id);
+      }
+      importLichess(id, lichess, rated);
+      return send(response, 200, { user: publicUser(userById(id)) }, origin);
     }
     if (request.method === 'GET' && path === '/api/auth/me') {
       const user = currentUser(request);

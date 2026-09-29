@@ -3,8 +3,10 @@ const PENDING = 'prepcove-lichess-signin';
 const LICHESS = 'https://lichess.org';
 const CLIENT_ID = 'prepcove';
 const RETURN_PATH = '/lichess';
+const API_URL = (import.meta.env.VITE_PREPCOVE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api';
 
 interface Pending { verifier: string; state: string; from: string; signin?: boolean }
+export interface LichessUser { name?: string; email: string; handle?: string; avatar?: string }
 
 const base64url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -30,6 +32,10 @@ export async function connectLichess(): Promise<void> {
   await leaveFor({ verifier: random(), state: random(), from: location.pathname + location.search + location.hash });
 }
 
+export async function signInWithLichess(next: string): Promise<void> {
+  await leaveFor({ verifier: random(), state: random(), from: next, signin: true });
+}
+
 async function leaveFor(pending: Pending): Promise<void> {
   if (!globalThis.crypto?.subtle) throw new Error('Lichess needs a secure (https) address.');
   sessionStorage.setItem(PENDING, JSON.stringify(pending));
@@ -50,10 +56,10 @@ export async function disconnectLichess(): Promise<boolean> {
   } catch { return false; }
 }
 
-export interface Landing { connected: boolean; message: string; }
+export interface Landing { connected: boolean; message: string; user?: LichessUser; signin?: boolean }
 
 async function finish(answer: URLSearchParams, pending: Pending | null): Promise<Landing> {
-  const failed = (message: string): Landing => ({ connected: false, message });
+  const failed = (message: string): Landing => ({ connected: false, message, signin: pending?.signin });
   if (!pending || answer.get('state') !== pending.state) return failed('That Lichess sign-in expired. Try connecting again.');
   const code = answer.get('code');
   if (!code) return failed('Lichess was not connected.');
@@ -67,6 +73,16 @@ async function finish(answer: URLSearchParams, pending: Pending | null): Promise
     });
     const data = await response.json().catch(() => null) as { access_token?: string } | null;
     if (!response.ok || !data?.access_token) return failed('Lichess did not accept the sign-in. Try connecting again.');
+    if (pending.signin) {
+      const account = await fetch(`${API_URL}/auth/lichess`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: data.access_token }),
+      });
+      const answer = await account.json().catch(() => null) as { user?: LichessUser; message?: string } | null;
+      if (account.status === 404) return failed('This PrepCove server cannot sign in with Lichess yet. Restart its account service, then try again.');
+      if (!account.ok || !answer?.user) return failed(answer?.message || 'Could not sign in with Lichess. Try again.');
+      setToken(data.access_token);
+      return { connected: true, message: 'Signed in with Lichess', user: answer.user, signin: true };
+    }
     setToken(data.access_token);
     return { connected: true, message: 'Lichess connected' };
   } catch { return failed('Could not reach Lichess. Try connecting again.'); }
