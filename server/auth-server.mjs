@@ -15,6 +15,8 @@ const port = Number(process.env.PREPCOVE_AUTH_PORT || 8787);
 const production = process.env.NODE_ENV === 'production';
 const configuredOrigin = process.env.PREPCOVE_ORIGIN || '';
 const sessionDays = 30;
+const googleClient = process.env.PREPCOVE_GOOGLE_CLIENT_ID || '';
+const googleSecret = process.env.PREPCOVE_GOOGLE_CLIENT_SECRET || '';
 
 if (databasePath !== ':memory:') mkdirSync(dirname(databasePath), { recursive: true });
 const database = new DatabaseSync(databasePath);
@@ -171,6 +173,12 @@ function recoveryHtml(code, handle) {
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const userById = (id) => database.prepare('SELECT id,name,email,handle,avatar FROM users WHERE id=?').get(id);
+const siteOrigin = (request) => configuredOrigin || `http://${request.headers['x-forwarded-host'] || request.headers.host}`;
+const safeNext = (value) => typeof value === 'string' && /^\/(?!\/)[\w\-./?=&#%]*$/.test(value) ? value : '/library';
+function redirect(response, location, cookie) {
+  response.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...(cookie ? { 'Set-Cookie': cookie } : {}) });
+  response.end();
+}
 
 function rateLimited(request, ledger = attempts, limit = 12) {
   const key = request.socket.remoteAddress || 'unknown';
@@ -195,6 +203,15 @@ const server = createServer(async (request, response) => {
       const handle = String(new URL(request.url, 'http://localhost').searchParams.get('handle') || '');
       const valid = HANDLE.test(handle);
       return send(response, 200, { valid, free: valid && !database.prepare('SELECT 1 FROM users WHERE handle=? COLLATE NOCASE').get(handle) }, origin);
+    }
+    if (request.method === 'GET' && path === '/api/auth/google/start') {
+      const next = safeNext(new URL(request.url, 'http://localhost').searchParams.get('next'));
+      if (!googleClient || !googleSecret) return redirect(response, '/login#error=google');
+      const state = randomBytes(18).toString('base64url');
+      return redirect(response, 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: googleClient, redirect_uri: siteOrigin(request) + '/api/auth/google/callback', response_type: 'code',
+        scope: 'openid email profile', state, prompt: 'select_account',
+      }), `prepcove_oauth=${state}.${encodeURIComponent(next)}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${production ? '; Secure' : ''}`);
     }
     if (request.method === 'GET' && path === '/api/auth/me') {
       const user = currentUser(request);
