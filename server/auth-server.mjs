@@ -134,6 +134,20 @@ function currentUser(request) {
   return database.prepare('SELECT users.id,users.name,users.email,users.handle,users.avatar FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash(token), Date.now());
 }
 
+function providerUser(column, subject, { email = '', name, handle, links = {}, ratings = {} }) {
+  let found = database.prepare(`SELECT id FROM users WHERE ${column}=?`).get(subject);
+  if (!found && email) {
+    found = database.prepare('SELECT id FROM users WHERE email=?').get(email);
+    if (found) database.prepare(`UPDATE users SET ${column}=? WHERE id=?`).run(subject, found.id);
+  }
+  if (found) return found.id;
+  const id = randomBytes(16).toString('hex');
+  database.prepare(`INSERT INTO users(id,name,email,password_hash,created_at,handle,links,ratings,${column}) VALUES(?,?,?,?,?,?,?,?,?)`).run(
+    id, name.slice(0, 80) || 'Player', email || `${column}-${subject}@users.invalid`, '', Date.now(),
+    freeHandle(database, handle || name), JSON.stringify(links), JSON.stringify(ratings), subject);
+  return id;
+}
+
 function userByLogin(login) {
   const value = String(login || '').trim();
   if (!value) return undefined;
@@ -212,6 +226,25 @@ const server = createServer(async (request, response) => {
         client_id: googleClient, redirect_uri: siteOrigin(request) + '/api/auth/google/callback', response_type: 'code',
         scope: 'openid email profile', state, prompt: 'select_account',
       }), `prepcove_oauth=${state}.${encodeURIComponent(next)}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=600${production ? '; Secure' : ''}`);
+    }
+    if (request.method === 'GET' && path === '/api/auth/google/callback') {
+      const query = new URL(request.url, 'http://localhost').searchParams;
+      const [state, next] = String(parseCookies(request.headers.cookie).prepcove_oauth || '').split('.');
+      const clear = `prepcove_oauth=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${production ? '; Secure' : ''}`;
+      if (!googleClient || !state || query.get('state') !== state || !query.get('code')) return redirect(response, '/login#error=google', clear);
+      try {
+        const token = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({
+          code: query.get('code'), client_id: googleClient, client_secret: googleSecret,
+          redirect_uri: siteOrigin(request) + '/api/auth/google/callback', grant_type: 'authorization_code',
+        }) }).then((reply) => reply.json());
+        const claims = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token.id_token)).then((reply) => reply.json());
+        if (claims.aud !== googleClient || !claims.sub || claims.email_verified !== 'true') throw new Error('Unverified.');
+        const id = providerUser('google_sub', claims.sub, { email: String(claims.email).toLowerCase(), name: claims.name || claims.email.split('@')[0] });
+        createSession(response, id);
+        response.appendHeader('Set-Cookie', clear);
+        response.writeHead(302, { Location: safeNext(decodeURIComponent(next || '')), 'Cache-Control': 'no-store' });
+        return response.end();
+      } catch { return redirect(response, '/login#error=google', clear); }
     }
     if (request.method === 'GET' && path === '/api/auth/me') {
       const user = currentUser(request);
