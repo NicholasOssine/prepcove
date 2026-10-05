@@ -84,7 +84,10 @@ async function finish(answer: URLSearchParams, pending: Pending | null): Promise
       return { connected: true, message: 'Signed in with Lichess', user: answer.user, signin: true };
     }
     setToken(data.access_token);
-    return { connected: true, message: 'Lichess connected' };
+    const imported = await fetch(`${API_URL}/auth/lichess/connect`, {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: data.access_token }),
+    }).catch(() => null);
+    return { connected: true, message: imported?.ok ? 'Lichess connected. Your Lichess ratings are on your profile.' : 'Lichess connected' };
   } catch { return failed('Could not reach Lichess. Try connecting again.'); }
 }
 
