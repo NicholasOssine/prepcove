@@ -223,6 +223,9 @@ const server = createServer(async (request, response) => {
   const path = new URL(request.url || '/', 'http://localhost').pathname;
   database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
+    if (request.method === 'GET' && path === '/api/auth/providers') {
+      return send(response, 200, { google: Boolean(googleClient && googleSecret), lichess: true, recovery: mailConfigured() }, origin);
+    }
     if (request.method === 'GET' && path === '/api/auth/handle') {
       const handle = String(new URL(request.url, 'http://localhost').searchParams.get('handle') || '');
       const valid = HANDLE.test(handle);

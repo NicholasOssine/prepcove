@@ -9,7 +9,7 @@ import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
-import { lichessLanding } from './lichess.js';
+import { lichessLanding, signInWithLichess } from './lichess.js';
 
 import {
   emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listSources, listWorkspaces, markWorkspaceOpened,
@@ -474,6 +474,8 @@ async function renderLibrary(): Promise<void> {
   }));
 }
 
+let providers: Promise<{ google: boolean; lichess: boolean; recovery?: boolean }> | null = null;
+
 function renderAuth(kind: 'login' | 'signup'): void {
   const signup = kind === 'signup';
   $('auth-title').textContent = signup ? 'Bring all your theory home.' : 'Welcome back to your cove.';
@@ -496,8 +498,25 @@ function renderAuth(kind: 'login' | 'signup'): void {
   if (error) history.replaceState({}, '', location.pathname);
   const next = afterAuth ? location.pathname : '/library';
   $<HTMLAnchorElement>('auth-google').href = `${API_URL}/auth/google/start?next=${encodeURIComponent(next === '/login' || next === '/signup' ? '/library' : next)}`;
+  providers ??= apiRequest<{ google: boolean; lichess: boolean; recovery?: boolean }>('auth/providers').catch(() => ({ google: false, lichess: true }));
+  void providers.then((offered) => { if (offered.recovery === false) $('auth-forgot').hidden = true; });
   document.title = `${signup ? 'Create account' : 'Log in'} - PrepCove`;
 }
+
+$('auth-google').addEventListener('click', async (event) => {
+  const offered = await (providers ?? Promise.resolve({ google: false }));
+  if (offered.google) return;
+  event.preventDefault();
+  $('auth-message').textContent = 'Google sign-in is not set up on this server yet. Use Lichess or email.';
+});
+$('auth-lichess').addEventListener('click', () => {
+  const button = $<HTMLButtonElement>('auth-lichess');
+  button.disabled = true;
+  void flushLocalWorkspace().then(() => signInWithLichess('/library')).catch((error: Error) => {
+    $('auth-message').textContent = error.message;
+    button.disabled = false;
+  });
+});
 
 async function submitAuth(event: SubmitEvent): Promise<void> {
   event.preventDefault();
@@ -858,6 +877,21 @@ const accountReady = fetch(`${API_URL}/auth/me`, { credentials: 'include', cache
   account = data.user ?? null; updateAccountUI();
   if (pathRoute().route === 'home' && account) navigate('library', undefined, true);
 }).catch(() => undefined);
+
+void lichessLanding?.then((landing) => {
+  if (landing.signin) {
+    if (landing.user) {
+      account = landing.user;
+      updateAccountUI();
+      if (route === 'home' || route === 'login' || route === 'signup') navigate('library', undefined, true);
+    } else {
+      navigate('login', undefined, true);
+      $('auth-message').textContent = landing.message;
+    }
+    return;
+  }
+  if (route === 'settings' && document.querySelector('.settings-nav .active')?.getAttribute('data-settings') === 'account') void renderSettings('account');
+});
 
 updateAccountUI();
 $('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
