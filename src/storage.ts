@@ -40,7 +40,10 @@ export interface DeletedWorkspace extends StoredWorkspace {
 
 const GUEST_DB = 'pgnreader-local';
 const VERSION = 3;
-const DB = 'pgnreader-local';
+const PROFILE_KEY = 'prepcove-profile';
+const savedProfile = (): string => { try { return localStorage.getItem(PROFILE_KEY) ?? ''; } catch { return ''; } };
+const databaseFor = (profile: string) => profile ? `${GUEST_DB}:${profile}` : GUEST_DB;
+let DB = databaseFor(savedProfile());
 const SOURCES = 'sources';
 const META = 'source-meta';
 const WORKSPACES = 'workspaces';
@@ -295,4 +298,41 @@ export async function permanentlyRemoveWorkspace(id: string): Promise<void> {
   tx.objectStore(TRASH).delete(id);
   await done(tx);
   db.close();
+}
+
+const STORES = [SOURCES, META, WORKSPACES, TRASH, REVIEWS];
+
+export async function useProfile(profile: string): Promise<'same' | 'moved' | 'switched'> {
+  if (profile === savedProfile()) return 'same';
+  let moved = false;
+  if (profile) {
+    const [guest, own] = await Promise.all([database(GUEST_DB), database(databaseFor(profile))]);
+    try {
+      const ownCount = await request(own.transaction(WORKSPACES).objectStore(WORKSPACES).count());
+      const guestCount = await request(guest.transaction(WORKSPACES).objectStore(WORKSPACES).count());
+      if (!ownCount && guestCount) {
+        const read = guest.transaction(STORES);
+        const contents = await Promise.all(STORES.map(async (name) => {
+          const store = read.objectStore(name);
+          const [keys, values] = await Promise.all([request(store.getAllKeys()), request(store.getAll())]);
+          return { name, keys, values };
+        }));
+        const write = own.transaction(STORES, 'readwrite');
+        for (const { name, keys, values } of contents) {
+          const store = write.objectStore(name);
+          values.forEach((value, index) => { if (store.keyPath) store.put(value); else store.put(value, keys[index]); });
+        }
+        await done(write);
+        const clear = guest.transaction(STORES, 'readwrite');
+        for (const name of STORES) clear.objectStore(name).clear();
+        await done(clear);
+        moved = true;
+      }
+    } finally { guest.close(); own.close(); }
+  }
+  try {
+    if (profile) localStorage.setItem(PROFILE_KEY, profile); else localStorage.removeItem(PROFILE_KEY);
+  } catch {}
+  DB = databaseFor(profile);
+  return moved ? 'moved' : 'switched';
 }

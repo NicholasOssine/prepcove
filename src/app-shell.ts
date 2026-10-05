@@ -12,9 +12,21 @@ import { inOrder, placeBeside } from './library-order.js';
 import { lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
 
 import {
-  emptyTrash, listDeletedWorkspaces, TRASH_DAYS, listSources, listWorkspaces, markWorkspaceOpened,
-  permanentlyRemoveWorkspace, restoreDeletedWorkspace, storeWorkspace, storeImportedCollection,
-  trashWorkspace, type StoredChapter, type StoredSourceMeta, type StoredWorkspace,
+  emptyTrash,
+  listDeletedWorkspaces,
+  TRASH_DAYS,
+  listSources,
+  listWorkspaces,
+  markWorkspaceOpened,
+  permanentlyRemoveWorkspace,
+  restoreDeletedWorkspace,
+  storeWorkspace,
+  useProfile,
+  storeImportedCollection,
+  trashWorkspace,
+  type StoredChapter,
+  type StoredSourceMeta,
+  type StoredWorkspace,
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -45,7 +57,7 @@ const API_URL = (import.meta.env.VITE_PREPCOVE_API_URL as string | undefined)?.r
 
 type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile' | 'login' | 'signup' | 'settings' | 'privacy' | 'terms';
 type SettingsSection = 'profile' | 'appearance' | 'sound' | 'storage' | 'account';
-type Account = { name?: string; email: string; handle?: string; avatar?: string };
+type Account = { id?: string; name?: string; email: string; handle?: string; avatar?: string };
 let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let account: Account | null = null;
@@ -550,6 +562,7 @@ async function submitAuth(event: SubmitEvent): Promise<void> {
 
 function signedIn(user: Account): void {
   account = user;
+  accountKnown = true;
   updateAccountUI();
   const resume = afterAuth;
   afterAuth = null;
@@ -655,7 +668,17 @@ recoverSteps.finish.addEventListener('submit', async (event) => {
   finally { button.disabled = false; }
 });
 
+let accountKnown = false;
+async function showOwnCollections(): Promise<void> {
+  if (!accountKnown) return;
+  const profile = account ? account.id || account.email : '';
+  if (await useProfile(profile) !== 'switched') { return; }
+  if (route === 'workspace' || route === 'library') location.assign('/library');
+  else location.reload();
+}
+
 function updateAccountUI(): void {
+  void showOwnCollections();
   const signedIn = Boolean(account);
   $('login-link').hidden = signedIn; $('signup-link').hidden = signedIn;
   const chip = $('account-chip'); chip.hidden = !signedIn;
@@ -882,6 +905,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.service
 
 const accountReady = fetch(`${API_URL}/auth/me`, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(async (response) => {
   if (response.status !== 401 && !response.ok) return;
+  accountKnown = true;
   const data = await response.json().catch(() => ({})) as { user?: Account };
   account = data.user ?? null; updateAccountUI();
   if (pathRoute().route === 'home' && account) navigate('library', undefined, true);
@@ -891,6 +915,7 @@ void lichessLanding?.then((landing) => {
   if (landing.signin) {
     if (landing.user) {
       account = landing.user;
+      accountKnown = true;
       updateAccountUI();
       if (route === 'home' || route === 'login' || route === 'signup') navigate('library', undefined, true);
     } else {
