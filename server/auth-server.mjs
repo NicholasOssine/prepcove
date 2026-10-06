@@ -213,6 +213,8 @@ function rateLimited(request, ledger = attempts, limit = 12) {
   return false;
 }
 
+const backupLimit = 128 * 1024 * 1024;
+
 const server = createServer(async (request, response) => {
   const origin = String(request.headers.origin || '');
   if (!allowedOrigin(origin)) return send(response, 403, { message: 'Origin not allowed.' });
@@ -223,6 +225,55 @@ const server = createServer(async (request, response) => {
   const path = new URL(request.url || '/', 'http://localhost').pathname;
   database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
+    if (path === '/api/backup' || path === '/api/backup/status' || path === '/api/backup/delete') {
+      const user = currentUser(request);
+      if (!user) return send(response, 401, { message: 'Log in to access private backups.' }, origin);
+      if (request.method === 'GET' && path.endsWith('/status')) {
+        const row = database.prepare('SELECT updated_at AS updatedAt FROM library_backups WHERE owner=?').get(user.id);
+        return send(response, 200, row || { updatedAt: null }, origin);
+      }
+      if (request.method === 'POST' && path.endsWith('/delete')) {
+        if (request.headers['content-type'] !== 'application/json') return send(response, 415, { message: 'JSON is required.' }, origin);
+        const { updatedAt } = await readBody(request) ?? {};
+        if (!Number.isSafeInteger(updatedAt)) return send(response, 400, { message: 'A backup version is required.' }, origin);
+        const result = database.prepare('DELETE FROM library_backups WHERE owner=? AND updated_at=?').run(user.id, updatedAt);
+        return result.changes ? send(response, 200, { updatedAt: null }, origin)
+          : send(response, 409, { message: 'The private backup changed. Reopen Settings and try again.' }, origin);
+      }
+      if (request.method === 'GET' && path === '/api/backup') {
+        const row = database.prepare('SELECT archive FROM library_backups WHERE owner=?').get(user.id);
+        if (!row) return send(response, 404, { message: 'No private backup yet.' }, origin);
+        response.writeHead(200, {
+          'Content-Type': 'application/octet-stream', 'Content-Length': row.archive.length, 'Cache-Control': 'no-store',
+          ...(origin ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' } : {}),
+        });
+        return response.end(row.archive);
+      }
+      if (request.method === 'POST' && path === '/api/backup') {
+        if (request.headers['content-type'] !== 'application/octet-stream') return send(response, 415, { message: 'A PrepCove archive is required.' }, origin);
+        if (Number(request.headers['content-length']) > backupLimit) return send(response, 413, { message: 'Private backups are limited to 128 MiB.' }, origin);
+        const archive = await readBytes(request, backupLimit);
+        if (archive.length < 5) return send(response, 400, { message: 'Invalid backup.' }, origin);
+        const size = archive.readUInt32BE(0);
+        if (size < 1 || size > 64 * 1024 * 1024 || size + 4 > archive.length) return send(response, 400, { message: 'Invalid backup.' }, origin);
+        let header;
+        try { header = JSON.parse(archive.toString('utf8', 4, 4 + size)); } catch {}
+        if (header?.format !== 'PrepCove Library' || header.version !== 1 || !header.workspaces?.length ||
+            !Array.isArray(header.workspaces) || !Array.isArray(header.sources) ||
+            header.sources.some((source) => !Number.isSafeInteger(source?.size) || source.size < 0) ||
+            header.sources.reduce((total, source) => total + source.size, size + 4) !== archive.length) {
+          return send(response, 400, { message: 'Invalid backup.' }, origin);
+        }
+        const row = database.prepare('SELECT updated_at FROM library_backups WHERE owner=?').get(user.id);
+        if (request.headers['if-match'] !== String(row?.updated_at ?? 0)) {
+          return send(response, 409, { message: 'The private backup changed. Reopen Settings and try again.' }, origin);
+        }
+        const updatedAt = Math.max(Date.now(), (row?.updated_at ?? 0) + 1);
+        database.prepare(`INSERT INTO library_backups VALUES (?,?,?)
+          ON CONFLICT(owner) DO UPDATE SET updated_at=excluded.updated_at, archive=excluded.archive`).run(user.id, updatedAt, archive);
+        return send(response, 200, { updatedAt }, origin);
+      }
+    }
     if (request.method === 'GET' && path === '/api/auth/providers') {
       return send(response, 200, { google: Boolean(googleClient && googleSecret), lichess: true, recovery: mailConfigured() }, origin);
     }
