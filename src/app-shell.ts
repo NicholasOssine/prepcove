@@ -849,6 +849,7 @@ function mountBackupSettings(content: HTMLElement): void {
 const reportDialog = $<HTMLDialogElement>('report-dialog');
 const reportForm = $<HTMLFormElement>('report-form');
 const reportPreview = $('report-preview');
+const reportDiagnostics = $<HTMLInputElement>('report-diagnostics');
 function openReport(): void {
   const detail: { approxBytes?: number } = {};
   if (route === 'workspace') document.dispatchEvent(new CustomEvent('prepcove:report-diagnostics', { detail }));
@@ -857,9 +858,11 @@ function openReport(): void {
     navigator.userAgent,
     detail.approxBytes !== undefined ? `Approximate PGN size ${formatBytes(detail.approxBytes)}` : '',
   ].filter(Boolean).join(' · ').slice(0, 500);
+  reportPreview.hidden = !reportDiagnostics.checked;
   if (!reportDialog.open) reportDialog.showModal();
 }
 $('report-close').addEventListener('click', () => reportDialog.close());
+reportDiagnostics.addEventListener('change', () => { reportPreview.hidden = !reportDiagnostics.checked; });
 document.addEventListener('prepcove:report', openReport);
 reportForm.addEventListener('submit', async (event) => {
   event.preventDefault();

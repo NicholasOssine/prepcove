@@ -3273,6 +3273,11 @@ function render(): void {
 
 let liveDriver: (() => void) | null = null;
 
+document.addEventListener('prepcove:report-diagnostics', (event) => {
+  const detail = (event as CustomEvent<{ approxBytes?: number }>).detail;
+  if (current?.source) detail.approxBytes = current.source.byteLength;
+});
+
 function keepVisible(target: HTMLElement): void {
   const sc = el.moveScroll;
   const r = target.getBoundingClientRect();
