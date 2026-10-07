@@ -785,6 +785,8 @@ function mountBackupSettings(content: HTMLElement): void {
     <p class="backup-status" role="status"></p>`;
   const status = panel.querySelector<HTMLElement>('.backup-status')!;
   const local = panel.querySelector<HTMLElement>('[data-local]')!;
+  const onlineNote = panel.querySelector<HTMLElement>('[data-online-note]')!;
+  const when = panel.querySelector<HTMLButtonElement>('.backup-when')!;
   let busy = false;
   const update = async (description: string, run: () => Promise<void>) => {
     if (busy) return;
@@ -816,6 +818,31 @@ function mountBackupSettings(content: HTMLElement): void {
     file,
   );
   content.append(panel);
+  const request = async (path = '', options: RequestInit = {}) => {
+    const response = await fetch(API_URL + '/backup' + path, { credentials: 'include', cache: 'no-store', ...options });
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      throw new Error(error?.message || 'Online backup is unavailable right now.');
+    }
+    return response;
+  };
+  void accountReady.then(async () => {
+    if (!panel.isConnected) return;
+    if (!account) {
+      onlineNote.textContent = 'Log in to keep a private copy on your account for your other devices.';
+      return;
+    }
+    let updatedAt: number | null = null;
+    try { ({ updatedAt } = await (await request('/status')).json()); }
+    catch (error) { return; }
+    const showWhen = () => {
+      when.hidden = !updatedAt;
+      const text = updatedAt ? `Last backed up ${new Date(updatedAt).toLocaleString()}` : '';
+      when.querySelector('span')!.textContent = text;
+      when.setAttribute('aria-label', text);
+    };
+    showWhen();
+  });
 }
 
 function formatBytes(bytes: number): string {
