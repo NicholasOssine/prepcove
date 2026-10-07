@@ -7,6 +7,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/noto-sans/wght.css';
 import './styles.css';
 
+import { infoTip } from './tip.js';
 import './required.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -2192,7 +2193,14 @@ async function collectionSettingsDialog(): Promise<void> {
     side.append(new Option(label, value, false, value === now));
   }
   const sideField = field('Board side', side);
-  const describe = () => {};
+  const tip = infoTip('');
+  sideField.querySelector('.field-label')!.append(tip);
+  const describe = () => {
+    const text = side.value === 'mixed' ? 'Some entries are for White and some for Black.'
+      : `Every entry opens from ${side.value === 'white' ? 'White' : 'Black'}’s side, and you play ${side.value === 'white' ? 'White' : 'Black'} in Train.`;
+    tip.dataset.tip = text;
+    tip.setAttribute('aria-label', text);
+  };
   side.addEventListener('change', describe);
   describe();
   const actions = mk('div', 'dialog-actions');
