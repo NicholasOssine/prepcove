@@ -7,6 +7,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/noto-sans/wght.css';
 import './styles.css';
 
+import './required.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
