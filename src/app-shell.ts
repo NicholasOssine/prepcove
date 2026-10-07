@@ -36,7 +36,7 @@ import { showHomePreview } from './home-preview.js';
 
 const views = {
   home: $('home-view'), library: $('library-view'), auth: $('auth-view'),
-  settings: $('settings-view'), workspace: $('workspace-view'),
+  settings: $('settings-view'), prose: $('prose-view'), workspace: $('workspace-view'),
 };
 
 const siteHeader = $('site-header');
@@ -144,6 +144,9 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   } else if (next === 'login' || next === 'signup') {
     views.auth.hidden = false;
     renderAuth(next);
+  } else if (next === 'privacy' || next === 'terms') {
+    views.prose.hidden = false;
+    renderProse(next);
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -876,6 +879,14 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1_048_576).toFixed(1)} MB`;
+}
+
+function renderProse(kind: 'privacy' | 'terms'): void {
+  const content = kind === 'privacy'
+      ? `<h1>Privacy</h1><p class="prose-lede">Your chess preparation belongs to you.</p><h2>Local data</h2><p>Collections, imported PGNs and analysis settings are stored in this browser. PrepCove does not upload them merely because you open or edit them.</p><h2>Opening explorer</h2><p>When you use the Lichess opening explorer, the current position and database filters are sent to the Lichess explorer service. Your full PGN is not sent. Lichess asks for an account to use its explorer. If you connect yours, the key Lichess issues is kept in this browser, sent only to Lichess, and gives no permissions on your account. Disconnect in Settings at any time.</p><h2>Engine</h2><p>Stockfish analysis runs on this device.</p><h2>Accounts</h2><p>Your name, email, password hash and login sessions are kept by the PrepCove account service. Creating an account does not upload locally stored PGNs.</p><h2>Analytics</h2><p>PrepCove uses Google Analytics to count visits and see which pages are used, so it can be improved. Google receives the pages you open, your browser and device type, and your approximate location. It does not receive your collections or PGNs. You can block it with any ad or tracker blocker, and PrepCove works the same.</p>`
+      : `<h1>Terms of use</h1><p class="prose-lede">PrepCove is a tool for working with chess notation you are entitled to use.</p><h2>Your data</h2><p>You retain ownership of imported collections and annotations. Keep independent exports of preparation you cannot afford to lose.</p><h2>Third-party services</h2><p>Opening explorer results come from Lichess and are subject to that service’s availability and policies.</p><h2>No competitive assistance</h2><p>Do not use engine or explorer features where outside assistance is prohibited.</p>`;
+  views.prose.innerHTML = `<div class="prose-card">${content}</div>`;
+  document.title = `${kind[0].toUpperCase() + kind.slice(1)} - PrepCove`;
 }
 
 document.addEventListener('click', (event) => {

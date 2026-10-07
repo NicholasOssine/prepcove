@@ -608,6 +608,13 @@ body.product-page.chapters-open { overflow: auto; }
 .account-callout div { margin-right: 15px; }
 .account-callout p { margin-top: 5px; color: var(--quiet); font-size: var(--t2); line-height: 1.45; }
 
+.prose-view { max-width: 900px; }
+.prose-card { padding-bottom: 80px; }
+.prose-card h1 { font-size: clamp(42px, 5vw, 64px); line-height: 1; letter-spacing: -.055em; }
+.prose-lede { margin: 18px 0 56px; color: var(--quiet); font-size: 18px; line-height: 1.6; }
+.prose-card > h2 { margin: 34px 0 8px; font-size: var(--t5); }
+.prose-card > p:not(.prose-lede) { max-width: 680px; color: var(--quiet); line-height: 1.65; }
+
 .workspace-view { height: 100dvh; overflow: hidden; background: var(--paper-2); }
 #workspace-header {
   height: 58px;
