@@ -54,6 +54,7 @@ const globalSave = $('global-save-state');
 const workspaceSave = $('workspace-save-state');
 const ACTIVE_COLLECTION = 'pgnreader-active-collection';
 const API_URL = (import.meta.env.VITE_PREPCOVE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api';
+const SUPPORT_EMAIL = (import.meta.env.VITE_PREPCOVE_SUPPORT_EMAIL as string | undefined)?.trim() ?? '';
 
 type Route = 'home' | 'library' | 'workspace' | 'shared' | 'discover' | 'profile' | 'login' | 'signup' | 'settings' | 'privacy' | 'terms';
 type SettingsSection = 'profile' | 'appearance' | 'sound' | 'storage' | 'account';
@@ -845,6 +846,29 @@ function mountBackupSettings(content: HTMLElement): void {
   });
 }
 
+const reportDialog = $<HTMLDialogElement>('report-dialog');
+const reportForm = $<HTMLFormElement>('report-form');
+const reportPreview = $('report-preview');
+function openReport(): void {
+  const detail: { approxBytes?: number } = {};
+  if (route === 'workspace') document.dispatchEvent(new CustomEvent('prepcove:report-diagnostics', { detail }));
+  reportPreview.textContent = [
+    `PrepCove ${typeof __PREPCOVE_VERSION__ === 'string' ? __PREPCOVE_VERSION__ : 'development'}`,
+    navigator.userAgent,
+    detail.approxBytes !== undefined ? `Approximate PGN size ${formatBytes(detail.approxBytes)}` : '',
+  ].filter(Boolean).join(' · ').slice(0, 500);
+  if (!reportDialog.open) reportDialog.showModal();
+}
+$('report-close').addEventListener('click', () => reportDialog.close());
+document.addEventListener('prepcove:report', openReport);
+reportForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = reportForm.querySelector<HTMLButtonElement>('[type=submit]')!;
+  const status = $('report-status');
+  submit.disabled = true;
+  status.textContent = 'Sending report…';
+});
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -874,6 +898,12 @@ document.addEventListener('drop', (event) => {
 window.addEventListener('popstate', () => void renderRoute());
 
 document.querySelectorAll('[data-import]').forEach((button) => button.addEventListener('click', () => openQuickStart()));
+$('footer-report').addEventListener('click', openReport);
+if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SUPPORT_EMAIL)) {
+  const contact = $<HTMLAnchorElement>('footer-contact');
+  contact.href = 'mailto:' + SUPPORT_EMAIL;
+  contact.hidden = false;
+}
 $('global-settings').addEventListener('click', () => navigate('settings'));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));

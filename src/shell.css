@@ -76,6 +76,20 @@ body.product-page.chapters-open { overflow: auto; }
 
 .btn.large { min-height: 48px; padding: 0 22px; font-weight: 700; text-decoration: none; }
 
+.site-footer {
+  min-height: 96px;
+  padding: 24px max(24px, calc((100% - var(--site-width)) / 2));
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-top: 1px solid var(--line-1);
+  color: var(--quiet);
+  font-size: var(--t2);
+}
+.site-footer span { margin-right: auto; }
+.site-footer :is(a, button) { padding: 0; color: inherit; font: inherit; text-decoration: none; }
+.site-footer :is(a, button):hover { color: var(--ink); }
+
 .page-view {
   width: min(var(--site-width), calc(100% - 48px));
   min-height: calc(100dvh - 72px);
@@ -855,6 +869,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 .backup-when:is(:hover, :focus) span { opacity: 1; transform: none; }
 .backup-status:empty { display: none; }
+#report-preview { font-size: var(--t2); color: var(--quiet); overflow-wrap: anywhere; }
 .workspace-library b { color: var(--quiet); font-weight: 400; }
 .workspace-library strong {
   max-width: min(36vw, 360px);
