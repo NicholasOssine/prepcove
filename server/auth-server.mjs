@@ -55,6 +55,7 @@ migrateUsers(database);
 const attempts = new Map();
 const recoveryAttempts = new Map();
 const RECOVERY_MINUTES = 15;
+const reportAttempts = new Map();
 
 function allowedOrigin(origin) {
   if (!origin) return true;
@@ -273,6 +274,20 @@ const server = createServer(async (request, response) => {
           ON CONFLICT(owner) DO UPDATE SET updated_at=excluded.updated_at, archive=excluded.archive`).run(user.id, updatedAt, archive);
         return send(response, 200, { updatedAt }, origin);
       }
+    }
+    if (path === '/api/support/report' && request.method === 'POST') {
+      if (request.headers['content-type'] !== 'application/json') return send(response, 415, { message: 'JSON is required.' }, origin);
+      if (rateLimited(request, reportAttempts, 6)) return send(response, 429, { message: 'Please wait before submitting another report.' }, origin);
+      const body = await readBody(request);
+      const filter = (key, max) => typeof body?.[key] === 'string' ? body[key].trim().slice(0, max) : '';
+      const report = { actual: filter('actual', 3000), expected: filter('expected', 3000), steps: filter('steps', 4000), diagnostics: filter('diagnostics', 500) };
+      const email = filter('email', 254);
+      if (!report.actual || !report.steps || (email && !/^\S+@\S+\.\S+$/.test(email))) {
+        return send(response, 400, { message: 'Add what happened and how to reproduce it. Enter a valid reply email if you want a response.' }, origin);
+      }
+      const id = randomBytes(9).toString('hex');
+      database.prepare('INSERT INTO support_reports VALUES (?,?,?,?)').run(id, Date.now(), email, JSON.stringify(report));
+      return send(response, 201, { id }, origin);
     }
     if (request.method === 'GET' && path === '/api/auth/providers') {
       return send(response, 200, { google: Boolean(googleClient && googleSecret), lichess: true, recovery: mailConfigured() }, origin);
