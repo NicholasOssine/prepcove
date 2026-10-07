@@ -1362,3 +1362,10 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 .info-tip[data-align="end"]::after { left: auto; right: -8px; }
 .info-tip:hover::after, .info-tip:focus::after { display: block; }
+
+.label-words { display: block; }
+.required-mark { margin-left: 3px; color: #c43434; font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .required-mark { color: #ff7b72; }
+}
+:root[data-theme="dark"] .required-mark { color: #ff7b72; }
