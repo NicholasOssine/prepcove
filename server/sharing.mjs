@@ -1,5 +1,44 @@
+import { randomBytes } from 'node:crypto';
+
 const keyPattern = /^[a-zA-Z0-9_-]{16,64}$/;
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+const trim = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+const sideOf = (value) => value === 'white' || value === 'black' ? { side: value } : {};
+
+const uidPattern = /^[a-zA-Z0-9-]{8,64}$/;
+const newUid = () => randomBytes(12).toString('base64url').replace(/_/g, '-');
+
+function chapterOf(entry, rev, seen) {
+  if (typeof entry?.pgn !== 'string' || !entry.pgn.trim()) fail(400, 'An entry is missing its PGN.');
+  let uid = typeof entry.uid === 'string' && uidPattern.test(entry.uid) ? entry.uid : newUid();
+  while (seen.has(uid)) uid = newUid();
+  seen.add(uid);
+  return { uid, rev, title: trim(entry.title, 300), subtitle: trim(entry.subtitle, 300), group: trim(entry.group, 160), pgn: entry.pgn, ...sideOf(entry.side) };
+}
+
+function meta(value, previous) {
+  return {
+    name: trim(value?.name, 160) || previous?.name || 'Untitled collection',
+    groups: Array.isArray(value?.groups) ? value.groups.slice(0, 10000).map((name) => trim(name, 160)).filter(Boolean) : previous?.groups ?? [],
+    coverColour: Math.min(5, Math.max(0, Number.isInteger(value?.coverColour) ? value.coverColour : previous?.coverColour ?? 0)),
+    ...sideOf(value?.side ?? previous?.side),
+  };
+}
+
+function withIds(data) {
+  if (data.chapters.every((chapter) => chapter.uid)) return false;
+  const seen = new Set();
+  data.chapters = data.chapters.map((chapter) => chapterOf(chapter, chapter.rev ?? 0, seen));
+  return true;
+}
+
+function snapshot(value, rev = 0) {
+  if (!Array.isArray(value?.chapters)) fail(400, 'Invalid collection.');
+  if (value.chapters.length > 10000) fail(400, 'A collection can hold up to 10,000 entries.');
+  const seen = new Set();
+  return { ...meta(value), chapters: value.chapters.map((entry) => chapterOf(entry, rev, seen)) };
+}
 
 export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
   db.exec(`
