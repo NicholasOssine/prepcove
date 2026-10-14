@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { createSharingRoutes, SHARE_BODY_LIMIT } from './sharing.mjs';
 import { freeHandle, HANDLE, migrateUsers } from './people.mjs';
 import { mailConfigured, sendMail } from './mail.mjs';
 
@@ -135,6 +136,8 @@ function currentUser(request) {
   if (!token) return undefined;
   return database.prepare('SELECT users.id,users.name,users.email,users.handle,users.avatar FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?').get(tokenHash(token), Date.now());
 }
+
+const share = createSharingRoutes(database);
 
 function importLichess(id, lichess, rated) {
   const row = database.prepare('SELECT ratings, links FROM users WHERE id=?').get(id);
@@ -288,6 +291,18 @@ const server = createServer(async (request, response) => {
       const id = randomBytes(9).toString('hex');
       database.prepare('INSERT INTO support_reports VALUES (?,?,?,?)').run(id, Date.now(), email, JSON.stringify(report));
       return send(response, 201, { id }, origin);
+    }
+    if (path.startsWith('/api/collections/')) {
+      const url = new URL(request.url, 'http://localhost');
+      const user = currentUser(request);
+      const read = () => {
+        if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+          throw Object.assign(new Error('JSON is required.'), { status: 415 });
+        }
+        return readBody(request, path === '/api/collections/publish' ? SHARE_BODY_LIMIT : undefined);
+      };
+      const result = await share(request.method, url, user, read);
+      return send(response, 200, result, origin);
     }
     if (request.method === 'GET' && path === '/api/auth/providers') {
       return send(response, 200, { google: Boolean(googleClient && googleSecret), lichess: true, recovery: mailConfigured() }, origin);

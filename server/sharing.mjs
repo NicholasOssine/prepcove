@@ -1,6 +1,12 @@
 import { randomBytes } from 'node:crypto';
 
+export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
+const MAX_OWNER_BYTES = 96 * 1024 * 1024;
+const visibilityOptions = ['private', 'unlisted', 'public'];
+const sideOptions = ['white', 'black', 'both'];
+const purposeOptions = ['repertoire', 'study', 'coaching'];
 const keyPattern = /^[a-zA-Z0-9_-]{16,64}$/;
+const key = () => randomBytes(18).toString('base64url');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const trim = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
@@ -99,8 +105,49 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     db.exec("UPDATE shared_collections SET cover=coalesce(json_extract(payload,'$.coverColour'),-1)");
   }
 
+  const OPENING_NEEDED = 'Name the opening, so people can find it in Discover.';
+
+  const coverOf = (data) => Number.isInteger(data.coverColour) && data.coverColour >= 0 && data.coverColour < 6 ? data.coverColour : -1;
+
+  const getMine = db.prepare(`
+    SELECT s.id,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,s.bytes,
+           u.name AS author,u.handle AS author_handle,(SELECT name FROM users e WHERE e.id=s.updated_by) AS editor,
+           (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators
+    FROM shared_collections s JOIN users u ON u.id=s.owner WHERE s.owner=? AND s.local_id=?
+  `);
+  const requireUser = (user) => user || fail(401, 'Log in to continue.');
+
   return async function sharing(method, url, user, read) {
     const [, , , id, action] = url.pathname.split('/');
+
+    if (method === 'POST' && id === 'publish') {
+      requireUser(user);
+      const body = await read();
+      const localId = trim(body?.localId, 80);
+      if (!localId || !visibilityOptions.includes(body.visibility) ||
+          !sideOptions.includes(body.side) || (body.purpose !== undefined && !purposeOptions.includes(body.purpose))) fail(400, 'Choose valid sharing settings.');
+      if (body.visibility === 'public' && !trim(body.opening, 120)) fail(400, OPENING_NEEDED);
+      const current = getMine.get(user.id, localId);
+      const data = snapshot(body.snapshot, (current?.revision ?? 0) + 1);
+      const payload = JSON.stringify(data);
+      const bytes = Buffer.byteLength(payload);
+      const used = db.prepare('SELECT coalesce(sum(bytes),0) AS bytes FROM shared_collections WHERE owner=?').get(user.id).bytes;
+      if (used - (current?.bytes ?? 0) + bytes > MAX_OWNER_BYTES) fail(413, 'Your shared storage is full. Remove an online copy or use a smaller collection.');
+      if (Number(body.revision || 0) !== (current?.revision ?? 0)) fail(409, 'Someone else updated the online copy. Get the latest version first.');
+      const shareId = current?.id || key();
+      db.prepare(`
+        INSERT INTO shared_collections (id,owner,local_id,visibility,allow_copy,presence,live,title,opening,side,purpose,entries,revision,payload,bytes,updated_at,cover)
+        VALUES (?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(owner,local_id) DO UPDATE SET
+          visibility=excluded.visibility,allow_copy=excluded.allow_copy,live=excluded.live,title=excluded.title,
+          opening=excluded.opening,side=excluded.side,purpose=excluded.purpose,entries=excluded.entries,
+          revision=excluded.revision,payload=excluded.payload,bytes=excluded.bytes,updated_at=excluded.updated_at,
+          updated_by=excluded.owner,cover=excluded.cover
+      `).run(shareId, user.id, localId, body.visibility, Number(body.allowCopy === true), Number(body.live === true),
+        data.name, trim(body.opening, 120), body.side, body.purpose ?? current?.purpose ?? 'repertoire', data.chapters.length,
+        (current?.revision ?? 0) + 1, payload, bytes, Date.now(), coverOf(data));
+      return {};
+    }
 
     if (!keyPattern.test(id || '')) fail(404, 'Collection not available.');
 
