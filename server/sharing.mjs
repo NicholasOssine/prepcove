@@ -107,14 +107,36 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
 
   const OPENING_NEEDED = 'Name the opening, so people can find it in Discover.';
 
+  const payloadOf = (id) => {
+    const data = JSON.parse(db.prepare('SELECT payload FROM shared_collections WHERE id=?').get(id).payload);
+    if (withIds(data)) db.prepare('UPDATE shared_collections SET payload=? WHERE id=?').run(JSON.stringify(data), id);
+    return data;
+  };
   const coverOf = (data) => Number.isInteger(data.coverColour) && data.coverColour >= 0 && data.coverColour < 6 ? data.coverColour : -1;
 
+  const get = db.prepare(`
+    SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
+           s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
+           (SELECT name FROM users e WHERE e.id=s.updated_by) AS editor,
+           (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators
+    FROM shared_collections s JOIN users u ON u.id=s.owner WHERE s.id=?
+  `);
   const getMine = db.prepare(`
     SELECT s.id,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,s.bytes,
            u.name AS author,u.handle AS author_handle,(SELECT name FROM users e WHERE e.id=s.updated_by) AS editor,
            (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators
     FROM shared_collections s JOIN users u ON u.id=s.owner WHERE s.owner=? AND s.local_id=?
   `);
+  const member = db.prepare('SELECT 1 FROM collection_members WHERE collection_id=? AND user_id=?');
+  const summary = (row) => ({
+    id: row.id, title: row.title, author: row.author, opening: row.opening, side: row.side,
+    purpose: row.purpose, entries: row.entries, visibility: row.visibility, revision: row.revision,
+    allowCopy: Boolean(row.allow_copy), live: Boolean(row.live), updatedAt: row.updated_at,
+    ...(row.cover >= 0 ? { coverColour: row.cover } : {}),
+    ...(row.author_handle ? { authorHandle: row.author_handle } : {}),
+    ...(row.editor ? { editor: row.editor } : {}),
+    ...(row.collaborators !== undefined ? { collaborators: row.collaborators } : {}),
+  });
   const requireUser = (user) => user || fail(401, 'Log in to continue.');
 
   return async function sharing(method, url, user, read) {
@@ -146,11 +168,23 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       `).run(shareId, user.id, localId, body.visibility, Number(body.allowCopy === true), Number(body.live === true),
         data.name, trim(body.opening, 120), body.side, body.purpose ?? current?.purpose ?? 'repertoire', data.chapters.length,
         (current?.revision ?? 0) + 1, payload, bytes, Date.now(), coverOf(data));
-      return {};
+      return { collection: summary(get.get(shareId)) };
     }
 
     if (!keyPattern.test(id || '')) fail(404, 'Collection not available.');
+    const row = get.get(id);
+    if (!row) fail(404, 'Collection not available.');
+    const owner = Boolean(user && row.owner === user.id);
+    const invited = Boolean(user && member.get(id, user.id));
+    const canComment = owner || invited;
+    const discoverableByLink = row.visibility === 'public' || row.visibility === 'unlisted';
 
+    if (!discoverableByLink && !canComment) fail(404, 'Collection not available.');
+    if (method === 'GET' && !action) {
+      const saved = Boolean(user && db.prepare('SELECT 1 FROM collection_saves WHERE collection_id=? AND user_id=?').get(id, user.id));
+      const localId = owner ? db.prepare('SELECT local_id FROM shared_collections WHERE id=?').get(id).local_id : undefined;
+      return { collection: summary(row), snapshot: payloadOf(id), owner, canComment, canEdit: canComment, saved, ...(owner ? { localId } : {}) };
+    }
     fail(404, 'Not found.');
   };
 }
