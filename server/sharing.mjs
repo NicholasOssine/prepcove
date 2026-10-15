@@ -138,6 +138,10 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     ...(row.collaborators !== undefined ? { collaborators: row.collaborators } : {}),
   });
   const requireUser = (user) => user || fail(401, 'Log in to continue.');
+  const requireOwner = (row, user) => {
+    requireUser(user);
+    if (row.owner !== user.id) fail(403, 'Only the owner can manage this collection.');
+  };
 
   return async function sharing(method, url, user, read) {
     const [, , , id, action] = url.pathname.split('/');
@@ -172,12 +176,24 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     }
 
     if (!keyPattern.test(id || '')) fail(404, 'Collection not available.');
+    const actionBody = method === 'POST' ? await read() : undefined;
     const row = get.get(id);
     if (!row) fail(404, 'Collection not available.');
     const owner = Boolean(user && row.owner === user.id);
     const invited = Boolean(user && member.get(id, user.id));
     const canComment = owner || invited;
     const discoverableByLink = row.visibility === 'public' || row.visibility === 'unlisted';
+
+    if (method === 'POST' && action === 'settings') {
+      requireOwner(row, user);
+      const { visibility = row.visibility, allowCopy = Boolean(row.allow_copy), live = Boolean(row.live), opening = row.opening } = actionBody ?? {};
+      if (!visibilityOptions.includes(visibility)) fail(400, 'Choose a visibility.');
+      if (typeof allowCopy !== 'boolean' || typeof live !== 'boolean') fail(400, 'Choose valid settings.');
+      if (visibility === 'public' && !trim(opening, 120)) fail(400, OPENING_NEEDED);
+      db.prepare('UPDATE shared_collections SET visibility=?,allow_copy=?,live=?,opening=? WHERE id=?')
+        .run(visibility, Number(allowCopy), Number(live), trim(opening, 120), id);
+      return { collection: summary(get.get(id)) };
+    }
 
     if (!discoverableByLink && !canComment) fail(404, 'Collection not available.');
     if (method === 'GET' && !action) {
