@@ -232,6 +232,11 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       db.prepare('INSERT OR IGNORE INTO collection_members VALUES (?,?)').run(id, person.id);
       return { members: membersOf(id) };
     }
+    if (method === 'POST' && action === 'leave') {
+      requireUser(user);
+      db.prepare('DELETE FROM collection_members WHERE collection_id=? AND user_id=?').run(id, user.id);
+      return { ok: true };
+    }
     if (method === 'POST' && action === 'update') {
       if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can change this collection.' : 'Collection not available.');
       if (Number(actionBody?.revision) !== row.revision) fail(409, 'Someone else updated the online copy. Get the latest version first.');
@@ -255,6 +260,13 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       db.prepare('UPDATE shared_collections SET visibility=?,allow_copy=?,live=?,opening=? WHERE id=?')
         .run(visibility, Number(allowCopy), Number(live), trim(opening, 120), id);
       return { collection: summary(get.get(id)) };
+    }
+    if (method === 'POST' && action === 'revoke') {
+      requireOwner(row, user);
+      const { memberId } = actionBody ?? {};
+      if (typeof memberId !== 'string') fail(400, 'Select an invitee.');
+      db.prepare('DELETE FROM collection_members WHERE collection_id=? AND user_id=?').run(id, memberId);
+      return { ok: true };
     }
     if (method === 'POST' && action === 'unshare') {
       requireOwner(row, user);
