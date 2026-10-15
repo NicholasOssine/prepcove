@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
@@ -8,6 +8,7 @@ const sideOptions = ['white', 'black', 'both'];
 const purposeOptions = ['repertoire', 'study', 'coaching'];
 const keyPattern = /^[a-zA-Z0-9_-]{16,64}$/;
 const key = () => randomBytes(18).toString('base64url');
+const digest = (value) => createHash('sha256').update(value).digest('hex');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const trim = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
@@ -231,6 +232,27 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (total >= MAX_COLLABORATORS) fail(429, `A collection can have up to ${MAX_COLLABORATORS} collaborators.`);
       db.prepare('INSERT OR IGNORE INTO collection_members VALUES (?,?)').run(id, person.id);
       return { members: membersOf(id) };
+    }
+    if (method === 'POST' && action === 'invite-link') {
+      requireOwner(row, user);
+      let { invite_key: invite } = db.prepare('SELECT invite_key FROM shared_collections WHERE id=?').get(id);
+      if (!invite || actionBody?.reset === true) {
+        invite = key();
+        db.prepare('UPDATE shared_collections SET invite_key=? WHERE id=?').run(invite, id);
+      }
+      return { invite };
+    }
+    if (method === 'POST' && action === 'join') {
+      requireUser(user);
+      const { invite_key: invite } = db.prepare('SELECT invite_key FROM shared_collections WHERE id=?').get(id);
+      const given = typeof actionBody?.invite === 'string' ? actionBody.invite : '';
+      if (!invite || given.length !== invite.length || digest(given) !== digest(invite)) fail(404, 'This invite link no longer works. Ask the owner for a new one.');
+      if (!owner && !invited) {
+        const total = db.prepare('SELECT count(*) AS total FROM collection_members WHERE collection_id=?').get(id).total;
+        if (total >= MAX_COLLABORATORS) fail(429, `A collection can have up to ${MAX_COLLABORATORS} collaborators.`);
+        db.prepare('INSERT OR IGNORE INTO collection_members VALUES (?,?)').run(id, user.id);
+      }
+      return { ok: true };
     }
     if (method === 'POST' && action === 'leave') {
       requireUser(user);
