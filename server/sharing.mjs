@@ -113,6 +113,17 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     return data;
   };
   const coverOf = (data) => Number.isInteger(data.coverColour) && data.coverColour >= 0 && data.coverColour < 6 ? data.coverColour : -1;
+  const store = (row, data, user) => {
+    const payload = JSON.stringify(data);
+    const bytes = Buffer.byteLength(payload);
+    const used = db.prepare('SELECT coalesce(sum(bytes),0) AS bytes FROM shared_collections WHERE owner=? AND id<>?').get(row.owner, row.id).bytes;
+    if (used + bytes > MAX_OWNER_BYTES) fail(413, 'The owner’s shared storage is full.');
+    const mixed = data.chapters.some((chapter) => chapter.side);
+    const done = db.prepare(`UPDATE shared_collections SET payload=?,bytes=?,title=?,entries=?,side=?,revision=revision+1,updated_at=?,updated_by=?,cover=?
+                WHERE id=? AND revision=?`).run(payload, bytes, data.name, data.chapters.length,
+      mixed ? 'both' : data.side ?? row.side, Date.now(), user.id, coverOf(data), row.id, row.revision);
+    if (!done.changes) fail(409, 'Someone else changed it at the same moment. Try again.');
+  };
 
   const get = db.prepare(`
     SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
@@ -184,6 +195,12 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const canComment = owner || invited;
     const discoverableByLink = row.visibility === 'public' || row.visibility === 'unlisted';
 
+    if (method === 'POST' && action === 'update') {
+      if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can change this collection.' : 'Collection not available.');
+      if (Number(actionBody?.revision) !== row.revision) fail(409, 'Someone else updated the online copy. Get the latest version first.');
+      store(row, snapshot(actionBody?.snapshot, row.revision + 1), user);
+      return { collection: summary(get.get(id)) };
+    }
     if (method === 'POST' && action === 'settings') {
       requireOwner(row, user);
       const { visibility = row.visibility, allowCopy = Boolean(row.allow_copy), live = Boolean(row.live), opening = row.opening } = actionBody ?? {};
