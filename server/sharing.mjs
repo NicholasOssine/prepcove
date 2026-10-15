@@ -201,6 +201,14 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       store(row, snapshot(actionBody?.snapshot, row.revision + 1), user);
       return { collection: summary(get.get(id)) };
     }
+    if (method === 'POST' && action === 'cover') {
+      if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can change this collection.' : 'Collection not available.');
+      const colour = actionBody?.coverColour;
+      if (!Number.isInteger(colour) || colour < 0 || colour > 5) fail(400, 'Choose a cover.');
+      const data = payloadOf(id);
+      if (data.coverColour !== colour) store(row, { ...data, coverColour: colour }, user);
+      return { collection: summary(get.get(id)) };
+    }
     if (method === 'POST' && action === 'settings') {
       requireOwner(row, user);
       const { visibility = row.visibility, allowCopy = Boolean(row.allow_copy), live = Boolean(row.live), opening = row.opening } = actionBody ?? {};
