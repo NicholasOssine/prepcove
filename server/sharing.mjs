@@ -219,6 +219,11 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
         .run(visibility, Number(allowCopy), Number(live), trim(opening, 120), id);
       return { collection: summary(get.get(id)) };
     }
+    if (method === 'POST' && action === 'unshare') {
+      requireOwner(row, user);
+      db.prepare('DELETE FROM shared_collections WHERE id=? AND owner=?').run(id, user.id);
+      return { ok: true };
+    }
 
     if (!discoverableByLink && !canComment) fail(404, 'Collection not available.');
     if (method === 'GET' && !action) {
