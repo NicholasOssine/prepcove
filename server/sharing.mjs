@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
 const visibilityOptions = ['private', 'unlisted', 'public'];
+const MAX_COLLABORATORS = 50;
 const sideOptions = ['white', 'black', 'both'];
 const purposeOptions = ['repertoire', 'study', 'coaching'];
 const keyPattern = /^[a-zA-Z0-9_-]{16,64}$/;
@@ -148,6 +149,10 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     ...(row.editor ? { editor: row.editor } : {}),
     ...(row.collaborators !== undefined ? { collaborators: row.collaborators } : {}),
   });
+  const membersOf = (id) => db.prepare(`
+    SELECT u.id, u.name, u.handle, u.avatar FROM collection_members m JOIN users u ON u.id=m.user_id
+    WHERE m.collection_id=? ORDER BY u.name COLLATE NOCASE
+  `).all(id);
   const requireUser = (user) => user || fail(401, 'Log in to continue.');
   const requireOwner = (row, user) => {
     requireUser(user);
@@ -211,6 +216,22 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const canComment = owner || invited;
     const discoverableByLink = row.visibility === 'public' || row.visibility === 'unlisted';
 
+    if (method === 'GET' && action === 'members') {
+      if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can see who has access.' : 'Collection not available.');
+      return { members: membersOf(id) };
+    }
+    if (method === 'POST' && action === 'add-member') {
+      requireOwner(row, user);
+      const who = trim(actionBody?.who, 254).replace(/^@/, '');
+      if (!who) fail(400, 'Enter an email address or username.');
+      const person = db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE OR handle=? COLLATE NOCASE').get(who, who);
+      if (!person) fail(404, 'No PrepCove account has that email address or username.');
+      if (person.id === user.id) fail(400, 'You already own this collection.');
+      const total = db.prepare('SELECT count(*) AS total FROM collection_members WHERE collection_id=?').get(id).total;
+      if (total >= MAX_COLLABORATORS) fail(429, `A collection can have up to ${MAX_COLLABORATORS} collaborators.`);
+      db.prepare('INSERT OR IGNORE INTO collection_members VALUES (?,?)').run(id, person.id);
+      return { members: membersOf(id) };
+    }
     if (method === 'POST' && action === 'update') {
       if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can change this collection.' : 'Collection not available.');
       if (Number(actionBody?.revision) !== row.revision) fail(409, 'Someone else updated the online copy. Get the latest version first.');
