@@ -157,6 +157,22 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
   return async function sharing(method, url, user, read) {
     const [, , , id, action] = url.pathname.split('/');
 
+    if (method === 'GET' && id === 'mine') {
+      requireUser(user);
+      const localId = trim(url.searchParams.get('local'), 80);
+      const onlineId = trim(url.searchParams.get('online'), 64);
+      if (localId) {
+        const mine = getMine.get(user.id, localId);
+        if (mine) return { collection: summary(mine), role: 'owner', visibilityOptions };
+        const linked = keyPattern.test(onlineId) ? get.get(onlineId) : null;
+        if (linked && (linked.owner === user.id || member.get(onlineId, user.id))) {
+          return { collection: summary(linked), role: linked.owner === user.id ? 'owner' : 'collaborator', visibilityOptions };
+        }
+        return { collection: null, role: 'owner', visibilityOptions };
+      }
+      return {};
+    }
+
     if (method === 'POST' && id === 'publish') {
       requireUser(user);
       const body = await read();
