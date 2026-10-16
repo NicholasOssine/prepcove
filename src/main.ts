@@ -27,8 +27,10 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
+import type { CollectionSnapshot } from './sharing-types.js';
 import { createTrainer } from './training-view.js';
 import { moveSound, warmSounds } from './sounds.js';
+import { openingOf } from './openings.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -3457,6 +3459,45 @@ export async function flushLocalWorkspace(): Promise<void> {
 function currentPositionPath(): string {
   return tree && nav ? nav.path.slice(1).map((node, index) =>
     tree!.childrenOf(nav!.path[index]).indexOf(node)).join('.') : '';
+}
+
+export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
+  await workspaceTransition;
+  if (id !== collectionId) throw new Error('Open the local collection first.');
+  const snapshot: CollectionSnapshot = {
+    name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, chapters: [],
+  };
+  if (!collectionSide) await learnSides();
+  const sides = chapters.map(sideOf);
+  snapshot.side = collectionSide ?? agreed ?? (sides.filter((side) => side === 'black').length * 2 > sides.length ? 'black' : 'white');
+  const entries = [...chapters];
+  let bytes = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const chapter = entries[i];
+    const raw = chapter.entry && chapter.source
+      ? decoder.decode(chapter.source.subarray(chapter.entry.start, chapter.entry.end))
+      : '';
+    const pgn = /^\s*\[Event\s+"/i.test(raw) ? raw : serialiseSharedChapter(chapter);
+    const side = sideOf(chapter);
+    snapshot.chapters.push({
+      uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, pgn, ...(side === snapshot.side ? {} : { side }),
+    });
+    bytes += pgn.length;
+    if (bytes > 24 * 1024 * 1024) throw new Error('This collection is over the 24 MiB limit for online copies. Split it into smaller collections.');
+    if (i % 40 === 39) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  return snapshot;
+}
+
+export function commonOpening(): string {
+  const step = Math.max(1, Math.ceil(chapters.length / 200));
+  return openingOf(chapters.filter((_, i) => i % step === 0)
+    .map((chapter) => chapter.tree ?? (chapter.source && chapter.entry ? parseGame(chapter.source, chapter.entry).tree : treeOf(chapter))));
+}
+
+function serialiseSharedChapter(chapter: Chapter): string {
+  const parsed = treeOf(chapter);
+  return writeGame(parsed, (node) => rawNoteFor(parsed, node));
 }
 
 document.addEventListener('prepcove:open-workspace', (event) => {
