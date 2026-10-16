@@ -315,6 +315,43 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       else db.prepare('DELETE FROM collection_saves WHERE collection_id=? AND user_id=?').run(id, user.id);
       return { saved };
     }
+    if (action === 'feedback') {
+      if (!canComment) fail(403, 'Only the owner and collaborators can access feedback.');
+      if (method === 'GET') {
+        const entry = Number(url.searchParams.get('entry') ?? '-1');
+        const path = url.searchParams.get('path') ?? '';
+        return { feedback: db.prepare(`
+          SELECT f.id, f.kind, f.body, f.created_at AS createdAt, u.name AS author,
+                 f.entry, f.move_path AS path, (f.author=? OR ?=1) AS canRemove
+          FROM collection_feedback f JOIN users u ON f.author=u.id
+          WHERE f.collection_id=? AND (?=-1 OR (f.entry=? AND f.move_path=?))
+          ORDER BY f.created_at DESC LIMIT 100
+        `).all(user.id, Number(owner), id, entry, entry, path) };
+      }
+      if (method === 'POST') {
+        const body = actionBody;
+        if (!Number.isInteger(body.entry) || body.entry < 0 || body.entry >= row.entries ||
+            typeof body.path !== 'string' || !/^(?:\d{1,5}(?:\.\d{1,5})*)?$/.test(body.path) || body.path.length > 2048) {
+          fail(400, 'Select a valid move or starting position.');
+        }
+        const message = trim(body.message, 2000);
+        if (!message || !['comment', 'suggestion'].includes(body.kind)) fail(400, 'Enter a comment or suggestion.');
+        const count = db.prepare('SELECT count(*) AS total FROM collection_feedback WHERE collection_id=? AND author=? AND created_at>?')
+          .get(id, user.id, Date.now() - 60000).total;
+        if (count >= 10) fail(429, 'Wait a moment before posting again.');
+        db.prepare(`INSERT INTO collection_feedback (collection_id,author,revision,entry,move_path,kind,body,created_at)
+                    VALUES (?,?,?,?,?,?,?,?)`).run(id, user.id, row.revision, body.entry, body.path, body.kind, message, Date.now());
+        return { ok: true };
+      }
+    }
+    if (method === 'POST' && action === 'remove-feedback') {
+      if (!canComment) fail(403, 'Only collaborators can remove feedback.');
+      const { feedbackId } = actionBody ?? {};
+      if (!Number.isSafeInteger(feedbackId)) fail(400, 'Select a feedback item.');
+      db.prepare('DELETE FROM collection_feedback WHERE collection_id=? AND id=? AND (author=? OR ?=1)')
+        .run(id, feedbackId, user.id, Number(owner));
+      return { ok: true };
+    }
     fail(404, 'Not found.');
   };
 }
