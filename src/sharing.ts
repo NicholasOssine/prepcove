@@ -1,6 +1,12 @@
+import { commonOpening } from './main.js';
 import { infoTip } from './tip.js';
-import type { CollectionVisibility } from './sharing-types.js';
+import type { CollectionSummary, CollectionVisibility } from './sharing-types.js';
 
+const accessOptions: [CollectionVisibility, string, string][] = [
+  ['private', 'Private', 'Only you and your collaborators.'],
+  ['unlisted', 'Unlisted', 'Anyone with the link.'],
+  ['public', 'Public', 'Anyone, and it is listed in Discover.'],
+];
 class CollectionRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
@@ -67,6 +73,27 @@ function section(title: string, tip?: string): HTMLElement {
   return part;
 }
 
+function accessChoice(value: CollectionVisibility, change?: (value: CollectionVisibility) => void): [() => CollectionVisibility, HTMLElement] {
+  const group = el('div', '', 'access-choice');
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', 'Who can open it');
+  const name = 'access-' + Math.random().toString(36).slice(2);
+  for (const [key, label, about] of accessOptions) {
+    const option = el('label', '', 'access-option');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = name;
+    radio.value = key;
+    radio.checked = key === value;
+    radio.addEventListener('change', () => change?.(key));
+    const text = el('span');
+    text.append(el('strong', label), el('small', about));
+    option.append(radio, text);
+    group.append(option);
+  }
+  return [() => group.querySelector<HTMLInputElement>('input:checked')!.value as CollectionVisibility, group];
+}
+
 export const profileUrl = (handle: string) => '/u/' + encodeURIComponent(handle);
 
 function footer(left: HTMLElement[], right: HTMLElement[]): HTMLElement {
@@ -90,13 +117,63 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
 
   async function manage(localId: string, choice?: CollectionVisibility, logIn?: (choice: CollectionVisibility) => void): Promise<void> {
     dialogHeading(shareDialog, 'share-title', 'Visibility');
-    if (logIn) { return; }
+    if (logIn) { renderSettings(localId, null, choice, logIn); return; }
     const status = el('p', 'Loading…', 'sharing-status');
     status.setAttribute('role', 'status');
     shareDialog.append(status);
     try {
       if (!status.isConnected || !shareDialog.open) return;
     } catch (error) { status.textContent = errorText(error); }
+  }
+
+  function renderSettings(localId: string, existing: CollectionSummary | null, choice?: CollectionVisibility, logIn?: (choice: CollectionVisibility) => void): void {
+    dialogHeading(shareDialog, 'share-title', 'Visibility');
+    const form = el('form', '', 'sharing-form');
+    form.id = 'visibility-form';
+    const options = el('div', '', 'sharing-options');
+    const opening = el('input');
+    opening.placeholder = 'For example, Sicilian Defence';
+    opening.maxLength = 120;
+    opening.value = existing?.opening ?? '';
+    const openingField = field('Opening', opening);
+    const [allowCopy, copyLabel] = checkbox('Let others download the PGN or save their own copy',
+      existing && existing.visibility !== 'private' ? existing.allowCopy : true);
+    const [live, liveLabel] = checkbox('Keep everyone on the same position', existing?.live ?? false,
+      'On the online page, entries you open, moves you make and arrows you draw show on everyone’s board. Collaborators can lead too.');
+    const submit = el('button', 'Save', 'btn primary');
+    submit.type = 'submit';
+    submit.setAttribute('form', form.id);
+    let who: HTMLElement;
+    const arrange = (value: CollectionVisibility) => {
+      openingField.hidden = value !== 'public';
+      opening.required = value === 'public';
+      copyLabel.hidden = value === 'private';
+      if (!openingField.hidden && !opening.value) opening.value = commonOpening();
+      submit.textContent = logIn && value !== 'private' ? 'Log in to save' : 'Save';
+    };
+    const [visibility, group] = accessChoice(choice ?? existing?.visibility ?? 'private', arrange);
+    who = group;
+    options.append(openingField, copyLabel, liveLabel);
+    const status = el('p', '', 'sharing-status');
+    status.setAttribute('role', 'status');
+    form.append(who, options);
+    arrange(visibility());
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const value = visibility();
+      if (!existing && value === 'private') { shareDialog.close(); return; }
+      if (logIn) { shareDialog.close(); logIn(value); return; }
+      submit.disabled = true;
+      status.textContent = 'Saving…';
+      try {
+        document.dispatchEvent(new Event('prepcove:online-library-changed'));
+        shareDialog.close();
+      } catch (error) { status.textContent = errorText(error); submit.disabled = false; }
+    });
+    const parts: HTMLElement[] = [form];
+    const left: HTMLElement[] = [];
+    shareDialog.append(...parts, status, footer(left, [submit]));
   }
 
   return {

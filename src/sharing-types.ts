@@ -7,7 +7,11 @@ export type CollectionSnapshot = Pick<StoredWorkspace, 'name' | 'groups' | 'cove
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 
 export interface CollectionSummary {
+  opening: string;
   purpose: string;
+  visibility: CollectionVisibility;
+  allowCopy: boolean;
+  live: boolean;
   editor?: string;
 }
 

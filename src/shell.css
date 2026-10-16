@@ -1078,6 +1078,8 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   flex: none;
   accent-color: var(--ink);
 }
+.sharing-options { display: grid; gap: 11px; }
+.sharing-options:not(:has(> :not([hidden]))) { display: none; }
 .sharing-section { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 .sharing-section h3 { display: flex; align-items: center; font-size: var(--t3); font-weight: 700; }
 .sharing-section .sharing-actions { margin-top: 12px; }
