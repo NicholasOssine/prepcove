@@ -4,6 +4,8 @@ export type CollectionSnapshot = Pick<StoredWorkspace, 'name' | 'groups' | 'cove
   chapters: (Pick<StoredChapter, 'uid' | 'title' | 'subtitle' | 'group' | 'side'> & { pgn: string })[];
 };
 
+export type CollectionVisibility = 'private' | 'unlisted' | 'public';
+
 export interface CollectionSummary {
   purpose: string;
   editor?: string;

@@ -1,4 +1,12 @@
 import { infoTip } from './tip.js';
+import type { CollectionVisibility } from './sharing-types.js';
+
+class CollectionRequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+const shareDialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
+const errorText = (error: unknown) => error instanceof Error ? error.message : 'The collection service is unavailable.';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -67,4 +75,31 @@ function footer(left: HTMLElement[], right: HTMLElement[]): HTMLElement {
   start.append(...left);
   row.append(start, ...right);
   return row;
+}
+
+export function createSharing(apiUrl: string, openLocal: (id: string) => void, requireAccount: (resume: () => void) => boolean) {
+  async function request<T>(path: string, body?: object): Promise<T> {
+    const response = await fetch(`${apiUrl}/collections/${path}`, {
+      credentials: 'include', cache: 'no-store',
+      ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new CollectionRequestError(response.status, data?.message || 'The collection service is unavailable.');
+    return data as T;
+  }
+
+  async function manage(localId: string, choice?: CollectionVisibility, logIn?: (choice: CollectionVisibility) => void): Promise<void> {
+    dialogHeading(shareDialog, 'share-title', 'Visibility');
+    if (logIn) { return; }
+    const status = el('p', 'Loading…', 'sharing-status');
+    status.setAttribute('role', 'status');
+    shareDialog.append(status);
+    try {
+      if (!status.isConnected || !shareDialog.open) return;
+    } catch (error) { status.textContent = errorText(error); }
+  }
+
+  return {
+    errorText,
+  };
 }

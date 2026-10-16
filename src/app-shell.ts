@@ -3,13 +3,14 @@ import './shell.css';
 import { flushLocalWorkspace, stopTraining } from './main.js';
 import { restoreArchive } from './backup.js';
 import { parseGame, scanGames } from './parser.js';
-import { profileUrl } from './sharing.js';
+import { createSharing, profileUrl } from './sharing.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
+import type { CollectionVisibility } from './sharing-types.js';
 
 import {
   emptyTrash,
@@ -63,6 +64,10 @@ let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let account: Account | null = null;
 let afterAuth: (() => void) | null = null;
+const sharing = createSharing(API_URL, openWorkspace, (resume) => {
+  if (account) return true;
+  return false;
+});
 let openDeleted = false;
 let landingSection: SettingsSection = lichessLanding ? 'account' : 'appearance';
 
@@ -275,7 +280,7 @@ quickForm.addEventListener('submit', async (event) => {
     await storeImportedCollection(workspace, sources);
     quickDialog.close();
     if (initialRoute === route) openWorkspace(workspace.id);
-  } catch (error) { quickStatus.textContent = error instanceof Error ? error.message : 'Something went wrong.'; }
+  } catch (error) { quickStatus.textContent = sharing.errorText(error); }
   finally {
     quickBusy = false;
     submit.disabled = false;
@@ -395,6 +400,7 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
     const action = (event.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.action;
     popover.remove();
     if (action === 'open') openWorkspace(workspace.id);
+    if (action === 'share') void openVisibility(workspace.id);
     if (action === 'settings') {
       openWorkspace(workspace.id);
       document.dispatchEvent(new Event('prepcove:collection-settings'));
@@ -496,6 +502,14 @@ async function renderLibrary(): Promise<void> {
     });
     return row;
   }));
+}
+
+async function openVisibility(id = currentCollectionId, choice?: CollectionVisibility): Promise<void> {
+  if (!id) return;
+  await accountReady;
+  if (route !== 'workspace' || currentCollectionId !== id || document.body.classList.contains('shared-workspace')) {
+    openWorkspace(id);
+  }
 }
 
 let providers: Promise<{ google: boolean; lichess: boolean; recovery?: boolean }> | null = null;
@@ -798,7 +812,7 @@ function mountBackupSettings(content: HTMLElement): void {
     panel.querySelectorAll<HTMLButtonElement>('.sharing-actions button').forEach((button) => { button.disabled = true; });
     status.textContent = description;
     try { await run(); }
-    catch (error) { status.textContent = error instanceof Error ? error.message : 'Something went wrong.'; }
+    catch (error) { status.textContent = sharing.errorText(error); }
     finally {
       busy = false;
       panel.querySelectorAll<HTMLButtonElement>('.sharing-actions button').forEach((button) => { button.disabled = false; });
@@ -838,7 +852,7 @@ function mountBackupSettings(content: HTMLElement): void {
     }
     let updatedAt: number | null = null;
     try { ({ updatedAt } = await (await request('/status')).json()); }
-    catch (error) { return; }
+    catch (error) { onlineNote.textContent = sharing.errorText(error); return; }
     const showWhen = () => {
       when.hidden = !updatedAt;
       const text = updatedAt ? `Last backed up ${new Date(updatedAt).toLocaleString()}` : '';
@@ -873,6 +887,18 @@ reportForm.addEventListener('submit', async (event) => {
   const status = $('report-status');
   submit.disabled = true;
   status.textContent = 'Sending report…';
+  try {
+    const response = await fetch(API_URL + '/support/report', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...Object.fromEntries(new FormData(reportForm)), diagnostics: reportDiagnostics.checked ? reportPreview.textContent : '' }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.id) throw new Error(result?.message || 'Could not send your report. Try again later.');
+    reportForm.reset();
+    reportPreview.hidden = true;
+    status.textContent = `Report received. Reference ${result.id}.`;
+  } catch (error) { status.textContent = sharing.errorText(error); }
+  finally { submit.disabled = false; }
 });
 
 function formatBytes(bytes: number): string {
@@ -921,6 +947,7 @@ if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SUPPORT_EMAIL)) {
 $('global-settings').addEventListener('click', () => navigate('settings'));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
+document.addEventListener('prepcove:visibility', () => void openVisibility());
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
 $('account-chip').addEventListener('click', () => {
   if (account?.handle) navigate('profile', account.handle);
