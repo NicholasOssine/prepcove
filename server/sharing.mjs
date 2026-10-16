@@ -150,6 +150,10 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     ...(row.editor ? { editor: row.editor } : {}),
     ...(row.collaborators !== undefined ? { collaborators: row.collaborators } : {}),
   });
+  const markSaved = (user) => {
+    const saved = user ? new Set(db.prepare('SELECT collection_id FROM collection_saves WHERE user_id=?').all(user.id).map((row) => row.collection_id)) : new Set();
+    return (row) => ({ ...summary(row), saved: saved.has(row.id) });
+  };
   const membersOf = (id) => db.prepare(`
     SELECT u.id, u.name, u.handle, u.avatar FROM collection_members m JOIN users u ON u.id=m.user_id
     WHERE m.collection_id=? ORDER BY u.name COLLATE NOCASE
@@ -301,6 +305,15 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const saved = Boolean(user && db.prepare('SELECT 1 FROM collection_saves WHERE collection_id=? AND user_id=?').get(id, user.id));
       const localId = owner ? db.prepare('SELECT local_id FROM shared_collections WHERE id=?').get(id).local_id : undefined;
       return { collection: summary(row), snapshot: payloadOf(id), owner, canComment, canEdit: canComment, saved, ...(owner ? { localId } : {}) };
+    }
+    if (method === 'POST' && action === 'save') {
+      requireUser(user);
+      if (!discoverableByLink) fail(403, 'Only public or unlisted links can be saved.');
+      const { saved } = actionBody ?? {};
+      if (typeof saved !== 'boolean') fail(400, 'Choose whether to save this collection.');
+      if (saved) db.prepare('INSERT OR IGNORE INTO collection_saves VALUES(?,?)').run(id, user.id);
+      else db.prepare('DELETE FROM collection_saves WHERE collection_id=? AND user_id=?').run(id, user.id);
+      return { saved };
     }
     fail(404, 'Not found.');
   };
