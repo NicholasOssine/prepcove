@@ -1016,6 +1016,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.danger-text { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .account-chip span {
   width: 100%;
   height: 100%;
@@ -1031,6 +1032,17 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .account-row > .avatar { flex: none; }
 .account-row > span:not(.avatar) { min-width: 0; }
 .account-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sharing-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.sharing-footer-start { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.sharing-footer-start:empty { display: none; }
+.sharing-footer > .btn { margin-left: auto; }
 
 #auth-form .label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 #auth-form .label-row .text-btn { padding: 0; font-size: var(--t2); }
