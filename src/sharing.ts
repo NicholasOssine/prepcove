@@ -1,12 +1,13 @@
 import { commonOpening, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { infoTip } from './tip.js';
-import type { CollectionSummary, CollectionVisibility } from './sharing-types.js';
+import type { CollectionSummary, CollectionVisibility, SharedPosition } from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
   ['private', 'Private', 'Only you and your collaborators.'],
   ['unlisted', 'Unlisted', 'Anyone with the link.'],
   ['public', 'Public', 'Anyone, and it is listed in Discover.'],
 ];
+const hasOpenLink = (option: CollectionVisibility) => option === 'public' || option === 'unlisted';
 class CollectionRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
@@ -94,7 +95,41 @@ function accessChoice(value: CollectionVisibility, change?: (value: CollectionVi
   return [() => group.querySelector<HTMLInputElement>('input:checked')!.value as CollectionVisibility, group];
 }
 
+export function collectionUrl(id: string, revision?: number, position?: SharedPosition): URL {
+  const url = new URL('/shared/' + encodeURIComponent(id), location.origin);
+  const anchor = new URLSearchParams();
+  if (revision && position && position.path.length <= 2048) {
+    anchor.set('rev', String(revision));
+    anchor.set('entry', String(position.entry));
+    if (position.path) anchor.set('move', position.path);
+  }
+  url.hash = anchor.toString();
+  return url;
+}
+
 export const profileUrl = (handle: string) => '/u/' + encodeURIComponent(handle);
+
+function showLink(container: HTMLElement, url: URL, text: string): void {
+  const output = el('input');
+  output.readOnly = true;
+  output.value = url.href;
+  output.setAttribute('aria-label', text);
+  const copy = button('Copy link', () => {
+    output.select();
+    void navigator.clipboard?.writeText(output.value).then(() => { copy.textContent = 'Copied'; }).catch(() => undefined);
+  });
+  container.replaceChildren(output, copy);
+  container.hidden = false;
+}
+
+function copyText(text: string, control: HTMLButtonElement): Promise<boolean> {
+  const label = control.textContent;
+  return (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error())).then(() => {
+    control.textContent = 'Copied';
+    setTimeout(() => { control.textContent = label; }, 1600);
+    return true;
+  }).catch(() => false);
+}
 
 function footer(left: HTMLElement[], right: HTMLElement[]): HTMLElement {
   const row = el('div', '', 'sharing-footer');
@@ -168,12 +203,16 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     const submit = el('button', 'Save', 'btn primary');
     submit.type = 'submit';
     submit.setAttribute('form', form.id);
+    const viewLink = button('Copy link', () => { if (existing) void copyText(collectionUrl(existing.id).href, viewLink); }, 'quiet');
+    viewLink.classList.add('access-link');
     let who: HTMLElement;
     const arrange = (value: CollectionVisibility) => {
       openingField.hidden = value !== 'public';
       opening.required = value === 'public';
       copyLabel.hidden = value === 'private';
       if (!openingField.hidden && !opening.value) opening.value = commonOpening();
+      if (existing && hasOpenLink(value) && value === existing.visibility) who?.querySelector('input:checked')?.closest('.access-option')?.append(viewLink);
+      else viewLink.remove();
       submit.textContent = logIn && value !== 'private' ? 'Log in to save' : 'Save';
     };
     const [visibility, group] = accessChoice(choice ?? existing?.visibility ?? 'private', arrange);

@@ -19,3 +19,8 @@ export interface CollectionSummary {
 }
 
 export interface SharedCollection {}
+
+export interface SharedPosition {
+  entry: number;
+  path: string;
+}

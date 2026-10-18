@@ -1133,6 +1133,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .account-row > span:not(.avatar) { min-width: 0; }
 .account-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .access-option { position: relative; }
+.access-option .access-link { margin-left: auto; flex: none; }
 .sharing-footer {
   margin-top: 22px;
   padding-top: 16px;
