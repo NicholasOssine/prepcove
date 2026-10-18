@@ -3489,6 +3489,21 @@ export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
   return snapshot;
 }
 
+export async function onlineLink(id: string): Promise<StoredWorkspace['online']> {
+  await workspaceTransition;
+  if (id === collectionId) return collectionOnline;
+  return (await loadWorkspace(id))?.online;
+}
+
+export function setOnlineLink(id: string, online: StoredWorkspace['online']): Promise<void> {
+  workspaceTransition = workspaceTransition.catch(() => undefined).then(async () => {
+    if (id === collectionId) { collectionOnline = online; await persistWorkspace(); return; }
+    const saved = await loadWorkspace(id);
+    if (saved) await storeWorkspace({ ...saved, online });
+  });
+  return workspaceTransition;
+}
+
 export function commonOpening(): string {
   const step = Math.max(1, Math.ceil(chapters.length / 200));
   return openingOf(chapters.filter((_, i) => i % step === 0)

@@ -32,7 +32,9 @@ export interface StoredWorkspace {
   online?: OnlineLink;
 }
 
-export interface OnlineLink {}
+export interface OnlineLink {
+  id: string;
+}
 
 export interface DeletedWorkspace extends StoredWorkspace {
   deletedAt: number;

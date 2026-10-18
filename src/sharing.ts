@@ -1,4 +1,4 @@
-import { commonOpening } from './main.js';
+import { commonOpening, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { infoTip } from './tip.js';
 import type { CollectionSummary, CollectionVisibility } from './sharing-types.js';
 
@@ -122,8 +122,30 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     status.setAttribute('role', 'status');
     shareDialog.append(status);
     try {
+      const link = await onlineLink(localId);
+      const { collection, role } = await request<{ collection: CollectionSummary | null; role: 'owner' | 'collaborator' }>(
+        'mine?' + new URLSearchParams({ local: localId, ...(link ? { online: link.id } : {}) }));
       if (!status.isConnected || !shareDialog.open) return;
+      if (collection && role === 'collaborator') {
+        if (link?.id !== collection.id) await linkTo(localId, collection);
+        renderCollaborating(localId, collection);
+      }
+      else renderSettings(localId, collection, choice);
     } catch (error) { status.textContent = errorText(error); }
+  }
+
+  async function publish(localId: string, settings: object): Promise<CollectionSummary> {
+    const snapshot = await sharingSnapshot(localId);
+    const { collection } = await request<{ collection: CollectionSummary }>('publish', {
+      localId, snapshot, side: snapshot.chapters.some((chapter) => chapter.side) ? 'both' : snapshot.side, revision: 0, ...settings,
+    });
+    await linkTo(localId, collection);
+    return collection;
+  }
+
+  async function linkTo(localId: string, collection: CollectionSummary): Promise<void> {
+    await setOnlineLink(localId, { id: collection.id });
+    document.dispatchEvent(new CustomEvent('prepcove:online-linked', { detail: { id: localId } }));
   }
 
   function renderSettings(localId: string, existing: CollectionSummary | null, choice?: CollectionVisibility, logIn?: (choice: CollectionVisibility) => void): void {
@@ -159,6 +181,14 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     form.append(who, options);
     arrange(visibility());
 
+    const settings = () => ({ visibility: visibility(), allowCopy: allowCopy.checked, live: live.checked, opening: opening.value });
+    const firstCopy = async () => {
+      if (!form.reportValidity()) throw new Error('Name the opening first, so people can find it in Discover.');
+      const collection = await publish(localId, settings());
+      existing = collection;
+      document.dispatchEvent(new Event('prepcove:online-library-changed'));
+      return collection;
+    };
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const value = visibility();
@@ -167,16 +197,52 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       submit.disabled = true;
       status.textContent = 'Saving…';
       try {
+        if (!existing) await firstCopy();
+        else Object.assign(existing, (await request<{ collection: CollectionSummary }>(existing.id + '/settings', settings())).collection);
         document.dispatchEvent(new Event('prepcove:online-library-changed'));
         shareDialog.close();
       } catch (error) { status.textContent = errorText(error); submit.disabled = false; }
     });
     const parts: HTMLElement[] = [form];
     const left: HTMLElement[] = [];
+    if (existing) {
+      void onlineLink(localId).then((online) => { if (online?.id !== existing!.id) void linkTo(localId, existing!); });
+    }
     shareDialog.append(...parts, status, footer(left, [submit]));
   }
 
+  function renderCollaborating(localId: string, collection: CollectionSummary): void {
+    dialogHeading(shareDialog, 'share-title', 'Collaborating');
+    const status = el('p', '', 'sharing-status');
+    status.setAttribute('role', 'status');
+    shareDialog.append(
+      el('p', `You are editing ${collection.author}’s collection. Everyone’s changes appear as they are made.`, 'sharing-about'),
+      status,
+      footer([button('Leave this collection…', async () => {
+        if (!confirm(`Stop collaborating on “${collection.title}”? You keep this copy as your own collection.`)) return;
+        try {
+          await request(collection.id + '/leave', {});
+          await setOnlineLink(localId, undefined);
+          document.dispatchEvent(new CustomEvent('prepcove:online-linked', { detail: { id: localId } }));
+          shareDialog.close();
+          document.dispatchEvent(new Event('prepcove:online-library-changed'));
+        } catch (error) { status.textContent = errorText(error); }
+      }, 'danger')], []),
+    );
+  }
+
+  async function saveAccess(collection: CollectionSummary, value: CollectionVisibility, status: HTMLElement, redraw: () => void): Promise<void> {
+    status.textContent = 'Saving…';
+    try {
+      const { collection: updated } = await request<{ collection: CollectionSummary }>(collection.id + '/settings', { visibility: value });
+      Object.assign(collection, updated);
+      if (!status.isConnected || !shareDialog.open) return;
+      redraw();
+      shareDialog.querySelector('.sharing-status')!.textContent = 'Saved.';
+    } catch (error) { status.textContent = errorText(error); }
+  }
+
   return {
-    errorText,
+    request, errorText,
   };
 }

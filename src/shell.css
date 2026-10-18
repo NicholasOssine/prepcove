@@ -696,7 +696,9 @@ body.product-page.chapters-open { overflow: auto; }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
 .sharing-dialog-head { margin-bottom: 8px; }
+.sharing-dialog .sharing-about { margin-block: 6px 0; }
 .sharing-check input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--ink); }
+.sharing-check + .sharing-about { margin: -6px 0 0 26px; }
 .train-side, .train-part, .train-summary, .train-empty { padding-left: 4px; }
 .train-side {
   position: relative;
@@ -1113,6 +1115,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   text-underline-offset: 3px;
 }
 .danger-text { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.sharing-dialog > .sharing-about { margin-top: 0; }
 .account-chip span {
   width: 100%;
   height: 100%;
@@ -1124,6 +1127,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 .account-chip.has-photo { background: var(--paper-3); }
 
+.sharing-dialog .sharing-about a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .account-row { padding-block: 14px; }
 .account-row > .avatar { flex: none; }
 .account-row > span:not(.avatar) { min-width: 0; }

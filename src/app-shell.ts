@@ -1,6 +1,6 @@
 import './shell.css';
 
-import { flushLocalWorkspace, stopTraining } from './main.js';
+import { flushLocalWorkspace, onlineLink, stopTraining } from './main.js';
 import { restoreArchive } from './backup.js';
 import { parseGame, scanGames } from './parser.js';
 import { createSharing, profileUrl } from './sharing.js';
@@ -68,6 +68,7 @@ const sharing = createSharing(API_URL, openWorkspace, (resume) => {
   if (account) return true;
   return false;
 });
+document.addEventListener('prepcove:online-linked', (event) => {});
 let openDeleted = false;
 let landingSection: SettingsSection = lichessLanding ? 'account' : 'appearance';
 
@@ -442,6 +443,12 @@ function openCoverPicker(anchor: HTMLElement, workspace: StoredWorkspace): void 
     await storeWorkspace({ ...workspace, coverColour: colour });
     document.dispatchEvent(new CustomEvent('prepcove:cover-colour', { detail: { id: workspace.id, colour } }));
     picker.remove();
+    const online = account ? await onlineLink(workspace.id).catch(() => undefined) : undefined;
+    if (online) {
+      await sharing.request(online.id + '/cover', { coverColour: colour })
+        .then(() => document.dispatchEvent(new Event('prepcove:online-library-changed')))
+        .catch(() => undefined);
+    }
     await renderLibrary();
   });
 }
