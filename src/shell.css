@@ -1100,6 +1100,8 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .sharing-section { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 .sharing-section h3 { display: flex; align-items: center; font-size: var(--t3); font-weight: 700; }
 .sharing-section .sharing-actions { margin-top: 12px; }
+.add-person { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 12px; }
+.sharing-dialog .add-person input { border-radius: var(--pill); padding: 9px 16px; background: var(--paper); }
 .text-btn {
   padding: 6px 0;
   border: 0;

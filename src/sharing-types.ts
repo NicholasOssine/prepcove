@@ -15,8 +15,11 @@ export interface CollectionSummary {
   visibility: CollectionVisibility;
   allowCopy: boolean;
   live: boolean;
+  authorHandle?: string;
   editor?: string;
 }
+
+export interface Person { handle: string; name: string; avatar: string; }
 
 export interface SharedCollection {}
 

@@ -3,7 +3,7 @@ import './shell.css';
 import { flushLocalWorkspace, onlineLink, stopTraining } from './main.js';
 import { restoreArchive } from './backup.js';
 import { parseGame, scanGames } from './parser.js';
-import { createSharing, profileUrl } from './sharing.js';
+import { avatarOf, createSharing, profileUrl } from './sharing.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
@@ -778,6 +778,7 @@ async function renderSettings(section: SettingsSection): Promise<void> {
     content.innerHTML = account
       ? `<div class="setting-head"><h2>Account</h2><p>How you sign in, and the services PrepCove connects to.</p></div><div class="setting-row account-row"><span class="account-face"></span><span><strong>${escapeHtml(account.name || account.handle || 'You')}</strong><small>${escapeHtml([account.email, account.handle ? '@' + account.handle : ''].filter(Boolean).join(' · '))}</small></span><button id="logout" class="btn" type="button">Log out</button></div>`
       : `<div class="setting-head"><h2>Account</h2><p>Log in to put collections online, collaborate and add friends.</p></div><div class="account-callout"><div><strong>Your collections are ready.</strong><p>You can keep editing and exporting collections in this browser as a guest.</p></div><a class="btn primary" href="/signup" data-settings-signup>Create account</a><a class="btn" href="/login" data-settings-login>Log in</a></div>`;
+    if (account) content.querySelector('.account-face')!.replaceWith(avatarOf({ name: account.name || account.handle || '?', avatar: account.avatar ?? '' }, 44));
     content.append(lichessRow());
     content.querySelector('[data-settings-signup]')?.addEventListener('click', (event) => { event.preventDefault(); navigate('signup'); });
     content.querySelector('[data-settings-login]')?.addEventListener('click', (event) => { event.preventDefault(); navigate('login'); });

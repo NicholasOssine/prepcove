@@ -1,6 +1,6 @@
 import { commonOpening, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { infoTip } from './tip.js';
-import type { CollectionSummary, CollectionVisibility, SharedPosition } from './sharing-types.js';
+import type { CollectionSummary, CollectionVisibility, Person, SharedPosition } from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
   ['private', 'Private', 'Only you and your collaborators.'],
@@ -12,6 +12,7 @@ class CollectionRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
+type Member = Person & { id: string };
 const shareDialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The collection service is unavailable.';
 
@@ -93,6 +94,18 @@ function accessChoice(value: CollectionVisibility, change?: (value: CollectionVi
     group.append(option);
   }
   return [() => group.querySelector<HTMLInputElement>('input:checked')!.value as CollectionVisibility, group];
+}
+
+export function avatarOf(person: Pick<Person, 'name' | 'avatar'>, size = 28): HTMLElement {
+  const face = el('span', '', 'avatar');
+  face.style.setProperty('--size', size + 'px');
+  if (person.avatar) {
+    const image = el('img');
+    image.src = person.avatar;
+    image.alt = '';
+    face.append(image);
+  } else face.textContent = (person.name || '?').slice(0, 1).toUpperCase();
+  return face;
 }
 
 export function collectionUrl(id: string, revision?: number, position?: SharedPosition): URL {
@@ -183,6 +196,63 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     document.dispatchEvent(new CustomEvent('prepcove:online-linked', { detail: { id: localId } }));
   }
 
+  function collaboratorsSection(existing: CollectionSummary | null, ensure: () => Promise<CollectionSummary>, status: HTMLElement, owner: boolean, created?: () => void): HTMLElement {
+    const part = section(owner ? 'Collaborators' : 'People with access', 'Collaborators can open and edit this collection, whatever its visibility. Their edits and yours appear for everyone as you make them.');
+    const list = el('div', '', 'sharing-people');
+    const ownerRow = !owner && existing?.authorHandle ? [{ id: '', name: existing.author, handle: existing.authorHandle, avatar: '', owner: true }] : [];
+    const paint = (members: Member[]) => {
+      list.replaceChildren(...[...ownerRow, ...members].map((member) => {
+        const row = el('div', '', 'sharing-person');
+        const name = el('a', member.name);
+        name.href = profileUrl(member.handle);
+        name.dataset.route = 'profile';
+        const who = el('span');
+        who.append(name, el('small', '@' + member.handle + ('owner' in member ? ' · Owner' : '')));
+        row.append(avatarOf(member), who);
+        if (owner) row.append(button('Remove', async () => {
+          try { await request(existing!.id + '/revoke', { memberId: member.id }); paint(members.filter((item) => item !== member)); }
+          catch (error) { status.textContent = errorText(error); }
+        }, 'quiet'));
+        return row;
+      }));
+      list.hidden = !members.length;
+    };
+    list.hidden = true;
+    if (owner) {
+      const form = el('form', '', 'add-person');
+      const who = el('input');
+      who.placeholder = 'Email or username';
+      who.setAttribute('aria-label', 'Email or username');
+      who.autocomplete = 'off';
+      const add = el('button', 'Add collaborator', 'btn');
+      add.type = 'submit';
+      form.append(who, add);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!who.value.trim()) return;
+        add.disabled = true;
+        try {
+          const first = !existing;
+          existing = existing ?? await ensure();
+          const { members } = await request<{ members: Member[] }>(existing.id + '/add-member', { who: who.value.trim() });
+          who.value = '';
+          paint(members);
+          if (first && created) created();
+          shareDialog.querySelector('.sharing-status')!.textContent = 'Added. They can find it in My Cove, under Shared with you.';
+        } catch (error) { status.textContent = errorText(error); }
+        finally { add.disabled = false; }
+      });
+      part.append(form);
+    }
+    part.append(list);
+    if (owner) {
+      const text = el('span');
+      text.append(el('strong', 'Or invite with a link'), el('small', 'Anyone who opens it can edit.'));
+    }
+    if (existing) void request<{ members: Member[] }>(existing.id + '/members').then(({ members }) => paint(members)).catch(() => undefined);
+    return part;
+  }
+
   function renderSettings(localId: string, existing: CollectionSummary | null, choice?: CollectionVisibility, logIn?: (choice: CollectionVisibility) => void): void {
     dialogHeading(shareDialog, 'share-title', 'Visibility');
     const form = el('form', '', 'sharing-form');
@@ -246,6 +316,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       } catch (error) { status.textContent = errorText(error); submit.disabled = false; }
     });
     const parts: HTMLElement[] = [form];
+    if (!logIn) parts.push(collaboratorsSection(existing, firstCopy, status, true, () => renderSettings(localId, existing)));
     const left: HTMLElement[] = [];
     if (existing) {
       void onlineLink(localId).then((online) => { if (online?.id !== existing!.id) void linkTo(localId, existing!); });
@@ -259,6 +330,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     status.setAttribute('role', 'status');
     shareDialog.append(
       el('p', `You are editing ${collection.author}’s collection. Everyone’s changes appear as they are made.`, 'sharing-about'),
+      collaboratorsSection(collection, async () => collection, status, false),
       status,
       footer([button('Leave this collection…', async () => {
         if (!confirm(`Stop collaborating on “${collection.title}”? You keep this copy as your own collection.`)) return;
