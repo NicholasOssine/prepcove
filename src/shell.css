@@ -700,6 +700,15 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .sharing-link:empty, .sharing-status:empty { display: none; }
 .sharing-link small { grid-column: 1 / -1; color: var(--quiet); }
+.sharing-person, .sharing-feedback-item {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--paper-2);
+  overflow-wrap: anywhere;
+}
+.sharing-person .btn { flex: none; }
+.sharing-people, .sharing-feedback-list { margin-top: 16px; font-size: var(--t2); }
 .sharing-status { color: var(--quiet); font-size: var(--t2); }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
@@ -1112,6 +1121,26 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .sharing-section .sharing-actions { margin-top: 12px; }
 .add-person { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 12px; }
 .sharing-dialog .add-person input { border-radius: var(--pill); padding: 9px 16px; background: var(--paper); }
+.sharing-people { margin-top: 10px; }
+.sharing-person { justify-content: start; }
+.sharing-person > span:not(.avatar) { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.sharing-person > span a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.sharing-person > span a:hover { text-decoration: underline; }
+.sharing-person small { color: var(--quiet); }
+.avatar {
+  width: var(--size, 28px);
+  height: var(--size, 28px);
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper-3);
+  color: var(--ink-2);
+  font-size: calc(var(--size, 28px) * .42);
+  font-weight: 700;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
 .text-btn {
   padding: 6px 0;
   border: 0;
