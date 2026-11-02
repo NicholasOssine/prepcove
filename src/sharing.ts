@@ -246,8 +246,39 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     }
     part.append(list);
     if (owner) {
+      const invite = el('div', '', 'invite-row');
       const text = el('span');
       text.append(el('strong', 'Or invite with a link'), el('small', 'Anyone who opens it can edit.'));
+      const link = el('div', '', 'sharing-link');
+      link.hidden = true;
+      const fetchLink = async (reset: boolean) => {
+        const first = !existing;
+        existing = existing ?? await ensure();
+        const { invite: key } = await request<{ invite: string }>(existing.id + '/invite-link', reset ? { reset: true } : {});
+        const url = collectionUrl(existing.id);
+        url.hash = 'invite=' + key;
+        if (first && created) { created(); return null; }
+        return url;
+      };
+      const make = button('Copy invite link', async () => {
+        make.disabled = true;
+        try {
+          const url = await fetchLink(false);
+          if (!url) return;
+          showLink(link, url, 'Invite link');
+          make.replaceWith(reset);
+          status.textContent = await copyText(url.href, link.querySelector('button')!) ? 'Invite link copied.' : '';
+        } catch (error) { status.textContent = errorText(error); make.disabled = false; }
+      });
+      const reset = button('New link', async () => {
+        if (!confirm('Make a new invite link? The old one stops working. People who already joined keep their access.')) return;
+        try {
+          const url = await fetchLink(true);
+          if (url) { showLink(link, url, 'Invite link'); status.textContent = 'New invite link made. The old one no longer works.'; }
+        } catch (error) { status.textContent = errorText(error); }
+      }, 'quiet');
+      invite.append(text, make);
+      part.append(invite, link);
     }
     if (existing) void request<{ members: Member[] }>(existing.id + '/members').then(({ members }) => paint(members)).catch(() => undefined);
     return part;
