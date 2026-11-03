@@ -260,7 +260,9 @@ async function renderShared(id: string, run: number): Promise<void> {
     if (run !== sharingRequest) return;
     status.textContent = sharing.errorText(error);
     if (!account) {
+      const returnUrl = location.pathname + location.hash;
       actions.append(sharedAction('Log in to check access', () => signInFor(() => {
+        history.replaceState({}, '', returnUrl);
         void renderRoute();
       })));
     }
