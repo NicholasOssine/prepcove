@@ -1,8 +1,8 @@
+import { download, safeName } from './export.js';
 import { commonOpening, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
+import { storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
-import type {
-  CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition,
-} from './sharing-types.js';
+import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
   ['private', 'Private', 'Only you and your collaborators.'],
@@ -152,6 +152,15 @@ function footer(left: HTMLElement[], right: HTMLElement[]): HTMLElement {
   start.append(...left);
   row.append(start, ...right);
   return row;
+}
+
+function snapshotWorkspace(snapshot: CollectionSnapshot, collection: CollectionSummary, id: string): StoredWorkspace {
+  const now = Date.now();
+  return {
+    id, name: snapshot.name || collection.title, groups: snapshot.groups ?? [], side: snapshot.side, coverColour: snapshot.coverColour,
+    chapters: snapshot.chapters.map((chapter) => ({ uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side, pgn: chapter.pgn })),
+    currentIndex: 0, createdAt: now, updatedAt: now, online: { id: collection.id },
+  };
 }
 
 export function createSharing(apiUrl: string, openLocal: (id: string) => void, requireAccount: (resume: () => void) => boolean) {
@@ -406,6 +415,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       try { shareDialog.close(); }
       catch (error) { status.textContent = errorText(error); }
     }, 'primary'));
+    if (collection.allowCopy || shared.canEdit) actions.append(button('Export PGN', () => downloadPgn(shared)));
     if (!shared.owner && hasOpenLink(collection.visibility)) {
       const save = button(shared.saved ? 'Remove from favourites' : 'Add to favourites', async () => {
         const toggle = async () => {
@@ -451,6 +461,19 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     }, 'quiet'));
     shareDialog.append(status, extras);
   }
+
+  async function saveCopy(shared: SharedCollection, entry = 0): Promise<void> {
+    const { collection, snapshot } = shared;
+    const id = crypto.randomUUID();
+    await storeWorkspace({
+      ...snapshotWorkspace(snapshot, collection, id), name: collection.title + ' (copy)', online: undefined, currentIndex: entry,
+      attribution: { collectionId: collection.id, author: collection.author, title: collection.title, revision: collection.revision },
+    });
+    openLocal(id);
+  }
+
+  const downloadPgn = (shared: SharedCollection) => download(safeName(shared.collection.title) + '.pgn',
+    new Blob(shared.snapshot.chapters.map((chapter) => chapter.pgn.trimEnd() + '\n\n'), { type: 'application/x-chess-pgn' }));
 
   return {
     manage, request, tools, errorText,

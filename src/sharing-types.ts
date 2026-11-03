@@ -13,6 +13,7 @@ export interface CollectionSummary {
   opening: string;
   purpose: string;
   visibility: CollectionVisibility;
+  revision: number;
   allowCopy: boolean;
   live: boolean;
   updatedAt: number;
