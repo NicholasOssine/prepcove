@@ -88,6 +88,7 @@ let collectionName = 'My collection';
 let collectionCreatedAt = Date.now();
 let collectionPinned = false;
 let collectionSide: Side | undefined;
+let sharedReadOnly = false;
 let collectionAttribution: StoredWorkspace['attribution'];
 let collectionOnline: StoredWorkspace['online'];
 let collectionCoverColour = 0;
@@ -421,10 +422,10 @@ function playMove(
     }
   }
   const move = { from: f, to: t, promotion };
-  if (!liveDriver) { if (finalize) render(); return false; }
+  if (sharedReadOnly && !liveDriver) { if (finalize) render(); return false; }
   if (!nav.position.isLegal(move)) { if (finalize) render(); return false; }
 
-  if (options.recordUndo !== false) rememberUndo('move', true);
+  if (options.recordUndo !== false && !sharedReadOnly) rememberUndo('move', true);
   const made = tree.addChild(nav.node, f, t, promo);
   if (!current) {
     const title = `Entry ${chapters.length + 1}`;
@@ -710,6 +711,16 @@ function menuHint(label: string): HTMLElement {
 const menuSep = (): HTMLElement => mk('div', 'menu-sep');
 
 function openMoveMenu(x: number, y: number, node: number): void {
+  if (sharedReadOnly) {
+    if (!nav) return;
+    nav.goTo(node);
+    render();
+    showMenuAt(x, y, [
+      menuItem('Copy link to this position', () => document.dispatchEvent(new Event('prepcove:copy-position'))),
+      menuItem('Position feedback…', () => document.dispatchEvent(new Event('prepcove:position-feedback'))),
+    ]);
+    return;
+  }
   const branches = tree!.childCount(node);
   const isMainline = tree!.isDisplayedMainline(node);
   showMenuAt(x, y, [
@@ -1162,7 +1173,7 @@ el.chapScroll.addEventListener('keydown', (e) => {
   if (target.matches('input, textarea, select') || target.isContentEditable) return;
   const groupHeader = target.closest<HTMLElement>('[data-list-group]');
   const command = e.ctrlKey || e.metaKey;
-  if ((command || ['Delete', 'F2', 'F10', 'ContextMenu'].includes(e.key))) return;
+  if (sharedReadOnly && (command || ['Delete', 'F2', 'F10', 'ContextMenu'].includes(e.key))) return;
   const finish = (): void => { e.preventDefault(); e.stopPropagation(); };
   const headerGroup = groupHeader
     ? (groupHeader.dataset.listGroup === '__ungrouped__' ? '' : groupHeader.dataset.listGroup ?? '')
@@ -1300,6 +1311,7 @@ el.chapContent.addEventListener('contextmenu', (e) => {
 });
 
 el.chapScroll.addEventListener('contextmenu', (event) => {
+  if (sharedReadOnly) return;
   if ((event.target as HTMLElement).closest('[data-id]')) return;
   event.preventDefault();
   const header = (event.target as HTMLElement).closest<HTMLElement>('[data-list-group]');
@@ -1413,7 +1425,7 @@ function finishEntryPointerDrag(cancelled: boolean): void {
 }
 
 el.chapContent.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0) return;
+  if (sharedReadOnly || event.button !== 0) return;
   const handle = (event.target as HTMLElement).closest<HTMLElement>('.drag-handle');
   const row = handle?.closest<HTMLElement>('[data-id]');
   if (!handle || !row) return;
@@ -1757,6 +1769,7 @@ function trainEntries(entries: Chapter[], scope: 'entry' | 'selected' | 'group')
 }
 
 function openChapterMenu(x: number, y: number, context: Chapter): void {
+  if (sharedReadOnly) return;
   if (!selected.has(context.id)) {
     selected.clear();
     selected.add(context.id); selectionAnchor = context.id; updateListed();
@@ -2038,7 +2051,7 @@ async function openLibrary(): Promise<void> {
 }
 
 async function importFiles(files: File[]): Promise<void> {
-  if (!files.length) return;
+  if (sharedReadOnly || !files.length) return;
   const undo = captureUndo('PGN import');
   let added = 0, totalBytes = 0, persisted = true;
   for (const file of files) {
@@ -2121,6 +2134,7 @@ function loadCollapsedGroups(): void {
 }
 
 function saveCollapsedGroups(): void {
+  if (sharedReadOnly) return;
   try { localStorage.setItem(`${COLLAPSED_GROUPS_PREFIX}${collectionId}`, JSON.stringify([...collapsedGroups])); }
   catch {}
 }
@@ -2250,6 +2264,7 @@ function deleteCollectionDialog(): void {
 async function switchCollection(id: string, saveCurrent = true): Promise<void> {
   stopTraining();
   if (saveCurrent) await persistWorkspace();
+  setSharedReadOnly(false);
   window.clearTimeout(persistTimer);
   undoStack.length = 0;
   chapters = []; shown = []; matchedChapters = []; entryListRows = []; collectionGroups = []; selected.clear(); selectionAnchor = null; current = null;
@@ -2568,6 +2583,7 @@ function setEmpty(empty: boolean): void {
 let persistTimer = 0;
 let workspaceSaveFailed = false;
 function schedulePersist(): void {
+  if (sharedReadOnly) return;
   if (!collectionSide) void learnSides();
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(() => {
@@ -2578,6 +2594,7 @@ function schedulePersist(): void {
 let pendingWorkspaceSave: Promise<void> = Promise.resolve();
 
 async function persistWorkspace(reportFailure = false): Promise<void> {
+  if (sharedReadOnly) return;
   document.dispatchEvent(new CustomEvent('prepcove:saving'));
   const saved: StoredChapter[] = [];
   for (const chapter of chapters) {
@@ -2827,7 +2844,7 @@ function updateEvalBar(line?: EngineLine, state: EngineUpdate['state'] = 'ready'
 }
 
 function playEnginePrefix(pv: string[], through: number, baseFen: string): void {
-  if (!nav || !tree) return;
+  if (!nav || !tree || sharedReadOnly) return;
   if (makeFen(nav.position.toSetup()) !== baseFen) {
     toast('The position changed — choose a refreshed engine line');
     return;
@@ -3264,7 +3281,7 @@ function render(): void {
     currentEl = elOfNode.get(node) ?? null;
   }
   if (currentEl) { currentEl.classList.add('on'); keepVisible(currentEl); }
-  if (current && !$('workspace-view').hidden) {
+  if (!sharedReadOnly && current && !$('workspace-view').hidden) {
     const entry = chapters.indexOf(current);
     const path = currentPositionPath();
     const bookmark = JSON.stringify({ entry, path });
@@ -3398,7 +3415,7 @@ el.flip.addEventListener('click', glance);
 
 document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
-  if (e.defaultPrevented || t.closest('.sharing-dialog') || ($('workspace-view').hidden)) return;
+  if (e.defaultPrevented || t.closest('.sharing-dialog') || (sharedReadOnly && $('workspace-view').hidden)) return;
   if (trainer.holding && el.modal.hidden && el.menu.hidden) {
     if (!t.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) trainer.key(e);
     return;
@@ -3406,13 +3423,14 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
     if (t.matches('input, textarea') || t.isContentEditable) return;
     e.preventDefault();
+    if (!sharedReadOnly) undoLastAction();
     return;
   }
   if (e.key === 'Escape' && !el.modal.hidden) { e.preventDefault(); closeModal(); return; }
   if (e.key === 'Escape' && !el.commentComposer.hidden) { e.preventDefault(); closeCommentComposer(); return; }
   if (t.matches('input, textarea, select') || t.isContentEditable) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'o' && !nav) { el.fileInput.click(); return; }
+  if (e.key === 'o' && !nav && !sharedReadOnly) { el.fileInput.click(); return; }
   if (!nav) return;
 
   let handled = true;
@@ -3449,7 +3467,7 @@ void lichessLanding?.then(async ({ connected, message }) => {
 export async function flushLocalWorkspace(): Promise<void> {
   await workspaceTransition;
   await pendingWorkspaceSave;
-  if ((persistTimer || workspaceSaveFailed)) {
+  if (!sharedReadOnly && (persistTimer || workspaceSaveFailed)) {
     window.clearTimeout(persistTimer);
     persistTimer = 0;
     await persistWorkspace(true);
@@ -3463,7 +3481,7 @@ function currentPositionPath(): string {
 
 export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
   await workspaceTransition;
-  if (id !== collectionId) throw new Error('Open the local collection first.');
+  if (sharedReadOnly || id !== collectionId) throw new Error('Open the local collection first.');
   const snapshot: CollectionSnapshot = {
     name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, chapters: [],
   };
@@ -3491,13 +3509,13 @@ export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
 
 export async function onlineLink(id: string): Promise<StoredWorkspace['online']> {
   await workspaceTransition;
-  if (id === collectionId) return collectionOnline;
+  if (id === collectionId && !sharedReadOnly) return collectionOnline;
   return (await loadWorkspace(id))?.online;
 }
 
 export function setOnlineLink(id: string, online: StoredWorkspace['online']): Promise<void> {
   workspaceTransition = workspaceTransition.catch(() => undefined).then(async () => {
-    if (id === collectionId) { collectionOnline = online; await persistWorkspace(); return; }
+    if (id === collectionId && !sharedReadOnly) { collectionOnline = online; await persistWorkspace(); return; }
     const saved = await loadWorkspace(id);
     if (saved) await storeWorkspace({ ...saved, online });
   });
@@ -3513,6 +3531,14 @@ export function commonOpening(): string {
 function serialiseSharedChapter(chapter: Chapter): string {
   const parsed = treeOf(chapter);
   return writeGame(parsed, (node) => rawNoteFor(parsed, node));
+}
+
+function setSharedReadOnly(value: boolean): void {
+  sharedReadOnly = value;
+  if (!value) liveDriver = null;
+  document.body.classList.toggle('shared-workspace', value);
+  el.collectionBrowser.toggleAttribute('disabled', value);
+  closeMenu(); closeModal(); closeCommentComposer(false);
 }
 
 document.addEventListener('prepcove:open-workspace', (event) => {
