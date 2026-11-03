@@ -15,6 +15,7 @@ export interface CollectionSummary {
   visibility: CollectionVisibility;
   allowCopy: boolean;
   live: boolean;
+  updatedAt: number;
   authorHandle?: string;
   editor?: string;
 }
@@ -24,8 +25,10 @@ export interface Person { handle: string; name: string; avatar: string; }
 export interface SharedCollection {
   collection: CollectionSummary;
   snapshot: CollectionSnapshot;
+  owner: boolean;
   canComment: boolean;
   canEdit: boolean;
+  saved: boolean;
 }
 
 export interface SharedPosition {

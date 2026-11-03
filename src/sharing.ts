@@ -1,6 +1,8 @@
 import { commonOpening, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { infoTip } from './tip.js';
-import type { CollectionSummary, CollectionVisibility, Person, SharedPosition } from './sharing-types.js';
+import type {
+  CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition,
+} from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
   ['private', 'Private', 'Only you and your collaborators.'],
@@ -387,7 +389,70 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     } catch (error) { status.textContent = errorText(error); }
   }
 
+  function tools(shared: SharedCollection): void {
+    const { collection } = shared;
+    dialogHeading(shareDialog, 'share-title', collection.title);
+    const status = el('p', '', 'sharing-status');
+    status.setAttribute('role', 'status');
+    const byline = el('p', '', 'sharing-about');
+    if (collection.authorHandle) {
+      const author = el('a', collection.author);
+      author.href = profileUrl(collection.authorHandle);
+      author.dataset.route = 'profile';
+      byline.append('By ', author, `, updated ${new Date(collection.updatedAt).toLocaleDateString()}`);
+    } else byline.textContent = `By ${collection.author}, updated ${new Date(collection.updatedAt).toLocaleDateString()}`;
+    const actions = el('div', '', 'sharing-actions');
+    if (!shared.canEdit && collection.allowCopy) actions.append(button('Save as my own collection', async () => {
+      try { shareDialog.close(); }
+      catch (error) { status.textContent = errorText(error); }
+    }, 'primary'));
+    if (!shared.owner && hasOpenLink(collection.visibility)) {
+      const save = button(shared.saved ? 'Remove from favourites' : 'Add to favourites', async () => {
+        const toggle = async () => {
+          save.disabled = true;
+          try {
+            const { saved } = await request<{ saved: boolean }>(collection.id + '/save', { saved: !shared.saved });
+            shared.saved = saved;
+            save.textContent = saved ? 'Remove from favourites' : 'Add to favourites';
+            status.textContent = saved ? 'Added to favourites. Find it in My Cove, under Favourites.' : 'Removed from favourites.';
+          } catch (error) { status.textContent = errorText(error); }
+          finally { save.disabled = false; }
+        };
+        if (requireAccount(() => {
+          void request<SharedCollection>(collection.id).then(async (fresh) => {
+            if (!fresh.saved) await request(collection.id + '/save', { saved: true });
+            location.assign(collectionUrl(collection.id).href);
+          }).catch(() => location.assign(collectionUrl(collection.id).href));
+        })) await toggle();
+      });
+      actions.append(save);
+    }
+    if (shared.canComment) actions.append(button('Feedback', () => { shareDialog.close(); }));
+    shareDialog.append(byline, actions);
+    if (shared.owner) {
+      const [, who] = accessChoice(collection.visibility, (value) => void saveAccess(collection, value, status, () => tools(shared)));
+      const part = section('Who can open it');
+      part.append(who);
+      shareDialog.append(part);
+      if (hasOpenLink(collection.visibility)) {
+        const copy = button('Copy link', () => void copyText(collectionUrl(collection.id).href, copy), 'quiet');
+        copy.classList.add('access-link');
+        who.querySelector('input:checked')?.closest('.access-option')?.append(copy);
+      }
+    }
+    const extras = el('div', '', 'sharing-extras');
+    if (hasOpenLink(collection.visibility)) {
+      const copy = button('Copy link', () => void copyText(collectionUrl(collection.id).href, copy), 'quiet');
+      if (!shared.owner) extras.append(copy);
+    }
+    extras.append(button('Report a bug', () => {
+      shareDialog.close();
+      document.dispatchEvent(new Event('prepcove:report'));
+    }, 'quiet'));
+    shareDialog.append(status, extras);
+  }
+
   return {
-    manage, request, errorText,
+    manage, request, tools, errorText,
   };
 }

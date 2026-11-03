@@ -1156,6 +1156,14 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   text-underline-offset: 3px;
 }
 .danger-text { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.sharing-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .sharing-dialog > .sharing-about { margin-top: 0; }
 .account-chip span {
   width: 100%;

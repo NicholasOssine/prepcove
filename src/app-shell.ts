@@ -1073,6 +1073,7 @@ $('global-settings').addEventListener('click', () => navigate('settings'));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 document.addEventListener('prepcove:visibility', () => void openVisibility());
+$('shared-tools').addEventListener('click', () => { if (activeShared) sharing.tools(activeShared); });
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
 let movedHint = 0;
 $('board-wrap').addEventListener('pointerdown', (event) => {
