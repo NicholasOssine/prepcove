@@ -1,7 +1,8 @@
 import './shell.css';
 
-import { flushLocalWorkspace, onlineLink, stopTraining } from './main.js';
-import { restoreArchive } from './backup.js';
+import { displaySharedSnapshot, flushLocalWorkspace, onlineLink, stopTraining } from './main.js';
+import { makeLibraryArchive, restoreArchive } from './backup.js';
+import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
 import { avatarOf, createSharing, profileUrl } from './sharing.js';
 import { coveCover } from './cover.js';
@@ -9,8 +10,8 @@ import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
-import { lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
-import type { CollectionVisibility } from './sharing-types.js';
+import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
+import type { CollectionVisibility, SharedCollection } from './sharing-types.js';
 
 import {
   emptyTrash,
@@ -38,6 +39,7 @@ import { showHomePreview } from './home-preview.js';
 const views = {
   home: $('home-view'), library: $('library-view'), auth: $('auth-view'),
   settings: $('settings-view'), prose: $('prose-view'), workspace: $('workspace-view'),
+  shared: $('shared-status-view'),
 };
 
 const siteHeader = $('site-header');
@@ -64,8 +66,11 @@ let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let account: Account | null = null;
 let afterAuth: (() => void) | null = null;
+let activeShared: SharedCollection | null = null;
+let sharingRequest = 0;
 const sharing = createSharing(API_URL, openWorkspace, (resume) => {
   if (account) return true;
+  signInFor(resume);
   return false;
 });
 document.addEventListener('prepcove:online-linked', (event) => {});
@@ -108,6 +113,8 @@ function navigate(next: Route, id?: string, replace = false): void {
 async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promise<void> {
   stopTraining();
   const fromShared = route === 'shared' || document.body.classList.contains('shared-workspace');
+  const request = ++sharingRequest;
+  activeShared = null;
   for (const dialog of document.querySelectorAll<HTMLDialogElement>('.sharing-dialog[open]')) dialog.close();
   if (next !== 'login' && next !== 'signup') afterAuth = null;
   if (next !== 'library') arranger.release();
@@ -153,6 +160,8 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   } else if (next === 'privacy' || next === 'terms') {
     views.prose.hidden = false;
     renderProse(next);
+  } else if (next === 'shared') {
+    if (id) await renderShared(id, request);
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -166,11 +175,30 @@ function openWorkspace(id = currentCollectionId): void {
   navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
 }
 
+function signInFor(action: () => void, signup = false): void {
+  afterAuth = action;
+  navigate(signup ? 'signup' : 'login');
+}
+
 function lichessRow(): HTMLElement {
   const row = document.createElement('div');
   row.className = 'setting-row';
   const connected = Boolean(lichessToken());
   row.innerHTML = `<span><strong>Lichess</strong><small role="status">${connected ? 'Connected. The opening explorer is live.' : 'Connect to see how often each move is played. No permissions are asked for.'}</small></span>`;
+  const note = row.querySelector('small')!;
+  const button = sharedAction(connected ? 'Disconnect' : 'Connect Lichess', () => {
+    button.disabled = true;
+    if (!connected) {
+      void flushLocalWorkspace().then(connectLichess).catch((error: Error) => { note.textContent = error.message; button.disabled = false; });
+      return;
+    }
+    void disconnectLichess().then((told) => {
+      const fresh = lichessRow();
+      row.replaceWith(fresh);
+      if (!told) fresh.querySelector('small')!.textContent = 'Disconnected here, but Lichess could not be reached. You can also remove PrepCove in your Lichess security settings.';
+    });
+  });
+  row.append(button);
   return row;
 }
 
@@ -182,6 +210,61 @@ async function apiRequest<T>(path: string, body?: object): Promise<T> {
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) throw Object.assign(new Error(data?.message || 'The account service is unavailable.'), { status: response.status });
   return data as T;
+}
+
+function sharedAction(label: string, action: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.className = 'btn';
+  button.type = 'button';
+  button.textContent = label;
+  button.addEventListener('click', action);
+  return button;
+}
+
+async function renderShared(id: string, run: number): Promise<void> {
+  const status = $('shared-status');
+  const actions = $('shared-status-actions');
+  const anchor = new URLSearchParams(location.hash.slice(1));
+  views.shared.hidden = false;
+  status.textContent = 'Opening collection…';
+  actions.replaceChildren();
+  document.title = 'Shared collection - PrepCove';
+  try {
+    await accountReady;
+    if (run !== sharingRequest) return;
+    const shared = await sharing.request<SharedCollection>(id);
+    if (run !== sharingRequest) return;
+    if (shared.canEdit) {
+      if (run !== sharingRequest) return;
+      return;
+    }
+    const entry = Number(anchor.get('entry'));
+    const path = anchor.get('move') ?? '';
+    const position = Number.isInteger(entry) && entry >= 0 && path.length <= 2048 &&
+      /^(?:\d{1,5}(?:\.\d{1,5})*)?$/.test(path) ? { entry, path } : { entry: 0, path: '' };
+    await displaySharedSnapshot(shared.snapshot, position);
+    if (run !== sharingRequest) return;
+    activeShared = shared;
+    collectionName.textContent = shared.collection.title;
+    const tools = $('shared-tools');
+    tools.textContent = shared.canComment ? 'Feedback' : 'Details';
+    tools.hidden = false;
+    $('workspace-save-state').textContent = '';
+    views.shared.hidden = true;
+    views.workspace.hidden = false;
+    siteHeader.hidden = true;
+    document.body.classList.remove('product-page');
+    document.title = `${shared.collection.title} - PrepCove`;
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  } catch (error) {
+    if (run !== sharingRequest) return;
+    status.textContent = sharing.errorText(error);
+    if (!account) {
+      actions.append(sharedAction('Log in to check access', () => signInFor(() => {
+        void renderRoute();
+      })));
+    }
+  }
 }
 
 const quickDialog = $<HTMLDialogElement>('quick-start-dialog');
@@ -517,6 +600,7 @@ async function openVisibility(id = currentCollectionId, choice?: CollectionVisib
   if (route !== 'workspace' || currentCollectionId !== id || document.body.classList.contains('shared-workspace')) {
     openWorkspace(id);
   }
+  void sharing.manage(id, choice, account ? undefined : (chosen) => signInFor(() => void openVisibility(id, chosen)));
 }
 
 let providers: Promise<{ google: boolean; lichess: boolean; recovery?: boolean }> | null = null;
@@ -811,6 +895,7 @@ function mountBackupSettings(content: HTMLElement): void {
     <p class="backup-status" role="status"></p>`;
   const status = panel.querySelector<HTMLElement>('.backup-status')!;
   const local = panel.querySelector<HTMLElement>('[data-local]')!;
+  const onlineActions = panel.querySelector<HTMLElement>('[data-online]')!;
   const onlineNote = panel.querySelector<HTMLElement>('[data-online-note]')!;
   const when = panel.querySelector<HTMLButtonElement>('.backup-when')!;
   let busy = false;
@@ -825,6 +910,10 @@ function mountBackupSettings(content: HTMLElement): void {
       busy = false;
       panel.querySelectorAll<HTMLButtonElement>('.sharing-actions button').forEach((button) => { button.disabled = false; });
     }
+  };
+  const archive = async () => {
+    await flushLocalWorkspace();
+    return makeLibraryArchive();
   };
   const restore = async (blob: Blob) => {
     await flushLocalWorkspace();
@@ -841,6 +930,11 @@ function mountBackupSettings(content: HTMLElement): void {
     if (chosen) void update('Reading backup…', () => restore(chosen));
   };
   local.append(
+    sharedAction('Save to file', () => void update('Preparing backup…', async () => {
+      download(`PrepCove-${new Date().toISOString().slice(0, 10)}.prepcove`, await archive());
+      status.textContent = '';
+    })),
+    sharedAction('Restore from file', () => file.click()),
     file,
   );
   content.append(panel);
@@ -856,17 +950,38 @@ function mountBackupSettings(content: HTMLElement): void {
     if (!panel.isConnected) return;
     if (!account) {
       onlineNote.textContent = 'Log in to keep a private copy on your account for your other devices.';
+      onlineActions.append(sharedAction('Log in', () => signInFor(() => {
+        navigate('settings');
+        void renderSettings('storage');
+      })));
       return;
     }
     let updatedAt: number | null = null;
     try { ({ updatedAt } = await (await request('/status')).json()); }
     catch (error) { onlineNote.textContent = sharing.errorText(error); return; }
+    const restoreOnline = sharedAction('Restore', () => void update('Downloading online backup…', async () => {
+      await restore(await (await request()).blob());
+    }));
     const showWhen = () => {
       when.hidden = !updatedAt;
+      restoreOnline.hidden = !updatedAt;
       const text = updatedAt ? `Last backed up ${new Date(updatedAt).toLocaleString()}` : '';
       when.querySelector('span')!.textContent = text;
       when.setAttribute('aria-label', text);
     };
+    onlineActions.append(sharedAction('Back up', () => void update('Preparing online backup…', async () => {
+      const body = await archive();
+      if (body.size > 128 * 1024 * 1024) throw new Error('Online backups support up to 128 MiB. Use Save to file instead.');
+      if (updatedAt && !confirm('Replace your online backup with the collections on this device?')) {
+        status.textContent = '';
+        return;
+      }
+      status.textContent = 'Uploading online backup…';
+      const response = await request('', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'If-Match': String(updatedAt ?? 0) }, body });
+      ({ updatedAt } = await response.json());
+      showWhen();
+      status.textContent = 'Online backup saved.';
+    })), restoreOnline);
     showWhen();
   });
 }

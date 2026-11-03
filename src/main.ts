@@ -27,7 +27,7 @@ import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
-import type { CollectionSnapshot } from './sharing-types.js';
+import type { CollectionSnapshot, SharedPosition } from './sharing-types.js';
 import { createTrainer } from './training-view.js';
 import { moveSound, warmSounds } from './sounds.js';
 import { openingOf } from './openings.js';
@@ -375,7 +375,7 @@ const trainer = createTrainer({
   board, panel: el.trainView, strip: $('train-strip'),
   chapters: () => chapters, current: () => current, selected: () => pickedChapters(),
   side: (chapter) => sideOf(chapter),
-  sideHelp: () => 'change the board side in Collection settings (⋮ next to the collection name).',
+  sideHelp: () => sharedReadOnly ? '' : 'change the board side in Collection settings (⋮ next to the collection name).',
   sound: moveSound,
   note: (t, node) => {
     const annotation = parseComment(rawNoteFor(t, node));
@@ -2328,7 +2328,7 @@ function openCollectionMenu(e: Event): void {
   ], fromCrumb ? 'left' : 'right');
 }
 el.collectionMenu.addEventListener('click', openCollectionMenu);
-el.collectionCrumb.addEventListener('click', (e) => { openCollectionMenu(e); });
+el.collectionCrumb.addEventListener('click', (e) => { if (!sharedReadOnly) openCollectionMenu(e); });
 
 function forgetGroup(name: string): void {
   collectionGroups = collectionGroups.filter((group) => group !== name);
@@ -3269,7 +3269,7 @@ function render(): void {
     turnColor: pos.turn,
     check: pos.isCheck() ? pos.turn : false,
     lastMove: last ? (chessgroundMove(last) as Key[]) : undefined,
-    movable: { color: pos.turn, dests: chessgroundDests(pos) },
+    movable: sharedReadOnly && !liveDriver ? { color: undefined, dests: new Map() } : { color: pos.turn, dests: chessgroundDests(pos) },
   });
   board.setAutoShapes(annotationOf(node).shapes as DrawShape[]);
 
@@ -3539,6 +3539,36 @@ function setSharedReadOnly(value: boolean): void {
   document.body.classList.toggle('shared-workspace', value);
   el.collectionBrowser.toggleAttribute('disabled', value);
   closeMenu(); closeModal(); closeCommentComposer(false);
+}
+
+export function displaySharedSnapshot(snapshot: CollectionSnapshot, position: Pick<SharedPosition, 'entry' | 'path'>): Promise<void> {
+  workspaceTransition = workspaceTransition.catch(() => undefined).then(async () => {
+    if (!sharedReadOnly && persistTimer) {
+      window.clearTimeout(persistTimer);
+      persistTimer = 0;
+      await persistWorkspace();
+    }
+    setSharedReadOnly(true);
+    undoStack.length = 0;
+    current = null;
+    chapters = snapshot.chapters.map((stored) => {
+      const source = new TextEncoder().encode(stored.pgn);
+      const entry = scanGames(source)[0];
+      return { ...makeChapter(stored.title, stored.subtitle, undefined, stored.group ?? ''), ...(stored.uid ? { uid: stored.uid } : {}), source, entry, side: stored.side };
+    }).filter((entry) => entry.entry);
+    collectionSide = snapshot.side;
+    collectionName = snapshot.name || 'Shared collection';
+    el.collectionName.textContent = collectionName;
+    collectionGroups = snapshot.groups ?? [];
+    collapsedGroups.clear();
+    selected.clear();
+    selectionAnchor = null;
+    el.filter.value = '';
+    applyFilter();
+    setChaptersOpen(!narrow() && chapters.length > 1);
+    setEmpty(!chapters.length);
+  });
+  return workspaceTransition;
 }
 
 document.addEventListener('prepcove:open-workspace', (event) => {

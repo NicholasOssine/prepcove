@@ -118,6 +118,10 @@
     <section id="recently-deleted" class="deleted-section" hidden><div class="trash-head"><button id="deleted-toggle" type="button" aria-expanded="false" aria-controls="deleted-grid"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.8 5.6h12.4M8.2 5.6V4.2a1.2 1.2 0 0 1 1.2-1.2h1.2a1.2 1.2 0 0 1 1.2 1.2v1.4M5.4 5.6l.7 9.4a1.6 1.6 0 0 0 1.6 1.5h4.6a1.6 1.6 0 0 0 1.6-1.5l.7-9.4"/></svg><span>Trash</span><small id="deleted-count"></small><svg class="trash-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><button id="empty-trash" class="btn quiet" type="button" hidden>Empty trash</button></div><div id="deleted-grid" class="deleted-grid" hidden></div></section>
   </section>
 
+  <section id="shared-status-view" class="site-view page-view" hidden>
+    <header class="page-head"><div><h1>Shared collection</h1><p id="shared-status" role="status"></p></div><a class="btn" href="/discover" data-route="discover">Discover</a></header>
+    <div id="shared-status-actions" class="sharing-actions"></div>
+  </section>
   <dialog id="share-dialog" class="sharing-dialog" aria-labelledby="share-title"></dialog>
   <dialog id="quick-start-dialog" class="sharing-dialog quick-start-dialog" aria-labelledby="quick-start-title">
     <header class="sharing-dialog-head"><h2 id="quick-start-title">New collection</h2><button type="button" class="icon-btn" id="quick-start-close" aria-label="Close"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg></button></header>

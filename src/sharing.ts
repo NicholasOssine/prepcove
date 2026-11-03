@@ -388,6 +388,6 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
   }
 
   return {
-    request, errorText,
+    manage, request, errorText,
   };
 }

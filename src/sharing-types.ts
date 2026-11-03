@@ -21,7 +21,12 @@ export interface CollectionSummary {
 
 export interface Person { handle: string; name: string; avatar: string; }
 
-export interface SharedCollection {}
+export interface SharedCollection {
+  collection: CollectionSummary;
+  snapshot: CollectionSnapshot;
+  canComment: boolean;
+  canEdit: boolean;
+}
 
 export interface SharedPosition {
   entry: number;
