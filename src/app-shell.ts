@@ -1074,6 +1074,22 @@ $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 document.addEventListener('prepcove:visibility', () => void openVisibility());
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
+let movedHint = 0;
+$('board-wrap').addEventListener('pointerdown', (event) => {
+  const shared = activeShared;
+  if (route !== 'shared' || !shared || shared.collection.live) return;
+  const onPiece = [...$('board-wrap').querySelectorAll('piece')].some((piece) => {
+    const box = piece.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+  });
+  if (!onPiece) return;
+  if (Date.now() - movedHint < 4000) return;
+  movedHint = Date.now();
+  const where = shared.canComment ? 'Feedback' : 'Details';
+  window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: shared.collection.allowCopy
+    ? `To make moves, save it as your own collection or export the PGN from ${where}.`
+    : 'Only its author can change the moves in this collection.' }));
+});
 $('account-chip').addEventListener('click', () => {
   if (account?.handle) navigate('profile', account.handle);
   else { landingSection = 'profile'; navigate('settings'); }
