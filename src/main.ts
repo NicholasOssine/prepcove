@@ -400,6 +400,7 @@ const trainer = createTrainer({
       render();
     }
   },
+  show: (chapter, path) => goToCollectionPosition({ entry: chapters.indexOf(chapter), path }),
 });
 
 export function stopTraining(): void { trainer.stop(); }
@@ -2674,6 +2675,7 @@ async function restoreWorkspace(id = collectionId): Promise<void> {
     setEmpty(false); applyFilter(); setChaptersOpen(chapters.length > 1 && !narrow());
     const resume = resumePosition(id);
     openChapter(chapters[Math.min(resume?.entry ?? saved.currentIndex, chapters.length - 1)]);
+    if (resume && resume.entry < chapters.length) goToCollectionPosition(resume);
   } catch {
     clearViewer();
     toast('Could not restore this collection');
@@ -3479,6 +3481,31 @@ function currentPositionPath(): string {
     tree!.childrenOf(nav!.path[index]).indexOf(node)).join('.') : '';
 }
 
+export function currentSharedPosition(): SharedPosition {
+  const path = currentPositionPath();
+  const entry = Math.max(0, current ? chapters.indexOf(current) : 0);
+  return { entry, path };
+}
+
+export function goToSharedPosition(position: Pick<SharedPosition, 'entry' | 'path'>): void {
+  if (sharedReadOnly) goToCollectionPosition(position);
+}
+
+function goToCollectionPosition(position: Pick<SharedPosition, 'entry' | 'path'>): void {
+  const chapter = chapters[position.entry];
+  if (!chapter) return;
+  if (chapter !== current) openChapter(chapter);
+  if (!nav || !tree) return;
+  let node = 0;
+  for (const part of position.path ? position.path.split('.') : []) {
+    const next = tree.childrenOf(node)[Number(part)];
+    if (next === undefined) break;
+    node = next;
+  }
+  nav.goTo(node);
+  render();
+}
+
 export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
   await workspaceTransition;
   if (sharedReadOnly || id !== collectionId) throw new Error('Open the local collection first.');
@@ -3567,6 +3594,8 @@ export function displaySharedSnapshot(snapshot: CollectionSnapshot, position: Pi
     applyFilter();
     setChaptersOpen(!narrow() && chapters.length > 1);
     setEmpty(!chapters.length);
+    if (chapters[0]) goToSharedPosition(chapters[position.entry] ? position : { entry: 0, path: '' });
+    else clearViewer();
   });
   return workspaceTransition;
 }

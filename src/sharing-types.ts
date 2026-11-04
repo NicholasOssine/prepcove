@@ -19,6 +19,7 @@ export interface CollectionSummary {
   updatedAt: number;
   authorHandle?: string;
   editor?: string;
+  collaborators?: number;
 }
 
 export interface Person { handle: string; name: string; avatar: string; }

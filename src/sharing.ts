@@ -1,5 +1,5 @@
 import { download, safeName } from './export.js';
-import { commonOpening, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
+import { commonOpening, currentSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
@@ -412,7 +412,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     } else byline.textContent = `By ${collection.author}, updated ${new Date(collection.updatedAt).toLocaleDateString()}`;
     const actions = el('div', '', 'sharing-actions');
     if (!shared.canEdit && collection.allowCopy) actions.append(button('Save as my own collection', async () => {
-      try { shareDialog.close(); }
+      try { shareDialog.close(); await saveCopy(shared, currentSharedPosition().entry); }
       catch (error) { status.textContent = errorText(error); }
     }, 'primary'));
     if (collection.allowCopy || shared.canEdit) actions.append(button('Export PGN', () => downloadPgn(shared)));
@@ -455,11 +455,19 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       const copy = button('Copy link', () => void copyText(collectionUrl(collection.id).href, copy), 'quiet');
       if (!shared.owner) extras.append(copy);
     }
+    if (collection.visibility !== 'private' || !shared.owner || collection.collaborators) extras.append(button('Copy position link', () => positionLink(shared), 'quiet'));
     extras.append(button('Report a bug', () => {
       shareDialog.close();
       document.dispatchEvent(new Event('prepcove:report'));
     }, 'quiet'));
     shareDialog.append(status, extras);
+  }
+
+  function positionLink(shared: SharedCollection): void {
+    dialogHeading(shareDialog, 'share-title', 'Link to this position');
+    const output = el('div', '', 'sharing-link');
+    shareDialog.append(output);
+    showLink(output, collectionUrl(shared.collection.id, shared.collection.revision, currentSharedPosition()), 'Position link');
   }
 
   async function saveCopy(shared: SharedCollection, entry = 0): Promise<void> {
@@ -476,6 +484,6 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     new Blob(shared.snapshot.chapters.map((chapter) => chapter.pgn.trimEnd() + '\n\n'), { type: 'application/x-chess-pgn' }));
 
   return {
-    manage, request, tools, errorText,
+    manage, request, tools, positionLink, errorText,
   };
 }

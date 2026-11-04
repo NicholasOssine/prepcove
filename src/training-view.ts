@@ -36,6 +36,7 @@ interface Deps {
   toast: (message: string) => void;
   hold: (held: boolean) => void;
   title: (chapter: Chapter | null) => void;
+  show: (chapter: Chapter, path: string) => void;
 }
 
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
@@ -643,6 +644,8 @@ export function createTrainer(deps: Deps) {
   function showInStudy(card: TrainingCard): void {
     const chapter = owner.get(card.tree);
     if (!chapter || !deps.chapters().includes(chapter)) return;
+    const path = card.tree.pathTo(card.node);
+    deps.show(chapter, path.slice(1).map((node, i) => card.tree.childrenOf(path[i]).indexOf(node)).join('.'));
   }
 
   return {
