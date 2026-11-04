@@ -386,9 +386,6 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     opening.maxLength = 120;
     opening.value = existing?.opening ?? '';
     const openingField = field('Opening', opening);
-    const purpose = el('select');
-    for (const [value, label] of [['repertoire', 'Repertoire'], ['study', 'Study'], ['coaching', 'Coaching']]) purpose.add(new Option(label, value));
-    purpose.value = existing?.purpose ?? 'repertoire';
     const [allowCopy, copyLabel] = checkbox('Let others download the PGN or save their own copy',
       existing && existing.visibility !== 'private' ? existing.allowCopy : true);
     const [live, liveLabel] = checkbox('Keep everyone on the same position', existing?.live ?? false,
@@ -410,13 +407,13 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     };
     const [visibility, group] = accessChoice(choice ?? existing?.visibility ?? 'private', arrange);
     who = group;
-    options.append(openingField, field('Purpose', purpose), copyLabel, liveLabel);
+    options.append(openingField, copyLabel, liveLabel);
     const status = el('p', '', 'sharing-status');
     status.setAttribute('role', 'status');
     form.append(who, options);
     arrange(visibility());
 
-    const settings = () => ({ visibility: visibility(), allowCopy: allowCopy.checked, live: live.checked, opening: opening.value, purpose: purpose.value });
+    const settings = () => ({ visibility: visibility(), allowCopy: allowCopy.checked, live: live.checked, opening: opening.value });
     const firstCopy = async () => {
       if (!form.reportValidity()) throw new Error('Name the opening first, so people can find it in Discover.');
       const collection = await publish(localId, settings());
