@@ -1185,6 +1185,10 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .account-row > .avatar { flex: none; }
 .account-row > span:not(.avatar) { min-width: 0; }
 .account-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.join-dialog { width: min(420px, calc(100vw - 32px)); }
+.join-dialog .auth-providers { margin-top: 22px; }
+.join-dialog .auth-providers .btn { width: 100%; justify-content: center; }
+.join-dialog .auth-switch { margin-top: 16px; }
 .access-option { position: relative; }
 .access-option .access-link { margin-left: auto; flex: none; }
 .invite-row { margin-top: 14px; display: flex; align-items: center; gap: 12px; }

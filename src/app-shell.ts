@@ -212,6 +212,53 @@ async function apiRequest<T>(path: string, body?: object): Promise<T> {
   return data as T;
 }
 
+const joinDialog = document.createElement('dialog');
+joinDialog.id = 'join-dialog';
+joinDialog.className = 'sharing-dialog join-dialog';
+joinDialog.setAttribute('aria-labelledby', 'join-title');
+document.body.append(joinDialog);
+
+function askToJoin(resume: () => void, why = { title: 'Join PrepCove', text: 'Create a free account to put collections online, work on them with others and add friends.' }): void {
+  const header = document.createElement('header');
+  header.className = 'sharing-dialog-head';
+  header.innerHTML = `<h2 id="join-title">${escapeHtml(why.title)}</h2><button class="icon-btn" type="button" aria-label="Close"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg></button>`;
+  header.querySelector('button')!.addEventListener('click', () => joinDialog.close());
+  const text = document.createElement('p');
+  text.className = 'sharing-about';
+  text.textContent = why.text;
+  const message = document.createElement('p');
+  message.className = 'sharing-status';
+  message.setAttribute('role', 'status');
+  const here = location.pathname + location.search + location.hash;
+  const google = $<HTMLAnchorElement>('auth-google').cloneNode(true) as HTMLAnchorElement;
+  google.removeAttribute('id');
+  google.href = `${API_URL}/auth/google/start?next=${encodeURIComponent(here)}`;
+  providers ??= apiRequest<{ google: boolean; lichess: boolean; recovery?: boolean }>('auth/providers').catch(() => ({ google: false, lichess: true }));
+  google.addEventListener('click', async (event) => {
+    if ((await providers!).google) return;
+    event.preventDefault();
+    message.textContent = 'Google sign-in is not set up on this server yet. Use Lichess or email.';
+  });
+  const lichess = $<HTMLButtonElement>('auth-lichess').cloneNode(true) as HTMLButtonElement;
+  lichess.removeAttribute('id');
+  lichess.disabled = false;
+  lichess.addEventListener('click', () => {
+    lichess.disabled = true;
+    void flushLocalWorkspace().then(() => signInWithLichess(here)).catch((error: Error) => { message.textContent = error.message; lichess.disabled = false; });
+  });
+  const email = sharedAction('Continue with email', () => { joinDialog.close(); signInFor(resume, true); });
+  email.classList.add('primary', 'large');
+  const choices = document.createElement('div');
+  choices.className = 'auth-providers';
+  choices.append(google, lichess, email);
+  const login = document.createElement('p');
+  login.className = 'auth-switch';
+  login.innerHTML = 'Already have an account? <a href="/login">Log in</a>';
+  login.querySelector('a')!.addEventListener('click', (event) => { event.preventDefault(); joinDialog.close(); signInFor(resume); });
+  joinDialog.replaceChildren(header, text, choices, message, login);
+  if (!joinDialog.open) joinDialog.showModal();
+}
+
 function sharedAction(label: string, action: () => void): HTMLButtonElement {
   const button = document.createElement('button');
   button.className = 'btn';
@@ -232,6 +279,20 @@ async function renderShared(id: string, run: number): Promise<void> {
   try {
     await accountReady;
     if (run !== sharingRequest) return;
+    const invite = anchor.get('invite');
+    if (invite) {
+      const back = location.pathname + location.hash;
+      const resume = () => { history.replaceState({}, '', back); void renderRoute(); };
+      if (!account) {
+        status.textContent = 'You were invited to edit this collection. Log in or create an account to join.';
+        actions.append(sharedAction('Join', () => askToJoin(resume, { title: 'Join this collection', text: 'Create a free account or log in to edit it together with the owner.' })));
+        askToJoin(resume, { title: 'Join this collection', text: 'Create a free account or log in to edit it together with the owner.' });
+        return;
+      }
+      await sharing.request(id + '/join', { invite });
+      history.replaceState({}, '', location.pathname);
+      window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: 'You joined. Your edits and theirs now appear for everyone.' }));
+    }
     const shared = await sharing.request<SharedCollection>(id);
     if (run !== sharingRequest) return;
     if (shared.canEdit) {
