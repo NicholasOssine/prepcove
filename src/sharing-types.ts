@@ -8,10 +8,14 @@ export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 
 export interface CollectionSummary {
   id: string;
+  saved?: boolean;
+  coverColour?: number;
   title: string;
   author: string;
   opening: string;
+  side: string;
   purpose: string;
+  entries: number;
   visibility: CollectionVisibility;
   revision: number;
   allowCopy: boolean;

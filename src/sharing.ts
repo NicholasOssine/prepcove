@@ -2,6 +2,7 @@ import { download, safeName } from './export.js';
 import { commonOpening, currentSharedPosition, goToSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
+import { coveCover, defaultCover } from './cover.js';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
@@ -155,6 +156,84 @@ function footer(left: HTMLElement[], right: HTMLElement[]): HTMLElement {
   row.append(start, ...right);
   return row;
 }
+
+const svg = (path: string): string => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+
+export interface CardActions {
+  me?: string | null;
+  copy?: (collection: CollectionSummary) => Promise<void>;
+  exportPgn?: (collection: CollectionSummary) => Promise<void>;
+  hideAuthor?: boolean;
+}
+
+export function onlineCards(container: HTMLElement, collections: CollectionSummary[], actions: CardActions = {}): void {
+  container.replaceChildren(...collections.map((collection) => {
+    const mine = Boolean(actions.me && collection.authorHandle === actions.me);
+    const card = el('article', '', 'collection-card online-card');
+    const main = el('div', '', 'collection-card-main');
+    main.insertAdjacentHTML('beforeend', coveCover(collection.coverColour ?? defaultCover(collection.id)));
+    const copy = el('span', '', 'collection-copy');
+    const title = el('a', collection.title, 'card-title');
+    title.href = collectionUrl(collection.id).pathname;
+    title.dataset.route = 'shared';
+    copy.append(title);
+    if (!actions.hideAuthor) {
+      const by = el('small', 'by ', 'card-author');
+      const author = el('a', collection.authorHandle ? '@' + collection.authorHandle : collection.author);
+      if (collection.authorHandle) { author.href = profileUrl(collection.authorHandle); author.dataset.route = 'profile'; }
+      by.append(author);
+      copy.append(by);
+    }
+    const side = collection.side === 'both' ? 'White and Black' : collection.side === 'white' ? 'For White' : 'For Black';
+    copy.append(el('small', `${collection.entries.toLocaleString()} ${collection.entries === 1 ? 'entry' : 'entries'} · ${side}`));
+    const note = mine && collection.visibility !== 'public' ? accessOptions.find(([key]) => key === collection.visibility)![1]
+      : !mine && collection.visibility === 'private' ? 'Shared with you' : '';
+    if (note) copy.append(el('em', note));
+    main.append(copy);
+
+    const foot = el('div', '', 'collection-card-foot');
+    const more = el('button', '', 'card-menu');
+    more.type = 'button';
+    more.setAttribute('aria-label', `Options for ${collection.title}`);
+    more.innerHTML = svg('M4.5 10h.01M10 10h.01M15.5 10h.01');
+    more.addEventListener('click', () => cardMenu(more, collection, actions, mine));
+    foot.append(more);
+    card.append(main, foot);
+    return card;
+  }));
+}
+
+function cardMenu(anchor: HTMLElement, collection: CollectionSummary, actions: CardActions, mine: boolean): void {
+  document.querySelector('.product-popover')?.remove();
+  const popover = el('div', '', 'product-popover');
+  const item = (label: string, path: string, run: () => void | Promise<void>) => {
+    const button = el('button');
+    button.type = 'button';
+    button.innerHTML = svg(path);
+    button.append(label);
+    button.addEventListener('click', () => { popover.remove(); void run(); });
+    popover.append(button);
+  };
+  item('Open', 'M4 10h12M11 5l5 5-5 5', () => anchor.closest('.online-card')?.querySelector<HTMLAnchorElement>('.card-title')?.click());
+  if (hasOpenLink(collection.visibility)) item('Copy link', 'M8.5 11.5l3-3M7 13.5l-1 1a2.5 2.5 0 0 1-3.5-3.5l3-3a2.5 2.5 0 0 1 3.5 0M13 6.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-3 3a2.5 2.5 0 0 1-3.5 0',
+    () => navigator.clipboard.writeText(collectionUrl(collection.id).href).then(() => notice('Link copied')).catch(() => notice('Could not copy the link')));
+  if (collection.allowCopy || mine) {
+    if (actions.copy) item('Save as my own collection', 'M7 6V4h8a1 1 0 0 1 1 1v8h-2M5 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z', () => actions.copy!(collection));
+    if (actions.exportPgn) item('Export PGN', 'M10 3v9M6.5 8.5 10 12l3.5-3.5M4 16h12', () => actions.exportPgn!(collection));
+  }
+  document.body.append(popover);
+  const rect = anchor.getBoundingClientRect();
+  popover.style.top = `${Math.min(innerHeight - popover.offsetHeight - 12, rect.bottom + 7)}px`;
+  popover.style.left = `${Math.max(12, rect.right - popover.offsetWidth)}px`;
+  const away = (event: Event) => {
+    if (popover.contains(event.target as Node) || event.target === anchor) return;
+    popover.remove();
+    document.removeEventListener('pointerdown', away, true);
+  };
+  document.addEventListener('pointerdown', away, true);
+}
+
+const notice = (detail: string): void => { window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail })); };
 
 function snapshotWorkspace(snapshot: CollectionSnapshot, collection: CollectionSummary, id: string): StoredWorkspace {
   const now = Date.now();
@@ -527,6 +606,16 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     await refresh();
   }
 
+  async function favourite(collection: CollectionSummary): Promise<boolean | undefined> {
+    const next = !collection.saved;
+    if (!requireAccount(() => void request(collection.id + '/save', { saved: true }).then(() => location.reload()))) return undefined;
+    try {
+      const { saved } = await request<{ saved: boolean }>(collection.id + '/save', { saved: next });
+      notice(saved ? 'Added to favourites. Find it in My Cove, under Favourites.' : 'Removed from favourites');
+      return saved;
+    } catch (error) { notice(errorText(error)); return undefined; }
+  }
+
   async function saveCopy(shared: SharedCollection, entry = 0): Promise<void> {
     const { collection, snapshot } = shared;
     const id = crypto.randomUUID();
@@ -539,6 +628,13 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
 
   const downloadPgn = (shared: SharedCollection) => download(safeName(shared.collection.title) + '.pgn',
     new Blob(shared.snapshot.chapters.map((chapter) => chapter.pgn.trimEnd() + '\n\n'), { type: 'application/x-chess-pgn' }));
+
+  function cardActions(me?: string | null): CardActions {
+    const fetched = (run: (shared: SharedCollection) => void | Promise<void>) => async (collection: CollectionSummary) => {
+      try { await run(await request<SharedCollection>(collection.id)); } catch (error) { notice(errorText(error)); }
+    };
+    return { me, copy: fetched((shared) => saveCopy(shared)), exportPgn: fetched(downloadPgn) };
+  }
 
   return {
     manage, request, tools, feedback, positionLink, errorText,
