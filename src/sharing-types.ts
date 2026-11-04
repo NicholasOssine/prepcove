@@ -36,4 +36,5 @@ export interface SharedCollection {
 export interface SharedPosition {
   entry: number;
   path: string;
+  label: string;
 }

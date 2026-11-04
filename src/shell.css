@@ -709,6 +709,10 @@ body.product-page.chapters-open { overflow: auto; }
 }
 .sharing-person .btn { flex: none; }
 .sharing-people, .sharing-feedback-list { margin-top: 16px; font-size: var(--t2); }
+.sharing-feedback-item p { white-space: pre-wrap; }
+.sharing-feedback-item .btn + .btn { margin-left: 6px; }
+.feedback-dialog { position: fixed; inset: auto 16px 16px auto; margin: 0; max-height: min(550px, 70dvh); }
+.feedback-dialog::backdrop { background: rgb(0 0 0 / .16); }
 .sharing-status { color: var(--quiet); font-size: var(--t2); }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }

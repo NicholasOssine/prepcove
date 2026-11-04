@@ -3484,7 +3484,9 @@ function currentPositionPath(): string {
 export function currentSharedPosition(): SharedPosition {
   const path = currentPositionPath();
   const entry = Math.max(0, current ? chapters.indexOf(current) : 0);
-  return { entry, path };
+  const label = nav?.node && tree && nav.positionBefore
+    ? `${moveLabel(tree.ply[nav.node], true)} ${sanOf(tree, nav.node, nav.positionBefore)}` : 'Starting position';
+  return { entry, path, label: `${current?.title || 'Entry'} · ${label}` };
 }
 
 export function goToSharedPosition(position: Pick<SharedPosition, 'entry' | 'path'>): void {

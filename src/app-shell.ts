@@ -1075,6 +1075,7 @@ $('workspace-library').addEventListener('click', () => navigate('library'));
 document.addEventListener('prepcove:visibility', () => void openVisibility());
 $('shared-tools').addEventListener('click', () => { if (activeShared) sharing.tools(activeShared); });
 document.addEventListener('prepcove:copy-position', () => { if (activeShared) sharing.positionLink(activeShared); });
+document.addEventListener('prepcove:position-feedback', () => { if (activeShared) void sharing.feedback(activeShared, true); });
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
 let movedHint = 0;
 $('board-wrap').addEventListener('pointerdown', (event) => {

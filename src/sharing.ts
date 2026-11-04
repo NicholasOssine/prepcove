@@ -1,5 +1,5 @@
 import { download, safeName } from './export.js';
-import { commonOpening, currentSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
+import { commonOpening, currentSharedPosition, goToSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
@@ -15,7 +15,9 @@ class CollectionRequestError extends Error {
 }
 
 type Member = Person & { id: string };
+type Feedback = { id: number; author: string; kind: string; body: string; entry: number; path: string; canRemove: boolean };
 const shareDialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
+const feedbackDialog = document.querySelector<HTMLDialogElement>('#feedback-dialog')!;
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The collection service is unavailable.';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
@@ -437,7 +439,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       });
       actions.append(save);
     }
-    if (shared.canComment) actions.append(button('Feedback', () => { shareDialog.close(); }));
+    if (shared.canComment) actions.append(button('Feedback', () => { shareDialog.close(); void feedback(shared); }));
     shareDialog.append(byline, actions);
     if (shared.owner) {
       const [, who] = accessChoice(collection.visibility, (value) => void saveAccess(collection, value, status, () => tools(shared)));
@@ -470,6 +472,61 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     showLink(output, collectionUrl(shared.collection.id, shared.collection.revision, currentSharedPosition()), 'Position link');
   }
 
+  async function feedback(shared: SharedCollection, positionOnly = false): Promise<void> {
+    const { collection } = shared;
+    const position = currentSharedPosition();
+    dialogHeading(feedbackDialog, 'feedback-title', 'Collection feedback');
+    const status = el('p', '', 'sharing-status');
+    status.setAttribute('role', 'status');
+    if (!shared.canComment) {
+      status.textContent = 'Only the owner and invited collaborators can see or leave feedback.';
+      feedbackDialog.append(status);
+      return;
+    }
+    const form = el('form', '', 'sharing-form');
+    const body = el('textarea');
+    body.maxLength = 2000;
+    body.required = true;
+    body.rows = 3;
+    const kind = select([['comment', 'Comment'], ['suggestion', 'Suggestion']], 'comment');
+    const send = el('button', 'Post feedback', 'btn primary');
+    send.type = 'submit';
+    form.append(field('Type', kind), field('Message', body), send);
+    const list = el('div', '', 'sharing-feedback-list');
+    feedbackDialog.append(el('p', position.label), form, status,
+      button(positionOnly ? 'Show all feedback' : 'Show feedback at this move', () => void feedback(shared, !positionOnly)), list);
+    async function refresh(): Promise<void> {
+      try {
+        const query = positionOnly ? '?' + new URLSearchParams({ entry: String(position.entry), path: position.path }) : '';
+        const { feedback: items } = await request<{ feedback: Feedback[] }>(collection.id + '/feedback' + query);
+        list.replaceChildren();
+        if (!items.length) list.append(el('p', 'No feedback yet.'));
+        for (const item of items) {
+          const row = el('article', '', 'sharing-feedback-item');
+          row.append(el('strong', `${item.author} · ${item.kind}`), el('p', item.body),
+            button('Go to position', () => { feedbackDialog.close(); goToSharedPosition(item); }));
+          if (item.canRemove) row.append(button('Remove', async () => {
+            try { await request(collection.id + '/remove-feedback', { feedbackId: item.id }); await refresh(); }
+            catch (error) { status.textContent = errorText(error); }
+          }));
+          list.append(row);
+        }
+      } catch (error) { status.textContent = errorText(error); }
+    }
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      send.disabled = true;
+      try {
+        await request(collection.id + '/feedback', { ...position, revision: collection.revision, message: body.value, kind: kind.value });
+        body.value = '';
+        status.textContent = 'Feedback posted.';
+        await refresh();
+      } catch (error) { status.textContent = errorText(error); }
+      finally { send.disabled = false; }
+    });
+    await refresh();
+  }
+
   async function saveCopy(shared: SharedCollection, entry = 0): Promise<void> {
     const { collection, snapshot } = shared;
     const id = crypto.randomUUID();
@@ -484,6 +541,6 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     new Blob(shared.snapshot.chapters.map((chapter) => chapter.pgn.trimEnd() + '\n\n'), { type: 'application/x-chess-pgn' }));
 
   return {
-    manage, request, tools, positionLink, errorText,
+    manage, request, tools, feedback, positionLink, errorText,
   };
 }
