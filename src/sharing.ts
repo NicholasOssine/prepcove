@@ -158,9 +158,11 @@ function footer(left: HTMLElement[], right: HTMLElement[]): HTMLElement {
 }
 
 const svg = (path: string): string => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+const STAR = 'M10 2.9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.2l-4.4 2.3.9-4.9-3.6-3.5 4.9-.7z';
 
 export interface CardActions {
   me?: string | null;
+  favourite?: (collection: CollectionSummary) => Promise<boolean | undefined>;
   copy?: (collection: CollectionSummary) => Promise<void>;
   exportPgn?: (collection: CollectionSummary) => Promise<void>;
   hideAuthor?: boolean;
@@ -192,6 +194,27 @@ export function onlineCards(container: HTMLElement, collections: CollectionSumma
     main.append(copy);
 
     const foot = el('div', '', 'collection-card-foot');
+    if (actions.favourite && !mine && hasOpenLink(collection.visibility)) {
+      const star = el('button', '', 'card-star');
+      star.type = 'button';
+      const paint = () => {
+        star.classList.toggle('active', Boolean(collection.saved));
+        star.setAttribute('aria-pressed', String(Boolean(collection.saved)));
+        const label = collection.saved ? 'Remove from favourites' : 'Add to favourites';
+        star.setAttribute('aria-label', `${label}: ${collection.title}`);
+        star.title = label;
+      };
+      star.innerHTML = svg(STAR);
+      paint();
+      star.addEventListener('click', async () => {
+        star.disabled = true;
+        try {
+          const saved = await actions.favourite!(collection);
+          if (saved !== undefined) { collection.saved = saved; paint(); }
+        } finally { star.disabled = false; }
+      });
+      foot.append(star);
+    }
     const more = el('button', '', 'card-menu');
     more.type = 'button';
     more.setAttribute('aria-label', `Options for ${collection.title}`);
@@ -630,7 +653,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     const fetched = (run: (shared: SharedCollection) => void | Promise<void>) => async (collection: CollectionSummary) => {
       try { await run(await request<SharedCollection>(collection.id)); } catch (error) { notice(errorText(error)); }
     };
-    return { me, copy: fetched((shared) => saveCopy(shared)), exportPgn: fetched(downloadPgn) };
+    return { me, favourite, copy: fetched((shared) => saveCopy(shared)), exportPgn: fetched(downloadPgn) };
   }
 
   return {

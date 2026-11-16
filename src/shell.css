@@ -715,6 +715,26 @@ body.product-page.chapters-open { overflow: auto; }
 .feedback-dialog::backdrop { background: rgb(0 0 0 / .16); }
 .online-card .collection-card-foot { position: relative; z-index: 1; justify-content: space-between; }
 .online-card .card-menu { margin-left: auto; }
+.card-star {
+  width: 34px;
+  height: 34px;
+  margin-left: -10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--quiet);
+}
+.card-star:hover { background: var(--paper-2); color: var(--ink); }
+.card-star svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.card-star.active { color: var(--ink); }
+.card-star.active svg { fill: currentColor; }
 .sharing-status { color: var(--quiet); font-size: var(--t2); }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
