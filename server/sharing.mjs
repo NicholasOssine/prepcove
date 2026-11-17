@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { INDEX_VERSION, indexCollection, searchRows } from './search.mjs';
+import { INDEX_VERSION, indexCollection, plain, searchRows } from './search.mjs';
 
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
@@ -191,12 +191,46 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     if (row.owner !== user.id) fail(403, 'Only the owner can manage this collection.');
   };
 
+  const tokens = (text) => plain(text).split(/[^a-z0-9]+/).filter((word) => word.length > 2 &&
+    !['the', 'and', 'for', 'with', 'variation', 'defence', 'defense', 'opening', 'repertoire', 'lines', 'line', 'collection', 'course'].includes(word));
+  const tasteOf = (user) => {
+    if (!user) return new Map();
+    const taste = new Map();
+    for (const row of db.prepare(`
+      SELECT s.title, s.opening FROM shared_collections s
+      WHERE s.owner=? OR EXISTS (SELECT 1 FROM collection_saves b WHERE b.collection_id=s.id AND b.user_id=?)
+        OR EXISTS (SELECT 1 FROM collection_members m WHERE m.collection_id=s.id AND m.user_id=?)
+      LIMIT 200`).all(user.id, user.id, user.id)) {
+      for (const word of new Set(tokens(`${row.title} ${row.opening}`))) taste.set(word, (taste.get(word) ?? 0) + 1);
+    }
+    return taste;
+  };
+  function rank(found, searching, user, lean, sort) {
+    const taste = tasteOf(user);
+    const now = Date.now();
+    const scored = found.map(({ row, match }) => {
+      const quality = Math.log1p(row.saves) * 3 + Math.log1p(row.entries) - (row.entries < 3 ? 3 : 0);
+      const affinity = Math.min(3, tokens(`${row.title} ${row.opening}`).reduce((sum, word) => sum + (taste.has(word) ? 1 : 0), 0)) * 1.5 +
+        (lean && (row.side === lean || row.side === 'both') ? 1.5 : 0);
+      const fresh = 1.5 * Math.exp(-(now - row.updated_at) / (60 * 86400000));
+      const own = user && row.owner === user.id ? -2 : 0;
+      return { row, score: searching ? match * 4 + quality / 3 + affinity / 3 + fresh / 3 : quality + affinity + fresh + own };
+    });
+    const by = {
+      saved: (a, b) => b.row.saves - a.row.saves || b.score - a.score,
+      entries: (a, b) => b.row.entries - a.row.entries || b.score - a.score,
+    }[sort] ?? ((a, b) => b.score - a.score);
+    return scored.sort(by).map(({ row }) => row);
+  }
+
   return async function sharing(method, url, user, read) {
     const [, , , id, action] = url.pathname.split('/');
     if (method === 'GET' && id === 'discover') {
       const search = trim(url.searchParams.get('q'), 120);
       const side = trim(url.searchParams.get('side'), 12);
       const purpose = trim(url.searchParams.get('purpose'), 20);
+      const sort = trim(url.searchParams.get('sort'), 12);
+      const lean = trim(url.searchParams.get('lean'), 8);
       const rows = db.prepare(`
         SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
                s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
@@ -207,7 +241,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       `).all(side, side, purpose, purpose);
       if (search) await Promise.race([refreshIndex(), new Promise((go) => { setTimeout(go, 1500).unref?.(); })]);
       const found = searchRows(search, rows, (key) => indexes.get(key));
-      return { total: found.length };
+      return { collections: rank(found, Boolean(search), user, lean, sort).slice(0, 60).map(markSaved(user)), total: found.length };
     }
 
     if (method === 'GET' && id === 'mine') {
