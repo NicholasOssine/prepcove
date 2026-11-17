@@ -119,6 +119,17 @@
     <section id="recently-deleted" class="deleted-section" hidden><div class="trash-head"><button id="deleted-toggle" type="button" aria-expanded="false" aria-controls="deleted-grid"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.8 5.6h12.4M8.2 5.6V4.2a1.2 1.2 0 0 1 1.2-1.2h1.2a1.2 1.2 0 0 1 1.2 1.2v1.4M5.4 5.6l.7 9.4a1.6 1.6 0 0 0 1.6 1.5h4.6a1.6 1.6 0 0 0 1.6-1.5l.7-9.4"/></svg><span>Trash</span><small id="deleted-count"></small><svg class="trash-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg></button><button id="empty-trash" class="btn quiet" type="button" hidden>Empty trash</button></div><div id="deleted-grid" class="deleted-grid" hidden></div></section>
   </section>
 
+  <section id="discover-view" class="site-view page-view" hidden>
+    <header class="page-head"><div><h1>Discover</h1><p>Explore polished repertoires from others and make them your own.</p></div><a class="btn" href="/library" data-route="library">My Cove</a></header>
+    <form id="discover-filters" class="library-toolbar discover-filters" role="search">
+      <label class="library-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.6 3.6"/></svg><input name="q" type="search" maxlength="120" placeholder="Search openings, moves, titles or people" aria-label="Search openings, moves, titles or people" autocomplete="off"></label>
+      <div class="side-chips" role="radiogroup" aria-label="Side"><label><input type="radio" name="side" value="" checked><span>Any side</span></label><label><input type="radio" name="side" value="white"><span>White</span></label><label><input type="radio" name="side" value="black"><span>Black</span></label></div>
+      <select name="sort" class="discover-sort" aria-label="Sort collections"><option value="">Recommended</option><option value="saved">Most saved</option><option value="entries">Most entries</option></select>
+    </form>
+    <section id="discover-people" class="discover-people" hidden><h2>People</h2><div class="people-row"></div></section>
+    <div class="discover-summary"><p id="discover-status" role="status"></p><button id="discover-clear" class="text-btn" type="button" hidden>Clear search</button></div>
+    <div id="discover-grid" class="collection-grid"></div>
+  </section>
   <section id="shared-status-view" class="site-view page-view" hidden>
     <header class="page-head"><div><h1>Shared collection</h1><p id="shared-status" role="status"></p></div><a class="btn" href="/discover" data-route="discover">Discover</a></header>
     <div id="shared-status-actions" class="sharing-actions"></div>

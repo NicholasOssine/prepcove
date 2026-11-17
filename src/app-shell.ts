@@ -11,7 +11,7 @@ import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
-import type { CollectionSummary, CollectionVisibility, SharedCollection } from './sharing-types.js';
+import type { CollectionSummary, CollectionVisibility, Person, SharedCollection } from './sharing-types.js';
 
 import {
   emptyTrash,
@@ -39,7 +39,7 @@ import { showHomePreview } from './home-preview.js';
 const views = {
   home: $('home-view'), library: $('library-view'), auth: $('auth-view'),
   settings: $('settings-view'), prose: $('prose-view'), workspace: $('workspace-view'),
-  shared: $('shared-status-view'),
+  discover: $('discover-view'), shared: $('shared-status-view'),
 };
 
 const siteHeader = $('site-header');
@@ -68,6 +68,7 @@ let account: Account | null = null;
 let afterAuth: (() => void) | null = null;
 let activeShared: SharedCollection | null = null;
 let sharingRequest = 0;
+let discoverRequest = 0;
 const sharing = createSharing(API_URL, openWorkspace, (resume) => {
   if (account) return true;
   signInFor(resume);
@@ -162,6 +163,10 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     renderProse(next);
   } else if (next === 'shared') {
     if (id) await renderShared(id, request);
+  } else if (next === 'discover') {
+    views.discover.hidden = false;
+    document.title = 'Discover - PrepCove';
+    await renderDiscover();
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -201,6 +206,63 @@ function lichessRow(): HTMLElement {
   row.append(button);
   return row;
 }
+
+const discoverFilters = $<HTMLFormElement>('discover-filters');
+const discoverSearch = discoverFilters.elements.namedItem('q') as HTMLInputElement;
+let discoverTimer = 0;
+
+async function leaning(): Promise<string> {
+  const sides = (await listWorkspaces().catch(() => [])).map((workspace) => workspace.side).filter(Boolean);
+  const black = sides.filter((side) => side === 'black').length;
+  return sides.length < 2 || black * 2 === sides.length ? '' : black * 2 > sides.length ? 'black' : 'white';
+}
+
+async function renderDiscover(): Promise<void> {
+  const run = ++discoverRequest;
+  const status = $('discover-status');
+  const grid = $('discover-grid');
+  const words = discoverSearch.value.trim();
+  const form = new FormData(discoverFilters);
+  const side = form.get('side') as string || '';
+  const sort = form.get('sort') as string || '';
+  const filtered = Boolean(words || side);
+  $('discover-clear').hidden = !filtered;
+  history.replaceState({}, '', '/discover' + (words ? '?q=' + encodeURIComponent(words) : ''));
+  if (!grid.children.length) status.textContent = 'Loading public collections…';
+  const query = new URLSearchParams({ q: words, side, sort, lean: await leaning() });
+  const people = words.length >= 2
+    ? apiRequest<{ people: Person[] }>('people?' + new URLSearchParams({ q: words })).catch(() => ({ people: [] as Person[] }))
+    : Promise.resolve({ people: [] as Person[] });
+  try {
+    const [{ collections }, { people: found }] = await Promise.all([
+      sharing.request<{ collections: CollectionSummary[] }>('discover?' + query), people]);
+    if (run !== discoverRequest || route !== 'discover') return;
+    const peopleSection = $('discover-people');
+    peopleSection.hidden = !found.length;
+    onlineCards(grid, collections, sharing.cardActions(account?.handle));
+    status.textContent = collections.length ? `${collections.length.toLocaleString()} ${collections.length === 1 ? 'result' : 'results'}` : '';
+    if (!collections.length) {
+      const empty = document.createElement('div');
+      empty.className = 'library-empty';
+      if (filtered) {
+        const what = `${side ? `${side[0].toUpperCase()}${side.slice(1)} ` : ''}collections${words ? ` matching “${words}”` : ''}`;
+        empty.innerHTML = `<h2>No ${escapeHtml(what)}</h2><p>${words ? 'Try an opening, such as Sicilian, or its moves, such as 1. e4 c5. ' : ''}${side ? 'Any side shows both colours.' : ''}</p><button class="btn" type="button">Clear search</button>`;
+        empty.querySelector('button')!.addEventListener('click', clearDiscover);
+      } else empty.innerHTML = `${coveCover(0, 'empty-cove')}<h2>No public collections yet</h2><p>Make one of yours public and it will appear here.</p>`;
+      grid.append(empty);
+    }
+  } catch (error) { if (run === discoverRequest) status.textContent = sharing.errorText(error); }
+}
+function clearDiscover(): void {
+  discoverFilters.reset();
+  void renderDiscover();
+  discoverSearch.focus();
+}
+discoverFilters.addEventListener('submit', (event) => { event.preventDefault(); window.clearTimeout(discoverTimer); void renderDiscover(); });
+discoverSearch.addEventListener('input', () => { window.clearTimeout(discoverTimer); discoverTimer = window.setTimeout(() => void renderDiscover(), 250); });
+discoverFilters.addEventListener('change', (event) => { if (['side', 'sort'].includes((event.target as HTMLInputElement).name)) void renderDiscover(); });
+$('discover-clear').addEventListener('click', clearDiscover);
+discoverSearch.value = pathRoute().route === 'discover' ? new URLSearchParams(location.search).get('q') ?? '' : '';
 
 async function apiRequest<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(`${API_URL}/${path}`, {
