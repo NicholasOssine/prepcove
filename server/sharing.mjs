@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { INDEX_VERSION, indexCollection } from './search.mjs';
 
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
@@ -107,6 +108,29 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     db.exec("UPDATE shared_collections SET cover=coalesce(json_extract(payload,'$.coverColour'),-1)");
   }
 
+  const indexes = new Map(db.prepare('SELECT collection_id, body FROM collection_index WHERE version=?').all(INDEX_VERSION)
+    .map((row) => [row.collection_id, JSON.parse(row.body)]));
+  const outdated = db.prepare(`
+    SELECT s.id, s.revision FROM shared_collections s LEFT JOIN collection_index i ON i.collection_id=s.id
+    WHERE s.visibility='public' AND s.entries>0 AND (i.revision IS NULL OR i.revision<>s.revision OR i.version<>?)
+    ORDER BY i.revision IS NOT NULL, s.updated_at DESC LIMIT 1`);
+  let indexing;
+  async function catchUp() {
+    for (let next = outdated.get(INDEX_VERSION); next; next = outdated.get(INDEX_VERSION)) {
+      const { payload } = db.prepare('SELECT payload FROM shared_collections WHERE id=?').get(next.id);
+      const body = await indexCollection(JSON.parse(payload)).catch((error) => {
+        console.error('Could not read a collection for search:', error.message);
+        return { openings: {}, positions: {}, sans: {}, names: [], entries: 0 };
+      });
+      if (!db.prepare('SELECT 1 FROM shared_collections WHERE id=?').get(next.id)) { indexes.delete(next.id); continue; }
+      db.prepare('INSERT OR REPLACE INTO collection_index VALUES (?,?,?,?)').run(next.id, next.revision, INDEX_VERSION, JSON.stringify(body));
+      indexes.set(next.id, body);
+    }
+  }
+  const refreshIndex = () => indexing ??= catchUp()
+    .catch((error) => { if (db.isOpen !== false) console.error('Search could not be brought up to date:', error.message); })
+    .finally(() => { indexing = undefined; });
+  void refreshIndex();
   const OPENING_NEEDED = 'Name the opening, so people can find it in Discover.';
 
   const payloadOf = (id) => {
