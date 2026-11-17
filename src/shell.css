@@ -233,6 +233,28 @@ body.product-page.chapters-open { overflow: auto; }
   align-items: center;
   border-top: 1px solid var(--line-1);
 }
+.card-pin {
+  width: 34px;
+  height: 34px;
+  margin-left: -10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--quiet);
+}
+.card-pin:hover { background: var(--paper-2); color: var(--ink); }
+.card-pin.active {
+  color: var(--accent-ink);
+  background: color-mix(in srgb,var(--accent-soft) 24%,transparent);
+}
+.card-pin svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .card-menu {
   width: 34px;
   height: 34px;
@@ -713,6 +735,27 @@ body.product-page.chapters-open { overflow: auto; }
 .sharing-feedback-item .btn + .btn { margin-left: 6px; }
 .feedback-dialog { position: fixed; inset: auto 16px 16px auto; margin: 0; max-height: min(550px, 70dvh); }
 .feedback-dialog::backdrop { background: rgb(0 0 0 / .16); }
+.online-card { position: relative; }
+.online-card .card-title {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--t4);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.online-card .card-title::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.online-card .card-title:focus-visible { outline: none; }
+.online-card:has(.card-title:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.online-card .card-author a {
+  position: relative;
+  z-index: 1;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.online-card .card-author a[href]:hover { text-decoration: underline; text-underline-offset: 2px; }
 .online-card .collection-card-foot { position: relative; z-index: 1; justify-content: space-between; }
 .online-card .card-menu { margin-left: auto; }
 .card-star {
@@ -986,7 +1029,26 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .collection-card { position: relative; }
 .collection-card.cut { opacity: .5; border-style: dashed; }
 .collection-card.dragging { opacity: .35; transform: none; }
+.card-grip {
+  width: 30px;
+  height: 34px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  color: var(--quiet);
+  opacity: 0;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  font-size: var(--t4);
+  line-height: 1;
+  transition: opacity .14s ease;
+}
 .collection-card:is(:hover, :focus-within) .card-grip, .card-dragging .card-grip { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  .card-grip { opacity: 1; }
+}
+.card-dragging, .card-dragging * { cursor: grabbing !important; }
 .collection-card.drop-before::before, .collection-card.drop-after::after {
   content: '';
   position: absolute;
