@@ -10,6 +10,7 @@ export interface CollectionSummary {
   id: string;
   saved?: boolean;
   coverColour?: number;
+  role?: 'owner' | 'collaborator' | 'favourite';
   title: string;
   author: string;
   opening: string;

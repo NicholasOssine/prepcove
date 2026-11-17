@@ -735,6 +735,8 @@ body.product-page.chapters-open { overflow: auto; }
 .sharing-feedback-item .btn + .btn { margin-left: 6px; }
 .feedback-dialog { position: fixed; inset: auto 16px 16px auto; margin: 0; max-height: min(550px, 70dvh); }
 .feedback-dialog::backdrop { background: rgb(0 0 0 / .16); }
+.online-library { margin-top: 36px; }
+.online-library .collection-grid + h2 { margin-top: 32px; }
 .online-card { position: relative; }
 .online-card .card-title {
   overflow: hidden;

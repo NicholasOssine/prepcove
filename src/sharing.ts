@@ -657,6 +657,6 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
   }
 
   return {
-    manage, request, tools, feedback, positionLink, errorText,
+    manage, request, tools, feedback, positionLink, errorText, cardActions,
   };
 }

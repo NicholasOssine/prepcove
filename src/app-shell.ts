@@ -4,14 +4,14 @@ import { displaySharedSnapshot, flushLocalWorkspace, onlineLink, stopTraining } 
 import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
-import { avatarOf, createSharing, profileUrl } from './sharing.js';
+import { avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
-import type { CollectionVisibility, SharedCollection } from './sharing-types.js';
+import type { CollectionSummary, CollectionVisibility, SharedCollection } from './sharing-types.js';
 
 import {
   emptyTrash,
@@ -602,6 +602,7 @@ function openCoverPicker(anchor: HTMLElement, workspace: StoredWorkspace): void 
 let libraryRun = 0;
 async function renderLibrary(): Promise<void> {
   const run = ++libraryRun;
+  void renderOnlineLibrary();
   let workspaces = await listWorkspaces();
   const latest = workspaces.filter((item) => item.chapters.length && item.openedAt)
     .sort((a, b) => b.openedAt! - a.openedAt!)[0];
@@ -655,6 +656,35 @@ async function renderLibrary(): Promise<void> {
     });
     return row;
   }));
+}
+
+async function renderOnlineLibrary(): Promise<void> {
+  const section = $('online-library');
+  section.hidden = true;
+  await accountReady;
+  if (!account || route !== 'library') return;
+  try {
+    const { collections } = await sharing.request<{ collections: CollectionSummary[] }>('mine');
+    if (!account || route !== 'library') return;
+    const starred = collections.filter((collection) => collection.saved && collection.role !== 'owner' && collection.authorHandle !== account?.handle);
+    if (!starred.length) return;
+    const base = sharing.cardActions(account?.handle);
+    const actions = {
+      ...base,
+      favourite: async (collection: CollectionSummary) => {
+        const saved = await base.favourite?.(collection);
+        if (saved === false) void renderOnlineLibrary();
+        return saved;
+      },
+    };
+    const heading = document.createElement('h2');
+    heading.textContent = 'Favourites';
+    const grid = document.createElement('div');
+    grid.className = 'collection-grid';
+    onlineCards(grid, starred, actions);
+    section.replaceChildren(heading, grid);
+    section.hidden = false;
+  } catch {}
 }
 
 async function openVisibility(id = currentCollectionId, choice?: CollectionVisibility): Promise<void> {
@@ -1137,6 +1167,10 @@ document.addEventListener('prepcove:visibility', () => void openVisibility());
 $('shared-tools').addEventListener('click', () => { if (activeShared) sharing.tools(activeShared); });
 document.addEventListener('prepcove:copy-position', () => { if (activeShared) sharing.positionLink(activeShared); });
 document.addEventListener('prepcove:position-feedback', () => { if (activeShared) void sharing.feedback(activeShared, true); });
+document.addEventListener('prepcove:online-library-changed', () => {
+  if (route === 'shared') navigate('library');
+  else if (route === 'library') void renderOnlineLibrary();
+});
 $('workspace-settings').addEventListener('click', () => navigate('settings'));
 let movedHint = 0;
 $('board-wrap').addEventListener('pointerdown', (event) => {
