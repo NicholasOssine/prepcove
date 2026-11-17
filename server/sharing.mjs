@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { INDEX_VERSION, indexCollection } from './search.mjs';
+import { INDEX_VERSION, indexCollection, searchRows } from './search.mjs';
 
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
@@ -178,6 +178,9 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const saved = user ? new Set(db.prepare('SELECT collection_id FROM collection_saves WHERE user_id=?').all(user.id).map((row) => row.collection_id)) : new Set();
     return (row) => ({ ...summary(row), saved: saved.has(row.id) });
   };
+  const LIST = `SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
+           s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle
+    FROM shared_collections s JOIN users u ON s.owner=u.id`;
   const membersOf = (id) => db.prepare(`
     SELECT u.id, u.name, u.handle, u.avatar FROM collection_members m JOIN users u ON u.id=m.user_id
     WHERE m.collection_id=? ORDER BY u.name COLLATE NOCASE
@@ -190,6 +193,22 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
 
   return async function sharing(method, url, user, read) {
     const [, , , id, action] = url.pathname.split('/');
+    if (method === 'GET' && id === 'discover') {
+      const search = trim(url.searchParams.get('q'), 120);
+      const side = trim(url.searchParams.get('side'), 12);
+      const purpose = trim(url.searchParams.get('purpose'), 20);
+      const rows = db.prepare(`
+        SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
+               s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
+               (SELECT count(*) FROM collection_saves b WHERE b.collection_id=s.id) AS saves
+        FROM shared_collections s JOIN users u ON s.owner=u.id
+        WHERE s.visibility='public' AND s.entries>0 AND (?='' OR s.side=? OR s.side='both') AND (?='' OR s.purpose=?)
+        ORDER BY s.updated_at DESC LIMIT 2000
+      `).all(side, side, purpose, purpose);
+      if (search) await Promise.race([refreshIndex(), new Promise((go) => { setTimeout(go, 1500).unref?.(); })]);
+      const found = searchRows(search, rows, (key) => indexes.get(key));
+      return { total: found.length };
+    }
 
     if (method === 'GET' && id === 'mine') {
       requireUser(user);
@@ -204,7 +223,16 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
         }
         return { collection: null, role: 'owner', visibilityOptions };
       }
-      return {};
+      return {
+        collections: db.prepare(`${LIST}
+          WHERE s.owner=? OR EXISTS (SELECT 1 FROM collection_members m WHERE m.collection_id=s.id AND m.user_id=?)
+            OR (s.visibility IN ('public','unlisted') AND EXISTS (SELECT 1 FROM collection_saves b WHERE b.collection_id=s.id AND b.user_id=?))
+          ORDER BY s.updated_at DESC LIMIT 200
+        `).all(user.id, user.id, user.id).map((row) => ({
+          ...markSaved(user)(row),
+          role: row.owner === user.id ? 'owner' : member.get(row.id, user.id) ? 'collaborator' : 'favourite',
+        })),
+      };
     }
 
     if (method === 'POST' && id === 'publish') {
