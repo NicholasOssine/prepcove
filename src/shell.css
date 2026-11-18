@@ -781,6 +781,9 @@ body.product-page.chapters-open { overflow: auto; }
 .card-star.active { color: var(--ink); }
 .card-star.active svg { fill: currentColor; }
 .sharing-status { color: var(--quiet); font-size: var(--t2); }
+.discover-library-link { width: fit-content; margin-top: 22px; }
+.discover-filters { justify-content: start; flex-wrap: wrap; }
+.discover-filters + .discover-people:not([hidden]) { margin-top: 26px; }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
 .sharing-dialog-head { margin-bottom: 8px; }
@@ -1266,7 +1269,36 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 .account-chip.has-photo { background: var(--paper-3); }
 
+.side-chips { display: flex; gap: 4px; padding: 4px; border-radius: var(--pill); background: var(--paper-2); }
+.side-chips label { position: relative; cursor: pointer; }
+.side-chips input { position: absolute; opacity: 0; pointer-events: none; }
+.side-chips span {
+  display: block;
+  padding: 8px 15px;
+  border-radius: var(--pill);
+  color: var(--quiet);
+  font-size: var(--t2);
+  font-weight: 600;
+}
+.side-chips label:hover span { color: var(--ink); }
+.side-chips input:checked + span {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.side-chips input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
+.discover-summary { min-height: 22px; margin: 22px 0 14px; display: flex; align-items: baseline; gap: 14px; }
+.discover-summary p { margin: 0; color: var(--quiet); font-size: var(--t2); }
+.discover-summary p:empty { display: none; }
+.discover-people { margin-bottom: 26px; }
+.discover-people h2, .profile-section h2 {
+  margin-bottom: 12px;
+  font-size: var(--t4);
+  letter-spacing: -.02em;
+}
+
 .sharing-dialog .sharing-about a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.discover-sort { margin-left: auto; }
 .account-row { padding-block: 14px; }
 .account-row > .avatar { flex: none; }
 .account-row > span:not(.avatar) { min-width: 0; }
