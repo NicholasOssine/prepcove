@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createSharingRoutes, SHARE_BODY_LIMIT } from './sharing.mjs';
-import { freeHandle, HANDLE, migrateUsers } from './people.mjs';
+import { createPeopleRoutes, freeHandle, HANDLE, migrateUsers } from './people.mjs';
 import { mailConfigured, sendMail } from './mail.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -138,6 +138,7 @@ function currentUser(request) {
 }
 
 const share = createSharingRoutes(database);
+const people = createPeopleRoutes(database);
 
 function importLichess(id, lichess, rated) {
   const row = database.prepare('SELECT ratings, links FROM users WHERE id=?').get(id);
@@ -303,6 +304,15 @@ const server = createServer(async (request, response) => {
       };
       const result = await share(request.method, url, user, read);
       return send(response, 200, result, origin);
+    }
+    if (path === '/api/profile' || path === '/api/friends' || path.startsWith('/api/people')) {
+      const url = new URL(request.url, 'http://localhost');
+      const read = () => {
+        if (request.headers['content-type']?.split(';')[0] !== 'application/json') throw Object.assign(new Error('JSON is required.'), { status: 415 });
+        return readBody(request, 400_000);
+      };
+      const result = await people(request.method, path, url, currentUser(request), read);
+      if (result) return send(response, 200, result, origin);
     }
     if (request.method === 'GET' && path === '/api/auth/providers') {
       return send(response, 200, { google: Boolean(googleClient && googleSecret), lichess: true, recovery: mailConfigured() }, origin);
