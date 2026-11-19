@@ -3,9 +3,31 @@ import type { CollectionSummary, Person } from './sharing-types.js';
 
 export interface Profile {
   handle: string; name: string; bio: string; location: string; avatar: string;
+  ratings: Partial<Record<RatingKind, number>>;
+  links: Partial<Record<LinkKind, string>>;
 }
 type Relation = 'self' | 'friends' | 'requested' | 'incoming' | 'none';
 interface ProfilePage { profile: Profile; relation: Relation; friends: Person[]; collections: CollectionSummary[] }
+
+type RatingKind = 'fide' | 'national'
+  | 'lichess_classical' | 'lichess_rapid' | 'lichess_blitz' | 'lichess_bullet'
+  | 'chesscom_rapid' | 'chesscom_blitz' | 'chesscom_bullet';
+type LinkKind = 'lichess' | 'chesscom' | 'fide' | 'website' | 'youtube' | 'twitch' | 'x';
+const RATINGS: [string, [RatingKind, string][]][] = [
+  ['FIDE', [['fide', 'FIDE']]],
+  ['National', [['national', 'National']]],
+  ['Lichess', [['lichess_classical', 'Classical'], ['lichess_rapid', 'Rapid'], ['lichess_blitz', 'Blitz'], ['lichess_bullet', 'Bullet']]],
+  ['Chess.com', [['chesscom_rapid', 'Rapid'], ['chesscom_blitz', 'Blitz'], ['chesscom_bullet', 'Bullet']]],
+];
+const LINKS: [LinkKind, string, string, (value: string) => string][] = [
+  ['lichess', 'Lichess', 'Username', (value) => `https://lichess.org/@/${encodeURIComponent(value)}`],
+  ['chesscom', 'Chess.com', 'Username', (value) => `https://www.chess.com/member/${encodeURIComponent(value)}`],
+  ['fide', 'FIDE', 'FIDE ID', (value) => `https://ratings.fide.com/profile/${encodeURIComponent(value)}`],
+  ['website', 'Website', 'https://', (value) => value],
+  ['youtube', 'YouTube', 'https://youtube.com/@…', (value) => value],
+  ['twitch', 'Twitch', 'Username', (value) => `https://www.twitch.tv/${encodeURIComponent(value)}`],
+  ['x', 'X', 'Username', (value) => `https://x.com/${encodeURIComponent(value)}`],
+];
 
 export interface ProfileContext {
   api: <T>(path: string, body?: object) => Promise<T>;
@@ -52,6 +74,37 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   const id = el('div', '', 'profile-id');
   id.append(el('h1', profile.name), el('p', ['@' + profile.handle, profile.location].filter(Boolean).join(' · '), 'profile-handle'));
   if (profile.bio) id.append(el('p', profile.bio, 'profile-bio'));
+  const groups = RATINGS.map(([site, kinds]) => [site, kinds.filter(([kind]) => profile.ratings[kind])] as const).filter(([, kinds]) => kinds.length);
+  if (groups.length) {
+    const list = el('div', '', 'profile-ratings');
+    for (const [site, kinds] of groups) {
+      const badge = el('section', '', 'rating-badge');
+      badge.append(el('h3', site));
+      const values = el('dl');
+      for (const [kind, label] of kinds) {
+        const item = el('div');
+        item.append(el('dt', String(profile.ratings[kind])));
+        if (kinds.length > 1 || label !== site) item.append(el('dd', label));
+        values.append(item);
+      }
+      badge.append(values);
+      list.append(badge);
+    }
+    id.append(list);
+  }
+  const links = LINKS.filter(([kind]) => profile.links[kind]);
+  if (links.length) {
+    const row = el('div', '', 'profile-links');
+    for (const [kind, label, , url] of links) {
+      const link = el('a', label);
+      link.href = url(profile.links[kind]!);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer nofollow';
+      link.title = profile.links[kind]!;
+      row.append(link);
+    }
+    id.append(row);
+  }
   const actions = el('div', '', 'profile-actions');
   head.append(avatarOf(profile, 104), id, actions);
 
