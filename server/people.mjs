@@ -1,4 +1,5 @@
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+const trim = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
 export const RATING_KINDS = ['fide', 'national',
   'lichess_classical', 'lichess_rapid', 'lichess_blitz', 'lichess_bullet',
@@ -6,7 +7,9 @@ export const RATING_KINDS = ['fide', 'national',
 const LEGACY_RATINGS = { lichess: 'lichess_blitz', chesscom: 'chesscom_blitz' };
 const ratingsOf = (stored) => Object.fromEntries(Object.entries(stored).map(([kind, value]) => [LEGACY_RATINGS[kind] ?? kind, value])
   .filter(([kind, value], index, all) => RATING_KINDS.includes(kind) && all.findIndex(([other]) => other === kind) === index && Number.isInteger(value)));
+export const LINK_KINDS = ['lichess', 'chesscom', 'fide', 'website', 'youtube', 'twitch', 'x'];
 export const HANDLE = /^[a-zA-Z0-9_-]{3,24}$/;
+const AVATAR_LIMIT = 300_000;
 
 export function migrateUsers(db) {
   const columns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
@@ -49,6 +52,41 @@ export function profileOf(row) {
   };
 }
 
+function cleanProfile(db, userId, body) {
+  const name = trim(body?.name, 80);
+  if (!name) fail(400, 'Enter a name.');
+  const handle = trim(body?.handle, 24);
+  if (!HANDLE.test(handle)) fail(400, 'A username has 3 to 24 letters, digits, dashes or underscores.');
+  if (db.prepare('SELECT 1 FROM users WHERE handle=? COLLATE NOCASE AND id<>?').get(handle, userId)) fail(409, 'That username is taken.');
+  const ratings = {};
+  for (const kind of RATING_KINDS) {
+    const value = body?.ratings?.[kind];
+    if (value === undefined || value === null || value === '') continue;
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 100 || number > 3500) fail(400, 'Ratings are whole numbers between 100 and 3500.');
+    ratings[kind] = number;
+  }
+  const links = {};
+  for (const kind of LINK_KINDS) {
+    const value = trim(body?.links?.[kind], 200);
+    if (!value) continue;
+    if (['website', 'youtube'].includes(kind)) {
+      let url;
+      try { url = new URL(value); } catch { fail(400, 'Links must be full web addresses, starting with https://.'); }
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') fail(400, 'Links must be web addresses.');
+      links[kind] = url.href;
+    } else if (!/^[\w.-]{1,40}$/.test(value.replace(/^@/, ''))) fail(400, 'Account names use letters, digits, dots, dashes and underscores.');
+    else links[kind] = value.replace(/^@/, '');
+  }
+  let avatar = body?.avatar ?? null;
+  if (avatar !== null && avatar !== '') {
+    if (typeof avatar !== 'string' || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar) || avatar.length > AVATAR_LIMIT) {
+      fail(400, 'Choose a JPEG, PNG or WebP picture under 200 KB.');
+    }
+  }
+  return { name, handle, bio: trim(body?.bio, 600), location: trim(body?.location, 80), ratings, links, avatar };
+}
+
 export function createPeopleRoutes(db) {
   const byHandle = db.prepare('SELECT * FROM users WHERE handle=? COLLATE NOCASE');
   const relation = (me, them) => {
@@ -66,6 +104,18 @@ export function createPeopleRoutes(db) {
   `).all(id, id, id).map(card);
 
   return async function people(method, path, url, user, read) {
+    if (path === '/api/profile') {
+      if (!user) fail(401, 'Log in to edit your profile.');
+      if (method === 'GET') return { profile: profileOf(db.prepare('SELECT * FROM users WHERE id=?').get(user.id)) };
+      if (method === 'POST') {
+        const next = cleanProfile(db, user.id, await read());
+        const current = db.prepare('SELECT avatar FROM users WHERE id=?').get(user.id);
+        db.prepare('UPDATE users SET name=?,handle=?,bio=?,location=?,ratings=?,links=?,avatar=? WHERE id=?').run(
+          next.name, next.handle, next.bio, next.location, JSON.stringify(next.ratings), JSON.stringify(next.links),
+          next.avatar === null ? current.avatar : next.avatar, user.id);
+        return { profile: profileOf(db.prepare('SELECT * FROM users WHERE id=?').get(user.id)) };
+      }
+    }
     const match = path.match(/^\/api\/people\/([^/]+)(\/friend)?$/);
     if (!match) return undefined;
     const them = byHandle.get(decodeURIComponent(match[1]));
