@@ -116,6 +116,14 @@ export function createPeopleRoutes(db) {
         return { profile: profileOf(db.prepare('SELECT * FROM users WHERE id=?').get(user.id)) };
       }
     }
+    if (path === '/api/people' && method === 'GET') {
+      const q = trim(url.searchParams.get('q'), 60).replace(/^@/, '');
+      if (q.length < 2) return { people: [] };
+      return { people: db.prepare(`
+        SELECT handle,name,avatar,location FROM users
+        WHERE instr(lower(name),lower(?))>0 OR instr(lower(handle),lower(?))>0
+        ORDER BY (lower(handle)=lower(?)) DESC, name COLLATE NOCASE LIMIT 12`).all(q, q, q).map(card) };
+    }
     const match = path.match(/^\/api\/people\/([^/]+)(\/friend)?$/);
     if (!match) return undefined;
     const them = byHandle.get(decodeURIComponent(match[1]));
