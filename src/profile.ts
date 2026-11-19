@@ -9,6 +9,9 @@ interface ProfilePage { profile: Profile; relation: Relation; friends: Person[];
 
 export interface ProfileContext {
   api: <T>(path: string, body?: object) => Promise<T>;
+  signedIn: () => boolean;
+  signIn: (resume: () => void, why?: { title: string; text: string }) => void;
+  editProfile: () => void;
   cards: () => CardActions;
 }
 
@@ -16,6 +19,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className 
   const node = document.createElement(tag);
   if (text) node.textContent = text;
   if (className) node.className = className;
+  return node;
+}
+
+function action(label: string, run: () => void, primary = false): HTMLButtonElement {
+  const node = el('button', label, primary ? 'btn primary' : 'btn');
+  node.type = 'button';
+  node.addEventListener('click', run);
   return node;
 }
 
@@ -44,6 +54,32 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   if (profile.bio) id.append(el('p', profile.bio, 'profile-bio'));
   const actions = el('div', '', 'profile-actions');
   head.append(avatarOf(profile, 104), id, actions);
+
+  const paintRelation = (relation: Relation) => {
+    actions.replaceChildren();
+    if (relation === 'self') { actions.append(action('Edit profile', context.editProfile)); return; }
+    const befriend = (verb: 'add' | 'remove', confirmText?: string) => async () => {
+      if (!context.signedIn()) {
+        context.signIn(() => location.reload(), { title: `Add ${profile.name} as a friend`, text: 'Create a free account to add friends, see what they share with you and show your own work.' });
+        return;
+      }
+      if (confirmText && !confirm(confirmText)) return;
+      try {
+        const { relation: next } = await context.api<{ relation: Relation }>(`people/${encodeURIComponent(profile.handle)}/friend`, { action: verb });
+        paintRelation(next);
+      } catch (error) { actions.append(el('small', (error as Error).message, 'sharing-status')); }
+    };
+    if (relation === 'none') actions.append(action('Add friend', befriend('add'), true));
+    if (relation === 'requested') actions.append(action('Cancel friend request', befriend('remove')));
+    if (relation === 'incoming') actions.append(action('Accept friend request', befriend('add'), true), action('Decline', befriend('remove')));
+    if (relation === 'friends') {
+      const friends = action('Friends', befriend('remove', `Remove ${profile.name} from your friends?`));
+      friends.title = 'Click to remove from friends';
+      friends.classList.add('is-friend');
+      actions.append(friends);
+    }
+  };
+  paintRelation(page.relation);
 
   const shelf = el('section', '', 'profile-section');
   shelf.append(el('h2', 'Collections'));

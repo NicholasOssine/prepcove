@@ -327,6 +327,9 @@ function askToJoin(resume: () => void, why = { title: 'Join PrepCove', text: 'Cr
 
 const profileContext: ProfileContext = {
   api: apiRequest,
+  signedIn: () => Boolean(account),
+  signIn: (resume, why) => askToJoin(resume, why),
+  editProfile: () => { landingSection = 'profile'; navigate('settings'); },
   cards: () => sharing.cardActions(account?.handle),
 };
 
