@@ -1297,6 +1297,11 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   letter-spacing: -.02em;
 }
 
+.profile-handle { margin-top: 6px; color: var(--quiet); }
+@media (max-width: 720px) {
+  .profile-head > .avatar { --size: 72px !important; }
+}
+
 .sharing-dialog .sharing-about a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .discover-sort { margin-left: auto; }
 .account-row { padding-block: 14px; }

@@ -10,6 +10,7 @@ import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
+import { renderProfilePage, type ProfileContext } from './profile.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
 import type { CollectionSummary, CollectionVisibility, Person, SharedCollection } from './sharing-types.js';
 
@@ -39,7 +40,7 @@ import { showHomePreview } from './home-preview.js';
 const views = {
   home: $('home-view'), library: $('library-view'), auth: $('auth-view'),
   settings: $('settings-view'), prose: $('prose-view'), workspace: $('workspace-view'),
-  discover: $('discover-view'), shared: $('shared-status-view'),
+  discover: $('discover-view'), shared: $('shared-status-view'), profile: $('profile-view'),
 };
 
 const siteHeader = $('site-header');
@@ -167,6 +168,9 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     views.discover.hidden = false;
     document.title = 'Discover - PrepCove';
     await renderDiscover();
+  } else if (next === 'profile') {
+    views.profile.hidden = false;
+    await renderProfile(id ?? '', request);
   }
   if (next === 'home') {
     views.home.hidden = false;
@@ -319,6 +323,24 @@ function askToJoin(resume: () => void, why = { title: 'Join PrepCove', text: 'Cr
   login.querySelector('a')!.addEventListener('click', (event) => { event.preventDefault(); joinDialog.close(); signInFor(resume); });
   joinDialog.replaceChildren(header, text, choices, message, login);
   if (!joinDialog.open) joinDialog.showModal();
+}
+
+const profileContext: ProfileContext = {
+  api: apiRequest,
+  cards: () => sharing.cardActions(account?.handle),
+};
+
+async function renderProfile(handle: string, run: number): Promise<void> {
+  await accountReady;
+  if (run !== sharingRequest) return;
+  if (!handle) {
+    if (account?.handle) navigate('profile', account.handle, true);
+    else { navigate(currentCollectionId ? 'library' : 'home', undefined, true); askToJoin(() => navigate('profile'), { title: 'Make your profile', text: 'Add a photo, your ratings and chess accounts, share your collections and find friends. It is free.' }); }
+    return;
+  }
+  document.title = 'Profile - PrepCove';
+  const name = await renderProfilePage(views.profile, handle, profileContext, () => run === sharingRequest);
+  if (name && run === sharingRequest) document.title = `${name} - PrepCove`;
 }
 
 function sharedAction(label: string, action: () => void): HTMLButtonElement {
