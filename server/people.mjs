@@ -116,6 +116,13 @@ export function createPeopleRoutes(db) {
         return { profile: profileOf(db.prepare('SELECT * FROM users WHERE id=?').get(user.id)) };
       }
     }
+    if (path === '/api/friends' && method === 'GET') {
+      if (!user) fail(401, 'Log in to see your friends.');
+      const pending = (column, other) => db.prepare(`
+        SELECT u.handle,u.name,u.avatar,u.location FROM friendships f JOIN users u ON u.id=f.${other}
+        WHERE f.${column}=? AND f.accepted=0 ORDER BY f.created_at DESC`).all(user.id).map(card);
+      return { friends: friendsOf(user.id), incoming: pending('addressee', 'requester'), outgoing: pending('requester', 'addressee') };
+    }
     if (path === '/api/people' && method === 'GET') {
       const q = trim(url.searchParams.get('q'), 60).replace(/^@/, '');
       if (q.length < 2) return { people: [] };
@@ -128,6 +135,20 @@ export function createPeopleRoutes(db) {
     if (!match) return undefined;
     const them = byHandle.get(decodeURIComponent(match[1]));
     if (!them) fail(404, 'No one has that username.');
+    if (match[2] && method === 'POST') {
+      if (!user) fail(401, 'Log in to add friends.');
+      if (them.id === user.id) fail(400, 'That is you.');
+      const { action } = await read() ?? {};
+      const now = relation(user.id, them.id);
+      if (action === 'add' && now === 'none') {
+        db.prepare('INSERT INTO friendships VALUES (?,?,0,?)').run(user.id, them.id, Date.now());
+      } else if (action === 'add' && now === 'incoming') {
+        db.prepare('UPDATE friendships SET accepted=1 WHERE requester=? AND addressee=?').run(them.id, user.id);
+      } else if (action === 'remove') {
+        db.prepare('DELETE FROM friendships WHERE (requester=? AND addressee=?) OR (requester=? AND addressee=?)').run(user.id, them.id, them.id, user.id);
+      } else if (action !== 'add') fail(400, 'Choose add or remove.');
+      return { relation: relation(user.id, them.id) };
+    }
     if (method !== 'GET' || match[2]) fail(404, 'Not found.');
     const rel = relation(user?.id, them.id);
     const shown = ['public'];
