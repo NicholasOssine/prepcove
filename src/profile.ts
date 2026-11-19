@@ -101,6 +101,25 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   } else people.append(el('p', page.relation === 'self' ? 'Find people in Discover and add them as friends.' : 'No friends yet.', 'profile-empty'));
 
   view.replaceChildren(head);
+  if (page.relation === 'self') {
+    const requests = await context.api<{ incoming: Person[] }>('friends').catch(() => ({ incoming: [] as Person[] }));
+    if (requests.incoming.length) {
+      const part = el('section', '', 'profile-section');
+      part.append(el('h2', 'Friend requests'));
+      const list = el('div', '', 'request-list');
+      for (const person of requests.incoming) {
+        const row = el('div', '', 'request-row');
+        const reply = (verb: 'add' | 'remove') => async () => {
+          await context.api(`people/${encodeURIComponent(person.handle)}/friend`, { action: verb }).catch(() => undefined);
+          void renderProfilePage(view, handle, context, current);
+        };
+        row.append(action('Accept', reply('add'), true), action('Decline', reply('remove')));
+        list.append(row);
+      }
+      part.append(list);
+      view.append(part);
+    }
+  }
   view.append(shelf, people);
   return profile.name;
 }

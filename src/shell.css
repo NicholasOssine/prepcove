@@ -1298,6 +1298,8 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 
 .profile-handle { margin-top: 6px; color: var(--quiet); }
+.request-list { display: grid; gap: 8px; }
+.request-row { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 720px) {
   .profile-head > .avatar { --size: 72px !important; }
 }
