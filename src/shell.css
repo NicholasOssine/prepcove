@@ -1297,10 +1297,33 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   letter-spacing: -.02em;
 }
 
+.profile-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 28px;
+  align-items: start;
+  padding-bottom: 30px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-id h1 { font-size: clamp(30px, 3.4vw, 42px); letter-spacing: -.045em; line-height: 1.05; }
 .profile-handle { margin-top: 6px; color: var(--quiet); }
+.profile-bio {
+  max-width: 60ch;
+  margin-top: 14px;
+  color: var(--ink-2);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; }
+.profile-actions .is-friend::before { content: "✓ "; }
+.profile-section { margin-top: 36px; }
+.profile-section h2 small { margin-left: 8px; color: var(--quiet); font-size: var(--t2); font-weight: 600; }
+.profile-empty { color: var(--quiet); }
 .request-list { display: grid; gap: 8px; }
 .request-row { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 720px) {
+  .profile-head { grid-template-columns: auto 1fr; }
+  .profile-actions { grid-column: 1 / -1; justify-content: start; }
   .profile-head > .avatar { --size: 72px !important; }
 }
 
