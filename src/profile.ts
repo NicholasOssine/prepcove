@@ -244,12 +244,34 @@ export async function renderProfileSettings(content: HTMLElement, context: Profi
   const bioField = el('label', 'About', 'sharing-field');
   bioField.append(bio);
 
+  const ratingGrid = el('div', '', 'rating-fields');
+  const rows: [string, [RatingKind, string][]][] = [
+    ['', RATINGS.filter(([, kinds]) => kinds.length === 1).flatMap(([, kinds]) => kinds)],
+    ...RATINGS.filter(([, kinds]) => kinds.length > 1),
+  ];
+  const ratingInputs = rows.flatMap(([site, kinds]) => {
+    const row = el('fieldset', '', 'rating-row');
+    if (site) row.append(el('legend', site));
+    const inputs = kinds.map(([kind, label]) => {
+      const [input, wrap] = text(label, profile.ratings[kind] ? String(profile.ratings[kind]) : '', { type: 'number', min: '100', max: '3500', step: '1', inputMode: 'numeric' });
+      row.append(wrap);
+      return [kind, input] as const;
+    });
+    ratingGrid.append(row);
+    return inputs;
+  });
+  const linkGrid = el('div', '', 'profile-grid');
+  const linkInputs = LINKS.map(([kind, label, hint]) => {
+    const [input, wrap] = text(label, profile.links[kind] ?? '', { placeholder: hint, maxLength: 200 });
+    linkGrid.append(wrap);
+    return [kind, input] as const;
+  });
   const save = el('button', 'Save profile', 'btn primary');
   save.type = 'submit';
   const status = el('p', '', 'sharing-status');
   status.setAttribute('role', 'status');
   form.append(photo, nameField, handleField, placeField, bioField,
-    el('h3', 'Ratings', 'setting-sub'), el('h3', 'Chess accounts and links', 'setting-sub'), save, status);
+    el('h3', 'Ratings', 'setting-sub'), ratingGrid, el('h3', 'Chess accounts and links', 'setting-sub'), linkGrid, save, status);
   content.append(form);
 
   form.addEventListener('submit', async (event) => {
@@ -257,6 +279,12 @@ export async function renderProfileSettings(content: HTMLElement, context: Profi
     save.disabled = true;
     status.textContent = 'Saving…';
     try {
+      ({ profile } = await context.api<{ profile: Profile }>('profile', {
+        name: name.value, handle: handle.value, location: place.value, bio: bio.value,
+        ratings: Object.fromEntries(ratingInputs.map(([kind, input]) => [kind, input.value])),
+        links: Object.fromEntries(linkInputs.map(([kind, input]) => [kind, input.value])),
+        avatar,
+      }));
       avatar = null;
       view.href = profileUrl(profile.handle);
       status.textContent = 'Saved.';
