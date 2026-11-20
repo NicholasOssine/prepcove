@@ -10,7 +10,7 @@ import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
-import { renderProfilePage, type ProfileContext } from './profile.js';
+import { renderProfilePage, renderProfileSettings, type ProfileContext } from './profile.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
 import type { CollectionSummary, CollectionVisibility, Person, SharedCollection } from './sharing-types.js';
 
@@ -331,6 +331,11 @@ const profileContext: ProfileContext = {
   signIn: (resume, why) => askToJoin(resume, why),
   editProfile: () => { landingSection = 'profile'; navigate('settings'); },
   cards: () => sharing.cardActions(account?.handle),
+  saved: (profile) => {
+    if (!account) return;
+    account = { ...account, name: profile.name, handle: profile.handle, avatar: profile.avatar };
+    updateAccountUI();
+  },
 };
 
 async function renderProfile(handle: string, run: number): Promise<void> {
@@ -1062,6 +1067,9 @@ async function renderSettings(section: SettingsSection): Promise<void> {
         content.append(status);
       } finally { button.disabled = false; }
     });
+  } else {
+    await accountReady;
+    await renderProfileSettings(content, profileContext);
   }
 }
 

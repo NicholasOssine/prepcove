@@ -1348,6 +1348,22 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   .profile-head > .avatar { --size: 72px !important; }
 }
 
+.profile-form { margin-top: 24px; display: grid; gap: 14px; max-width: 620px; }
+.profile-form .sharing-field :is(input, textarea) {
+  padding: 11px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--t3);
+  font-weight: 400;
+}
+.profile-form .sharing-field textarea { border-radius: 14px; resize: vertical; }
+.profile-form .sharing-field { color: var(--quiet); font-weight: 500; }
+.profile-form > .btn { justify-self: start; }
+.profile-photo { display: flex; align-items: center; gap: 18px; }
+.profile-photo .sharing-actions { margin: 0; }
+.profile-form .setting-sub { margin: 10px 0 0; }
 .sharing-dialog .sharing-about a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .discover-sort { margin-left: auto; }
 .account-row { padding-block: 14px; }

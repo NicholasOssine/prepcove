@@ -1,4 +1,4 @@
-import { avatarOf, onlineCards, type CardActions } from './sharing.js';
+import { avatarOf, onlineCards, profileUrl, type CardActions } from './sharing.js';
 import type { CollectionSummary, Person } from './sharing-types.js';
 
 export interface Profile {
@@ -35,6 +35,7 @@ export interface ProfileContext {
   signIn: (resume: () => void, why?: { title: string; text: string }) => void;
   editProfile: () => void;
   cards: () => CardActions;
+  saved: (profile: Profile) => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
@@ -175,4 +176,92 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   }
   view.append(shelf, people);
   return profile.name;
+}
+
+export async function renderProfileSettings(content: HTMLElement, context: ProfileContext): Promise<void> {
+  const head = el('div', '', 'setting-head');
+  head.append(el('h2', 'Profile'), el('p', 'How other players see you, and where to find you elsewhere.'));
+  content.replaceChildren(head);
+  if (!context.signedIn()) {
+    const why = { title: 'Make your profile', text: 'Add a photo, your ratings and chess accounts, share your collections and find friends. It is free.' };
+    const callout = el('div', '', 'account-callout');
+    const copy = el('div');
+    copy.append(el('strong', why.title), el('p', why.text));
+    callout.append(copy, action('Create account', () => context.signIn(context.editProfile, why), true));
+    content.append(callout);
+    context.signIn(context.editProfile, why);
+    return;
+  }
+  let profile: Profile;
+  try { ({ profile } = await context.api<{ profile: Profile }>('profile')); }
+  catch (error) { content.append(el('p', (error as Error).message, 'sharing-status')); return; }
+
+  const form = el('form', '', 'profile-form');
+  const view = el('a', 'View your profile', 'btn');
+  view.href = profileUrl(profile.handle);
+  view.dataset.route = 'profile';
+  head.append(view);
+
+  let avatar: string | null = null;
+  const photo = el('div', '', 'profile-photo');
+  const face = () => avatarOf({ name: profile.name, avatar: avatar ?? profile.avatar }, 76);
+  let shown = face();
+  const file = el('input');
+  file.type = 'file';
+  file.accept = 'image/jpeg,image/png,image/webp';
+  file.hidden = true;
+  const change = action('Change photo', () => file.click());
+  const remove = action('Remove', () => { avatar = ''; repaint(); });
+  const repaint = () => { const next = face(); shown.replaceWith(next); shown = next; remove.hidden = !(avatar ?? profile.avatar); };
+  file.addEventListener('change', async () => {
+    const chosen = file.files?.[0];
+    file.value = '';
+    if (!chosen) return;
+    try { repaint(); }
+    catch { status.textContent = 'That picture could not be read. Try a JPEG or PNG.'; }
+  });
+  const photoActions = el('div', '', 'sharing-actions');
+  photoActions.append(change, remove, file);
+  photo.append(shown, photoActions);
+  remove.hidden = !profile.avatar;
+
+  const text = (label: string, value: string, attributes: Record<string, string | number | boolean> = {}): readonly [HTMLInputElement, HTMLLabelElement] => {
+    const input: HTMLInputElement = el('input');
+    input.value = value;
+    for (const [key, setting] of Object.entries(attributes)) (input as unknown as Record<string, unknown>)[key] = setting;
+    const wrap = el('label', label, 'sharing-field');
+    wrap.append(input);
+    return [input, wrap] as const;
+  };
+  const [name, nameField] = text('Name', profile.name, { maxLength: 80, required: true, autocomplete: 'name' });
+  const [handle, handleField] = text('Username', profile.handle, { maxLength: 24, required: true, pattern: '[A-Za-z0-9_\\-]{3,24}', autocomplete: 'username' });
+  const [place, placeField] = text('Location', profile.location, { maxLength: 80, placeholder: 'City or country' });
+  const bio = el('textarea');
+  bio.maxLength = 600;
+  bio.rows = 3;
+  bio.value = profile.bio;
+  bio.placeholder = 'What you play, what you are preparing';
+  const bioField = el('label', 'About', 'sharing-field');
+  bioField.append(bio);
+
+  const save = el('button', 'Save profile', 'btn primary');
+  save.type = 'submit';
+  const status = el('p', '', 'sharing-status');
+  status.setAttribute('role', 'status');
+  form.append(photo, nameField, handleField, placeField, bioField,
+    el('h3', 'Ratings', 'setting-sub'), el('h3', 'Chess accounts and links', 'setting-sub'), save, status);
+  content.append(form);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    status.textContent = 'Saving…';
+    try {
+      avatar = null;
+      view.href = profileUrl(profile.handle);
+      status.textContent = 'Saved.';
+      context.saved(profile);
+    } catch (error) { status.textContent = (error as Error).message; }
+    finally { save.disabled = false; }
+  });
 }
