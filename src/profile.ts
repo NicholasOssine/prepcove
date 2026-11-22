@@ -52,6 +52,16 @@ function action(label: string, run: () => void, primary = false): HTMLButtonElem
   return node;
 }
 
+function personLink(person: Person): HTMLElement {
+  const card = el('a', '', 'person-card');
+  card.href = profileUrl(person.handle);
+  card.dataset.route = 'profile';
+  const text = el('span');
+  text.append(el('strong', person.name), el('small', '@' + person.handle + (person.location ? ` · ${person.location}` : '')));
+  card.append(avatarOf(person, 40), text);
+  return card;
+}
+
 export async function renderProfilePage(view: HTMLElement, handle: string, context: ProfileContext, current: () => boolean): Promise<string | null> {
   view.replaceChildren(el('p', 'Loading…', 'sharing-status'));
   let page: ProfilePage;
@@ -151,6 +161,7 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   people.append(heading);
   if (friends.length) {
     const row = el('div', '', 'people-row');
+    row.append(...friends.map(personLink));
     people.append(row);
   } else people.append(el('p', page.relation === 'self' ? 'Find people in Discover and add them as friends.' : 'No friends yet.', 'profile-empty'));
 
@@ -167,7 +178,7 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
           await context.api(`people/${encodeURIComponent(person.handle)}/friend`, { action: verb }).catch(() => undefined);
           void renderProfilePage(view, handle, context, current);
         };
-        row.append(action('Accept', reply('add'), true), action('Decline', reply('remove')));
+        row.append(personLink(person), action('Accept', reply('add'), true), action('Decline', reply('remove')));
         list.append(row);
       }
       part.append(list);

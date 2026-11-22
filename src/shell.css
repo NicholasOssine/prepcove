@@ -1299,6 +1299,22 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   font-size: var(--t4);
   letter-spacing: -.02em;
 }
+.people-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.person-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+.person-card:hover { border-color: var(--quiet); }
+.person-card span:last-child { min-width: 0; display: grid; gap: 2px; }
+.person-card strong, .person-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-card small { color: var(--quiet); font-size: var(--t2); }
 
 .profile-head {
   display: grid;
@@ -1365,6 +1381,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .profile-empty { color: var(--quiet); }
 .request-list { display: grid; gap: 8px; }
 .request-row { display: flex; align-items: center; gap: 8px; }
+.request-row .person-card { flex: 1; }
 @media (max-width: 720px) {
   .profile-head { grid-template-columns: auto 1fr; }
   .profile-actions { grid-column: 1 / -1; justify-content: start; }

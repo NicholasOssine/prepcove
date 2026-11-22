@@ -27,7 +27,7 @@ export interface CollectionSummary {
   collaborators?: number;
 }
 
-export interface Person { handle: string; name: string; avatar: string; }
+export interface Person { handle: string; name: string; avatar: string; location?: string }
 
 export interface SharedCollection {
   collection: CollectionSummary;

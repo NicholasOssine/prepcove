@@ -243,6 +243,7 @@ async function renderDiscover(): Promise<void> {
     if (run !== discoverRequest || route !== 'discover') return;
     const peopleSection = $('discover-people');
     peopleSection.hidden = !found.length;
+    peopleSection.querySelector('.people-row')!.replaceChildren(...found.map(personCard));
     onlineCards(grid, collections, sharing.cardActions(account?.handle));
     status.textContent = collections.length ? `${collections.length.toLocaleString()} ${collections.length === 1 ? 'result' : 'results'}` : '';
     if (!collections.length) {
@@ -349,6 +350,17 @@ async function renderProfile(handle: string, run: number): Promise<void> {
   document.title = 'Profile - PrepCove';
   const name = await renderProfilePage(views.profile, handle, profileContext, () => run === sharingRequest);
   if (name && run === sharingRequest) document.title = `${name} - PrepCove`;
+}
+
+function personCard(person: Person): HTMLElement {
+  const card = document.createElement('a');
+  card.className = 'person-card';
+  card.href = profileUrl(person.handle);
+  card.dataset.route = 'profile';
+  const text = document.createElement('span');
+  text.innerHTML = `<strong>${escapeHtml(person.name)}</strong><small>@${escapeHtml(person.handle)}${person.location ? ` · ${escapeHtml(person.location)}` : ''}</small>`;
+  card.append(avatarOf(person, 40), text);
+  return card;
 }
 
 function sharedAction(label: string, action: () => void): HTMLButtonElement {
