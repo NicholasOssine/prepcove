@@ -178,6 +178,17 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   return profile.name;
 }
 
+async function shrink(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const side = Math.min(bitmap.width, bitmap.height);
+  const size = Math.min(256, side);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  canvas.getContext('2d')!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.86);
+}
+
 export async function renderProfileSettings(content: HTMLElement, context: ProfileContext): Promise<void> {
   const head = el('div', '', 'setting-head');
   head.append(el('h2', 'Profile'), el('p', 'How other players see you, and where to find you elsewhere.'));
@@ -217,7 +228,7 @@ export async function renderProfileSettings(content: HTMLElement, context: Profi
     const chosen = file.files?.[0];
     file.value = '';
     if (!chosen) return;
-    try { repaint(); }
+    try { avatar = await shrink(chosen); repaint(); }
     catch { status.textContent = 'That picture could not be read. Try a JPEG or PNG.'; }
   });
   const photoActions = el('div', '', 'sharing-actions');
