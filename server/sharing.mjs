@@ -380,6 +380,49 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (data.coverColour !== colour) store(row, { ...data, coverColour: colour }, user);
       return { collection: summary(get.get(id)) };
     }
+    if (method === 'POST' && action === 'patch') {
+      if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can change this collection.' : 'Collection not available.');
+      const since = Number(actionBody?.since);
+      const order = actionBody?.order;
+      const upserts = actionBody?.upsert ?? [];
+      if (!Number.isInteger(since) || since < 0 || since > row.revision || !Array.isArray(order) || order.length > 10000 ||
+          order.some((uid) => typeof uid !== 'string' || !uidPattern.test(uid)) || !Array.isArray(upserts) || upserts.length > 10000 ||
+          upserts.some((entry) => typeof entry?.uid !== 'string' || !uidPattern.test(entry.uid))) fail(400, 'Invalid change.');
+      const data = payloadOf(id);
+      const rev = row.revision + 1;
+      const byUid = new Map(data.chapters.map((chapter) => [chapter.uid, chapter]));
+      let different = false;
+      const rejected = [];
+      for (const entry of upserts) {
+        const next = chapterOf(entry, rev, new Set());
+        const was = byUid.get(next.uid);
+        if (was && was.title === next.title && was.subtitle === next.subtitle && was.group === next.group &&
+            was.pgn === next.pgn && was.side === next.side) continue;
+        if (was && (was.rev ?? 0) > since) { rejected.push(next.uid); continue; }
+        byUid.set(next.uid, next);
+        different = true;
+      }
+      const wanted = [...new Set(order)].filter((uid) => byUid.has(uid));
+      const placed = new Set(wanted);
+      const result = [...wanted];
+      data.chapters.forEach((chapter, index) => {
+        if (placed.has(chapter.uid) || (chapter.rev ?? 0) <= since && byUid.get(chapter.uid) === chapter) return;
+        const before = data.chapters.slice(0, index).reverse().find((other) => placed.has(other.uid));
+        result.splice(before ? result.indexOf(before.uid) + 1 : 0, 0, chapter.uid);
+        placed.add(chapter.uid);
+      });
+      for (const uid of byUid.keys()) if (!placed.has(uid) && upserts.some((entry) => entry.uid === uid)) result.push(uid);
+      const chapters = result.map((uid) => byUid.get(uid));
+      if (chapters.length > 10000) fail(400, 'A collection can hold up to 10,000 entries.');
+      if (chapters.length !== data.chapters.length || chapters.some((chapter, index) => chapter !== data.chapters[index])) different = true;
+      let details = { name: data.name, groups: data.groups, coverColour: data.coverColour, ...sideOf(data.side) };
+      if (actionBody.meta) {
+        const next = meta(actionBody.meta, details);
+        if (JSON.stringify(next) !== JSON.stringify(details)) { details = next; different = true; }
+      }
+      if (different) store(row, { ...details, chapters }, user);
+      return { ...changesSince(id, since), rejected };
+    }
     if (method === 'GET' && action === 'changes') {
       if (!discoverableByLink && !canComment) fail(404, 'Collection not available.');
       const since = Number(url.searchParams.get('since') ?? '0');
