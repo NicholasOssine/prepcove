@@ -24,7 +24,8 @@ import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo, prom
 import { scanGames, parseGame, parseComment, formatCp, type Annotation } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
-import { chaptersFrom, makeChapter, treeOf, splitBranchesAt, type Chapter } from './library.js';
+import { chaptersFrom, makeChapter, newUid, treeOf, splitBranchesAt, type Chapter } from './library.js';
+import { chapterSig, metaSig, type SyncChapter, type SyncMeta } from './sync-sig.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
 import type { CollectionSnapshot, SharedPosition } from './sharing-types.js';
@@ -2597,6 +2598,7 @@ let pendingWorkspaceSave: Promise<void> = Promise.resolve();
 async function persistWorkspace(reportFailure = false): Promise<void> {
   if (sharedReadOnly) return;
   document.dispatchEvent(new CustomEvent('prepcove:saving'));
+  ensureUids();
   const saved: StoredChapter[] = [];
   for (const chapter of chapters) {
     if (chapter.sourceId && chapter.entry) {
@@ -3517,6 +3519,7 @@ export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
   if (!collectionSide) await learnSides();
   const sides = chapters.map(sideOf);
   snapshot.side = collectionSide ?? agreed ?? (sides.filter((side) => side === 'black').length * 2 > sides.length ? 'black' : 'white');
+  ensureUids();
   const entries = [...chapters];
   let bytes = 0;
   for (let i = 0; i < entries.length; i++) {
@@ -3534,6 +3537,46 @@ export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
     if (i % 40 === 39) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }
   return snapshot;
+}
+
+function ensureUids(): void {
+  const seen = new Set<string>();
+  for (const chapter of chapters) {
+    if (!chapter.uid || seen.has(chapter.uid)) chapter.uid = newUid();
+    seen.add(chapter.uid);
+  }
+}
+
+const syncCache = new WeakMap<Chapter, { entry: unknown; meta: string; data: SyncChapter; sig: string }>();
+function syncChapterOf(chapter: Chapter): { data: SyncChapter; sig: string } {
+  const meta = [chapter.uid, chapter.title, chapter.subtitle, chapter.group, chapter.side ?? ''].join('\u0001');
+  const cached = chapter.entry ? syncCache.get(chapter) : undefined;
+  if (cached && cached.entry === chapter.entry && cached.meta === meta) return cached;
+  const raw = chapter.entry && chapter.source ? decoder.decode(chapter.source.subarray(chapter.entry.start, chapter.entry.end)) : '';
+  const pgn = /^\s*\[Event\s+"/i.test(raw) ? raw : serialiseSharedChapter(chapter);
+  const data: SyncChapter = { title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, pgn, ...(chapter.side ? { side: chapter.side } : {}) };
+  const result = { entry: chapter.entry, meta, data, sig: chapterSig(data) };
+  if (chapter.entry) syncCache.set(chapter, result);
+  return result;
+}
+
+const syncMeta = (): SyncMeta => ({ name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, ...(collectionSide ? { side: collectionSide } : {}) });
+
+export interface SyncState {}
+
+export async function syncState(id: string): Promise<SyncState | null> {
+  await workspaceTransition;
+  if (sharedReadOnly || id !== collectionId) return null;
+  ensureUids();
+  const found = new Map<string, { data: SyncChapter; sig: string }>();
+  for (const chapter of chapters) found.set(chapter.uid!, syncChapterOf(chapter));
+  const meta = syncMeta();
+  return {
+    order: chapters.map((chapter) => chapter.uid!),
+    sigs: new Map([...found].map(([uid, { sig }]) => [uid, sig])),
+    meta, metaSig: metaSig(meta),
+    data: (uid: string) => found.get(uid)?.data,
+  };
 }
 
 export async function onlineLink(id: string): Promise<StoredWorkspace['online']> {
