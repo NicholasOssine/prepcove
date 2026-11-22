@@ -32,3 +32,63 @@ export const orderSig = (uids: string[]): string => fingerprint(uids.join(','));
 
 export const metaSig = (meta: SyncMeta): string =>
   fingerprint(JSON.stringify([meta.name, meta.groups ?? [], meta.side ?? '', meta.coverColour ?? 0]));
+
+export interface SyncBase { chapters: Record<string, string>; order: string; meta: string }
+
+export interface MergePlan {
+  replace: string[];
+  merge: string[];
+  add: string[];
+  remove: string[];
+  order: string[];
+  takeMeta: boolean;
+  base: SyncBase;
+}
+
+function weave(primary: string[], extra: string[], keep: Set<string>): string[] {
+  const result = primary.filter((uid) => keep.has(uid));
+  const placed = new Set(result);
+  extra.forEach((uid, index) => {
+    if (placed.has(uid) || !keep.has(uid)) return;
+    let at = 0;
+    for (let k = index - 1; k >= 0; k--) {
+      const found = result.indexOf(extra[k]);
+      if (found >= 0) { at = found + 1; break; }
+    }
+    result.splice(at, 0, uid);
+    placed.add(uid);
+  });
+  for (const uid of keep) if (!placed.has(uid)) result.push(uid);
+  return result;
+}
+
+export function planMerge(
+  local: { order: string[]; sigs: Map<string, string>; meta: string },
+  base: SyncBase,
+  remote: { order: string[]; chapters: { uid: string; sig: string }[]; meta: string },
+): MergePlan {
+  const plan: MergePlan = { replace: [], merge: [], add: [], remove: [], order: [], takeMeta: false, base: { chapters: { ...base.chapters }, order: '', meta: remote.meta } };
+  for (const { uid, sig: theirs } of remote.chapters) {
+    const was = base.chapters[uid];
+    const mine = local.sigs.get(uid);
+    if (mine === undefined) {
+      if (was === undefined || theirs !== was) plan.add.push(uid);
+    } else if (theirs !== was && mine !== theirs) {
+      (mine === was ? plan.replace : plan.merge).push(uid);
+    }
+    plan.base.chapters[uid] = theirs;
+  }
+  const online = new Set(remote.order);
+  for (const uid of local.order) {
+    if (!online.has(uid) && base.chapters[uid] !== undefined && local.sigs.get(uid) === base.chapters[uid]) plan.remove.push(uid);
+  }
+  for (const uid of Object.keys(plan.base.chapters)) if (!online.has(uid)) delete plan.base.chapters[uid];
+  const gone = new Set(plan.remove);
+  const keep = new Set([...local.order.filter((uid) => !gone.has(uid)), ...plan.add]);
+  const theirsMoved = orderSig(remote.order) !== base.order;
+  const mineMoved = orderSig(local.order) !== base.order;
+  plan.order = theirsMoved && !mineMoved ? weave(remote.order, local.order, keep) : weave(local.order, remote.order, keep);
+  plan.base.order = orderSig(remote.order);
+  plan.takeMeta = remote.meta !== base.meta && local.meta === base.meta;
+  return plan;
+}
