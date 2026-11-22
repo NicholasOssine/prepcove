@@ -133,10 +133,23 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
   void refreshIndex();
   const OPENING_NEEDED = 'Name the opening, so people can find it in Discover.';
 
+  const watchers = new Map();
+  const changed = (id) => { for (const go of [...(watchers.get(id) ?? [])]) go(); };
   const payloadOf = (id) => {
     const data = JSON.parse(db.prepare('SELECT payload FROM shared_collections WHERE id=?').get(id).payload);
     if (withIds(data)) db.prepare('UPDATE shared_collections SET payload=? WHERE id=?').run(JSON.stringify(data), id);
     return data;
+  };
+  const changesSince = (id, since) => {
+    const row = get.get(id);
+    const data = payloadOf(id);
+    const from = since > row.revision ? 0 : since;
+    return {
+      revision: row.revision, updatedAt: row.updated_at, editor: row.editor ?? '',
+      meta: { name: data.name, groups: data.groups, coverColour: data.coverColour, ...sideOf(data.side) },
+      order: data.chapters.map((chapter) => chapter.uid),
+      chapters: data.chapters.filter((chapter) => (chapter.rev ?? 0) > from || from === 0),
+    };
   };
   const coverOf = (data) => Number.isInteger(data.coverColour) && data.coverColour >= 0 && data.coverColour < 6 ? data.coverColour : -1;
   const store = (row, data, user) => {
@@ -149,6 +162,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
                 WHERE id=? AND revision=?`).run(payload, bytes, data.name, data.chapters.length,
       mixed ? 'both' : data.side ?? row.side, Date.now(), user.id, coverOf(data), row.id, row.revision);
     if (!done.changes) fail(409, 'Someone else changed it at the same moment. Try again.');
+    changed(row.id);
   };
 
   const get = db.prepare(`
@@ -295,6 +309,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       `).run(shareId, user.id, localId, body.visibility, Number(body.allowCopy === true), Number(body.live === true),
         data.name, trim(body.opening, 120), body.side, body.purpose ?? current?.purpose ?? 'repertoire', data.chapters.length,
         (current?.revision ?? 0) + 1, payload, bytes, Date.now(), coverOf(data));
+      changed(shareId);
       return { collection: summary(get.get(shareId)) };
     }
 
@@ -341,12 +356,14 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
         const total = db.prepare('SELECT count(*) AS total FROM collection_members WHERE collection_id=?').get(id).total;
         if (total >= MAX_COLLABORATORS) fail(429, `A collection can have up to ${MAX_COLLABORATORS} collaborators.`);
         db.prepare('INSERT OR IGNORE INTO collection_members VALUES (?,?)').run(id, user.id);
+        changed(id);
       }
       return { ok: true };
     }
     if (method === 'POST' && action === 'leave') {
       requireUser(user);
       db.prepare('DELETE FROM collection_members WHERE collection_id=? AND user_id=?').run(id, user.id);
+      changed(id);
       return { ok: true };
     }
     if (method === 'POST' && action === 'update') {
@@ -363,6 +380,27 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (data.coverColour !== colour) store(row, { ...data, coverColour: colour }, user);
       return { collection: summary(get.get(id)) };
     }
+    if (method === 'GET' && action === 'changes') {
+      if (!discoverableByLink && !canComment) fail(404, 'Collection not available.');
+      const since = Number(url.searchParams.get('since') ?? '0');
+      if (!Number.isInteger(since) || since < 0) fail(400, 'Invalid revision.');
+      if (since === row.revision && url.searchParams.get('wait')) {
+        const waiting = watchers.get(id) ?? new Set();
+        if (waiting.size >= 500) fail(503, 'Too many people are following this collection.');
+        watchers.set(id, waiting);
+        await new Promise((resolve) => {
+          const go = () => { clearTimeout(timer); waiting.delete(go); if (!waiting.size) watchers.delete(id); resolve(); };
+          const timer = setTimeout(go, liveWait);
+          timer.unref?.();
+          waiting.add(go);
+        });
+        const now = get.get(id);
+        const open = now && (now.visibility === 'public' || now.visibility === 'unlisted' || (user && (now.owner === user.id || member.get(id, user.id))));
+        if (!open) fail(404, 'Collection not available.');
+        if (now.revision === since) return { revision: since };
+      }
+      return changesSince(id, since);
+    }
     if (method === 'POST' && action === 'settings') {
       requireOwner(row, user);
       const { visibility = row.visibility, allowCopy = Boolean(row.allow_copy), live = Boolean(row.live), opening = row.opening } = actionBody ?? {};
@@ -371,6 +409,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (visibility === 'public' && !trim(opening, 120)) fail(400, OPENING_NEEDED);
       db.prepare('UPDATE shared_collections SET visibility=?,allow_copy=?,live=?,opening=? WHERE id=?')
         .run(visibility, Number(allowCopy), Number(live), trim(opening, 120), id);
+      changed(id);
       return { collection: summary(get.get(id)) };
     }
     if (method === 'POST' && action === 'revoke') {
@@ -378,11 +417,13 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const { memberId } = actionBody ?? {};
       if (typeof memberId !== 'string') fail(400, 'Select an invitee.');
       db.prepare('DELETE FROM collection_members WHERE collection_id=? AND user_id=?').run(id, memberId);
+      changed(id);
       return { ok: true };
     }
     if (method === 'POST' && action === 'unshare') {
       requireOwner(row, user);
       db.prepare('DELETE FROM shared_collections WHERE id=? AND owner=?').run(id, user.id);
+      changed(id);
       return { ok: true };
     }
 
