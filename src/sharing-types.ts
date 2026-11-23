@@ -4,6 +4,11 @@ export type CollectionSnapshot = Pick<StoredWorkspace, 'name' | 'groups' | 'cove
   chapters: (Pick<StoredChapter, 'uid' | 'title' | 'subtitle' | 'group' | 'side'> & { pgn: string })[];
 };
 
+export interface CollectionChanges {
+  meta?: { name: string; groups?: string[]; side?: 'white' | 'black'; coverColour?: number };
+  chapters?: { uid: string; title: string; subtitle: string; group?: string; side?: 'white' | 'black'; pgn: string }[];
+}
+
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 
 export interface CollectionSummary {

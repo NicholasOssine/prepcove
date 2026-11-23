@@ -25,18 +25,22 @@ import { scanGames, parseGame, parseComment, formatCp, type Annotation } from '.
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, newUid, treeOf, splitBranchesAt, type Chapter } from './library.js';
-import { chapterSig, metaSig, type SyncChapter, type SyncMeta } from './sync-sig.js';
+import { chapterSig, metaSig, type MergePlan, type SyncChapter, type SyncMeta } from './sync-sig.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
-import type { CollectionSnapshot, SharedPosition } from './sharing-types.js';
+import type { CollectionChanges, CollectionSnapshot, SharedPosition } from './sharing-types.js';
 import { createTrainer } from './training-view.js';
 import { moveSound, warmSounds } from './sounds.js';
 import { openingOf } from './openings.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
-  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace, markWorkspaceOpened,
-  loadTrainingReviews, storeTrainingReview, storeSource, storeWorkspace, type StoredChapter,
+  getSource, listSources, listWorkspaces, loadWorkspace, removeSource, trashWorkspace,
+  markWorkspaceOpened,
+  loadTrainingReviews, storeTrainingReview,
+  storeSource, storeWorkspace,
+  type OnlineLink,
+  type StoredChapter,
   type StoredWorkspace,
 } from './storage.js';
 
@@ -3577,6 +3581,87 @@ export async function syncState(id: string): Promise<SyncState | null> {
     meta, metaSig: metaSig(meta),
     data: (uid: string) => found.get(uid)?.data,
   };
+}
+
+export function applyOnlineChanges(id: string, changes: CollectionChanges, plan: MergePlan, online: OnlineLink): Promise<boolean> {
+  let applied = false;
+  workspaceTransition = workspaceTransition.catch(() => undefined).then(async () => {
+    if (sharedReadOnly || id !== collectionId) return;
+    const remote = new Map((changes.chapters ?? []).map((chapter) => [chapter.uid, chapter]));
+    const byUid = new Map(chapters.map((chapter) => [chapter.uid!, chapter]));
+    const position = current ? { chapter: current, path: currentPositionPath() } : null;
+    let moved = false;
+    const take = (chapter: Chapter, theirs: SyncChapter): boolean => {
+      const source = new TextEncoder().encode(theirs.pgn);
+      const entry = scanGames(source)[0];
+      if (!entry) return false;
+      Object.assign(chapter, { title: theirs.title, subtitle: theirs.subtitle, group: theirs.group ?? '', side: theirs.side, source, entry, tree: undefined });
+      delete chapter.sourceId;
+      if (chapter === current) moved = true;
+      return true;
+    };
+    for (const uid of plan.replace) {
+      const chapter = byUid.get(uid), theirs = remote.get(uid);
+      if (chapter && theirs) take(chapter, theirs);
+    }
+    for (const uid of plan.merge) {
+      const chapter = byUid.get(uid), theirs = remote.get(uid);
+      if (!chapter || !theirs) continue;
+      const source = new TextEncoder().encode(theirs.pgn);
+      const entry = scanGames(source)[0];
+      if (!entry) continue;
+      const mine = treeOf(chapter), other = parseGame(source, entry).tree;
+      if ((mine.startFen ?? '') !== (other.startFen ?? '')) continue;
+      const merged = mergeTrees([{ tree: mine, comment: (n) => rawNoteFor(mine, n) }, { tree: other, comment: (n) => rawNoteFor(other, n) }], chapter.title, chapter.subtitle).tree;
+      merged.headers = { ...mine.headers };
+      chapter.tree = merged;
+      delete chapter.entry;
+      delete chapter.sourceId;
+      if (chapter === current) moved = true;
+    }
+    for (const uid of plan.add) {
+      const theirs = remote.get(uid);
+      if (!theirs || byUid.has(uid)) continue;
+      const chapter = { ...makeChapter(theirs.title, theirs.subtitle, undefined, theirs.group ?? ''), uid };
+      if (take(chapter, theirs)) byUid.set(uid, chapter);
+    }
+    for (const uid of plan.remove) byUid.delete(uid);
+    chapters = plan.order.map((uid) => byUid.get(uid)).filter((chapter): chapter is Chapter => Boolean(chapter));
+    for (const chapterId of [...selected]) if (!chapters.some((chapter) => chapter.id === chapterId)) selected.delete(chapterId);
+    if (plan.takeMeta && changes.meta) {
+      collectionName = changes.meta.name;
+      collectionGroups = [...(changes.meta.groups ?? [])];
+      if (changes.meta.side) collectionSide = changes.meta.side;
+      if (changes.meta.coverColour !== undefined) collectionCoverColour = changes.meta.coverColour;
+    }
+    collectionOnline = online;
+    setEmpty(!chapters.length);
+    applyFilter();
+    void refreshCollectionPicker();
+    if (current && !chapters.includes(current)) {
+      const next = chapters[Math.min(chapters.length - 1, Math.max(0, (position ? plan.order.indexOf(position.chapter.uid!) : 0)))];
+      if (next) openChapter(next); else clearViewer();
+      toast('Someone removed the entry you were on');
+    } else if (moved && position) {
+      openChapter(position.chapter);
+      goToCollectionPosition({ entry: chapters.indexOf(position.chapter), path: position.path });
+    } else if (!current && chapters[0]) openChapter(chapters[0]);
+    await persistWorkspace();
+    applied = true;
+  });
+  return workspaceTransition.then(() => applied);
+}
+
+export function adoptUids(id: string, renames: Map<string, string>): Promise<void> {
+  workspaceTransition = workspaceTransition.catch(() => undefined).then(async () => {
+    if (sharedReadOnly || id !== collectionId) return;
+    for (const chapter of chapters) {
+      const uid = renames.get(chapter.uid!);
+      if (uid) chapter.uid = uid;
+    }
+    await persistWorkspace();
+  });
+  return workspaceTransition;
 }
 
 export async function onlineLink(id: string): Promise<StoredWorkspace['online']> {
