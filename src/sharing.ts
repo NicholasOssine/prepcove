@@ -263,7 +263,7 @@ function snapshotWorkspace(snapshot: CollectionSnapshot, collection: CollectionS
   return {
     id, name: snapshot.name || collection.title, groups: snapshot.groups ?? [], side: snapshot.side, coverColour: snapshot.coverColour,
     chapters: snapshot.chapters.map((chapter) => ({ uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side, pgn: chapter.pgn })),
-    currentIndex: 0, createdAt: now, updatedAt: now, online: { id: collection.id },
+    currentIndex: 0, createdAt: now, updatedAt: now, online: { id: collection.id, revision: collection.revision },
   };
 }
 
@@ -307,7 +307,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
   }
 
   async function linkTo(localId: string, collection: CollectionSummary): Promise<void> {
-    await setOnlineLink(localId, { id: collection.id });
+    await setOnlineLink(localId, { id: collection.id, revision: collection.revision });
     document.dispatchEvent(new CustomEvent('prepcove:online-linked', { detail: { id: localId } }));
   }
 

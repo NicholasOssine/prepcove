@@ -3566,7 +3566,13 @@ function syncChapterOf(chapter: Chapter): { data: SyncChapter; sig: string } {
 
 const syncMeta = (): SyncMeta => ({ name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, ...(collectionSide ? { side: collectionSide } : {}) });
 
-export interface SyncState {}
+export interface SyncState {
+  order: string[];
+  sigs: Map<string, string>;
+  meta: SyncMeta;
+  metaSig: string;
+  data: (uid: string) => SyncChapter | undefined;
+}
 
 export async function syncState(id: string): Promise<SyncState | null> {
   await workspaceTransition;
