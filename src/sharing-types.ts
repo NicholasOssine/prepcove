@@ -5,8 +5,13 @@ export type CollectionSnapshot = Pick<StoredWorkspace, 'name' | 'groups' | 'cove
 };
 
 export interface CollectionChanges {
+  revision: number;
+  updatedAt?: number;
+  editor?: string;
   meta?: { name: string; groups?: string[]; side?: 'white' | 'black'; coverColour?: number };
+  order?: string[];
   chapters?: { uid: string; title: string; subtitle: string; group?: string; side?: 'white' | 'black'; pgn: string }[];
+  rejected?: string[];
 }
 
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';

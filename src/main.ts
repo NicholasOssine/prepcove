@@ -3558,7 +3558,7 @@ function syncChapterOf(chapter: Chapter): { data: SyncChapter; sig: string } {
   if (cached && cached.entry === chapter.entry && cached.meta === meta) return cached;
   const raw = chapter.entry && chapter.source ? decoder.decode(chapter.source.subarray(chapter.entry.start, chapter.entry.end)) : '';
   const pgn = /^\s*\[Event\s+"/i.test(raw) ? raw : serialiseSharedChapter(chapter);
-  const data: SyncChapter = { title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, pgn, ...(chapter.side ? { side: chapter.side } : {}) };
+  const data: SyncChapter = { uid: chapter.uid!, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, pgn, ...(chapter.side ? { side: chapter.side } : {}) };
   const result = { entry: chapter.entry, meta, data, sig: chapterSig(data) };
   if (chapter.entry) syncCache.set(chapter, result);
   return result;

@@ -1,4 +1,5 @@
 export interface SyncChapter {
+  uid: string;
   title: string;
   subtitle: string;
   group?: string;
