@@ -1,4 +1,4 @@
-import { adoptUids, applyOnlineChanges, syncState } from './main.js';
+import { adoptUids, applyOnlineChanges, onlineLink, syncState } from './main.js';
 import type { CollectionChanges } from './sharing-types.js';
 import type { OnlineLink } from './storage.js';
 import { chapterSig, metaSig, orderSig, planMerge, type SyncBase } from './sync-sig.js';
@@ -16,6 +16,16 @@ class Session {
   private timer = 0;
 
   constructor(readonly localId: string, private link: OnlineLink, private request: Request, private report: (status: SyncStatus, detail?: string) => void) {}
+
+  get onlineId(): string { return this.link.id; }
+
+  async start(): Promise<void> {
+    this.report('syncing');
+    await this.serial(() => this.link.base ? this.catchUp() : this.reconcile());
+    if (this.stopped) return;
+    this.schedule(0);
+    void this.listen();
+  }
 
   stop(): void {
     this.stopped = true;
@@ -111,4 +121,56 @@ class Session {
     await this.apply(changes, sent);
     this.report('synced');
   }
+
+  private async listen(): Promise<void> {
+    let failures = 0;
+    while (!this.stopped) {
+      try {
+        const changes = await this.request<CollectionChanges>(`${this.link.id}/changes?since=${this.link.revision}&wait=1`);
+        failures = 0;
+        if (this.stopped) return;
+        if (changes.order && changes.revision > this.link.revision) {
+          await this.serial(async () => {
+            if (changes.revision > this.link.revision) await this.apply(changes, this.link.base!);
+          });
+          this.report('synced');
+        }
+      } catch (error) {
+        if (this.stopped) return;
+        if ([401, 403, 404].includes(statusOf(error))) { this.failed(error); return; }
+        this.report('offline');
+        await wait(Math.min(30000, 2000 * ++failures));
+      }
+    }
+  }
+}
+
+export function createLiveSync(request: Request, signedIn: () => boolean, report: (status: SyncStatus | null, detail?: string) => void) {
+  let session: Session | null = null;
+
+  async function attach(localId: string): Promise<void> {
+    if (session?.localId === localId && !session.stopped) return;
+    session?.stop();
+    session = null;
+    report(null);
+    const link = await onlineLink(localId).catch(() => undefined);
+    if (!link || !signedIn()) return;
+    const next = new Session(localId, link, request, (status, detail) => { if (session === next) report(status, detail); });
+    session = next;
+    await next.start();
+  }
+
+  document.addEventListener('prepcove:collection-opened', (event) => void attach((event as CustomEvent<{ id: string }>).detail.id));
+  document.addEventListener('prepcove:saved', (event) => {
+    const id = (event as CustomEvent<{ id: string }>).detail?.id;
+    if (session && !session.stopped && session.localId === id) session.schedule();
+  });
+  window.addEventListener('online', () => session?.schedule(0));
+
+  return {
+    attach,
+    refresh(localId: string) { session?.stop(); session = null; void attach(localId); },
+    stop() { session?.stop(); session = null; report(null); },
+    onlineId: () => session && !session.stopped ? session.onlineId : null,
+  };
 }

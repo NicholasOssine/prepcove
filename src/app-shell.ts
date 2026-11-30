@@ -5,6 +5,7 @@ import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
 import { avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
+import { createLiveSync, type SyncStatus } from './live-sync.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
@@ -75,7 +76,20 @@ const sharing = createSharing(API_URL, openWorkspace, (resume) => {
   signInFor(resume);
   return false;
 });
-document.addEventListener('prepcove:online-linked', (event) => {});
+let openCollection = '';
+let syncStatus: SyncStatus | null = null;
+const SYNC_TEXT: Record<SyncStatus, string> = {
+  synced: 'Synced', syncing: 'Syncing…', offline: 'Offline, saved on this device', stopped: 'Saved on this device',
+};
+const liveSync = createLiveSync(sharing.request, () => Boolean(account), (status, detail) => {
+  syncStatus = status;
+  workspaceSave.textContent = status ? SYNC_TEXT[status] : 'Saved on this device';
+  if (detail) window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail }));
+});
+document.addEventListener('prepcove:online-linked', (event) => {
+  const { id } = (event as CustomEvent<{ id: string }>).detail;
+  if (id === openCollection) liveSync.refresh(id);
+});
 let openDeleted = false;
 let landingSection: SettingsSection = lichessLanding ? 'account' : 'appearance';
 
@@ -994,6 +1008,8 @@ function updateAccountUI(): void {
   chip.classList.toggle('has-photo', Boolean(account?.avatar));
   chip.setAttribute('aria-label', 'Your profile');
   chip.title = 'Your profile';
+  if (account && openCollection) void liveSync.attach(openCollection);
+  else if (!account) liveSync.stop();
 }
 
 const PIECE_SETS = [
@@ -1335,9 +1351,10 @@ document.addEventListener('prepcove:collection', (event) => {
 document.addEventListener('prepcove:collection-created', (event) => {
   navigate('workspace', (event as CustomEvent<{ id: string }>).detail.id);
 });
-document.addEventListener('prepcove:saving', () => { globalSave.textContent = 'Saving…'; });
+document.addEventListener('prepcove:saving', () => { globalSave.textContent = 'Saving…'; if (!liveSync.onlineId()) workspaceSave.textContent = 'Saving…'; });
 document.addEventListener('prepcove:saved', (event) => {
   globalSave.textContent = 'Saved on this device';
+  workspaceSave.textContent = liveSync.onlineId() && syncStatus ? SYNC_TEXT[syncStatus] : 'Saved on this device';
 });
 document.addEventListener('prepcove:save-error', () => { globalSave.textContent = workspaceSave.textContent = 'Could not save'; });
 
