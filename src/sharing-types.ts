@@ -46,6 +46,7 @@ export interface SharedCollection {
   canComment: boolean;
   canEdit: boolean;
   saved: boolean;
+  localId?: string;
 }
 
 export interface SharedPosition {

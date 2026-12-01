@@ -5,6 +5,7 @@ import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
 import { avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
+import { editableCopy } from './account-sync.js';
 import { createLiveSync, type SyncStatus } from './live-sync.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
@@ -86,6 +87,9 @@ const liveSync = createLiveSync(sharing.request, () => Boolean(account), (status
   workspaceSave.textContent = status ? SYNC_TEXT[status] : 'Saved on this device';
   if (detail) window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail }));
 });
+for (const name of ['prepcove:ready', 'prepcove:collection-opened']) {
+  document.addEventListener(name, (event) => { openCollection = (event as CustomEvent<{ id: string }>).detail.id; });
+}
 document.addEventListener('prepcove:online-linked', (event) => {
   const { id } = (event as CustomEvent<{ id: string }>).detail;
   if (id === openCollection) liveSync.refresh(id);
@@ -414,7 +418,9 @@ async function renderShared(id: string, run: number): Promise<void> {
     const shared = await sharing.request<SharedCollection>(id);
     if (run !== sharingRequest) return;
     if (shared.canEdit) {
+      const local = await editableCopy(shared);
       if (run !== sharingRequest) return;
+      navigate('workspace', local, true);
       return;
     }
     const entry = Number(anchor.get('entry'));

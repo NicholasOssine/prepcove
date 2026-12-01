@@ -1,6 +1,6 @@
 import { download, safeName } from './export.js';
 import { commonOpening, currentSharedPosition, goToSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
-import { storeWorkspace, type StoredWorkspace } from './storage.js';
+import { listWorkspaces, storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
 import { coveCover, defaultCover } from './cover.js';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
@@ -499,6 +499,21 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     } catch (error) { status.textContent = errorText(error); }
   }
 
+  async function editLocally(shared: SharedCollection): Promise<void> {
+    const { collection, snapshot } = shared;
+    const workspaces = await listWorkspaces();
+    const mine = workspaces.find((workspace) => (shared.localId && workspace.id === shared.localId) || workspace.online?.id === collection.id);
+    shareDialog.close();
+    if (mine) {
+      if (mine.online?.id !== collection.id) await storeWorkspace({ ...mine, online: { id: collection.id, revision: 0 } });
+      openLocal(mine.id);
+      return;
+    }
+    const id = crypto.randomUUID();
+    await storeWorkspace(snapshotWorkspace(snapshot, collection, id));
+    openLocal(id);
+  }
+
   function tools(shared: SharedCollection): void {
     const { collection } = shared;
     dialogHeading(shareDialog, 'share-title', collection.title);
@@ -512,6 +527,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       byline.append('By ', author, `, updated ${new Date(collection.updatedAt).toLocaleDateString()}`);
     } else byline.textContent = `By ${collection.author}, updated ${new Date(collection.updatedAt).toLocaleDateString()}`;
     const actions = el('div', '', 'sharing-actions');
+    if (shared.canEdit) actions.append(button(shared.owner ? 'Edit in My Cove' : 'Edit', () => void editLocally(shared), 'primary'));
     if (!shared.canEdit && collection.allowCopy) actions.append(button('Save as my own collection', async () => {
       try { shareDialog.close(); await saveCopy(shared, currentSharedPosition().entry); }
       catch (error) { status.textContent = errorText(error); }
