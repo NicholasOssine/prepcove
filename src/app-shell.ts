@@ -1,6 +1,8 @@
 import './shell.css';
 
-import { displaySharedSnapshot, flushLocalWorkspace, onlineLink, stopTraining } from './main.js';
+import {
+  currentSharedPosition, displaySharedSnapshot, flushLocalWorkspace, onlineLink, stopTraining,
+} from './main.js';
 import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
@@ -14,7 +16,9 @@ import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { renderProfilePage, renderProfileSettings, type ProfileContext } from './profile.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
-import type { CollectionSummary, CollectionVisibility, Person, SharedCollection } from './sharing-types.js';
+import type {
+  CollectionChanges, CollectionSummary, CollectionVisibility, Person, SharedCollection,
+} from './sharing-types.js';
 
 import {
   emptyTrash,
@@ -441,6 +445,7 @@ async function renderShared(id: string, run: number): Promise<void> {
     document.body.classList.remove('product-page');
     document.title = `${shared.collection.title} - PrepCove`;
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    void followEdits(shared, run);
   } catch (error) {
     if (run !== sharingRequest) return;
     status.textContent = sharing.errorText(error);
@@ -450,6 +455,36 @@ async function renderShared(id: string, run: number): Promise<void> {
         history.replaceState({}, '', returnUrl);
         void renderRoute();
       })));
+    }
+  }
+}
+
+async function followEdits(shared: SharedCollection, run: number): Promise<void> {
+  const here = () => run === sharingRequest;
+  let revision = shared.collection.revision, failures = 0;
+  while (here()) {
+    try {
+      const asked = Date.now();
+      const news = await sharing.request<CollectionChanges>(`${shared.collection.id}/changes?since=${revision}&wait=1`);
+      failures = 0;
+      if (!here()) return;
+      if (!(typeof news.revision === 'number' && news.revision > revision)) {
+        if (Date.now() - asked < 1000) await new Promise((resolve) => setTimeout(resolve, 5000));
+        continue;
+      }
+      const fresh = await sharing.request<SharedCollection>(shared.collection.id);
+      if (!here()) return;
+      const at = currentSharedPosition();
+      const uid = shared.snapshot.chapters[at.entry]?.uid;
+      const entry = Math.max(0, fresh.snapshot.chapters.findIndex((chapter) => chapter.uid === uid));
+      Object.assign(shared, fresh);
+      revision = fresh.collection.revision;
+      await displaySharedSnapshot(fresh.snapshot, { entry, path: at.path });
+      collectionName.textContent = fresh.collection.title;
+    } catch (error) {
+      if (!here()) return;
+      if ((error as { status?: number }).status === 404) { void renderRoute(); return; }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(30000, 2000 * ++failures)));
     }
   }
 }
