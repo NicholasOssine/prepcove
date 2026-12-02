@@ -15,6 +15,20 @@ const trim = (value, max) => typeof value === 'string' ? value.trim().slice(0, m
 
 const sideOf = (value) => value === 'white' || value === 'black' ? { side: value } : {};
 
+function liveState(body) {
+  const square = (value) => typeof value === 'string' && /^[a-h][1-8]$/.test(value);
+  if (!Number.isInteger(body?.entry) || body.entry < 0 || body.entry >= 10000 ||
+      !Array.isArray(body.moves) || body.moves.length > 800 ||
+      body.moves.some((move) => typeof move !== 'string' || !/^(?:0000|[a-h][1-8][a-h][1-8][qrbn]?)$/.test(move)) ||
+      !Array.isArray(body.shapes) || body.shapes.length > 80 ||
+      body.shapes.some((shape) => !square(shape?.orig) || (shape.dest !== undefined && !square(shape.dest)) ||
+        typeof shape.brush !== 'string' || !/^[a-zA-Z]{1,16}$/.test(shape.brush))) fail(400, 'Invalid position.');
+  return {
+    entry: body.entry, moves: body.moves,
+    shapes: body.shapes.map(({ orig, dest, brush }) => ({ orig, dest, brush })),
+  };
+}
+
 const uidPattern = /^[a-zA-Z0-9-]{8,64}$/;
 const newUid = () => randomBytes(12).toString('base64url').replace(/_/g, '-');
 
@@ -133,6 +147,14 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
   void refreshIndex();
   const OPENING_NEEDED = 'Name the opening, so people can find it in Discover.';
 
+  const rooms = new Map();
+  const wake = (id) => { for (const go of [...(rooms.get(id)?.waiters ?? [])]) go(); };
+  function room(id) {
+    let found = rooms.get(id);
+    if (!found) rooms.set(id, found = { seq: 0, state: null, by: '', waiters: new Set() });
+    return found;
+  }
+  function closeRoom(id) { wake(id); rooms.delete(id); }
   const watchers = new Map();
   const changed = (id) => { for (const go of [...(watchers.get(id) ?? [])]) go(); };
   const payloadOf = (id) => {
@@ -356,14 +378,14 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
         const total = db.prepare('SELECT count(*) AS total FROM collection_members WHERE collection_id=?').get(id).total;
         if (total >= MAX_COLLABORATORS) fail(429, `A collection can have up to ${MAX_COLLABORATORS} collaborators.`);
         db.prepare('INSERT OR IGNORE INTO collection_members VALUES (?,?)').run(id, user.id);
-        changed(id);
+        wake(id); changed(id);
       }
       return { ok: true };
     }
     if (method === 'POST' && action === 'leave') {
       requireUser(user);
       db.prepare('DELETE FROM collection_members WHERE collection_id=? AND user_id=?').run(id, user.id);
-      changed(id);
+      wake(id); changed(id);
       return { ok: true };
     }
     if (method === 'POST' && action === 'update') {
@@ -452,7 +474,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (visibility === 'public' && !trim(opening, 120)) fail(400, OPENING_NEEDED);
       db.prepare('UPDATE shared_collections SET visibility=?,allow_copy=?,live=?,opening=? WHERE id=?')
         .run(visibility, Number(allowCopy), Number(live), trim(opening, 120), id);
-      changed(id);
+      wake(id); changed(id);
       return { collection: summary(get.get(id)) };
     }
     if (method === 'POST' && action === 'revoke') {
@@ -460,13 +482,13 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const { memberId } = actionBody ?? {};
       if (typeof memberId !== 'string') fail(400, 'Select an invitee.');
       db.prepare('DELETE FROM collection_members WHERE collection_id=? AND user_id=?').run(id, memberId);
-      changed(id);
+      wake(id); changed(id);
       return { ok: true };
     }
     if (method === 'POST' && action === 'unshare') {
       requireOwner(row, user);
       db.prepare('DELETE FROM shared_collections WHERE id=? AND owner=?').run(id, user.id);
-      changed(id);
+      closeRoom(id); changed(id);
       return { ok: true };
     }
 
@@ -484,6 +506,40 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (saved) db.prepare('INSERT OR IGNORE INTO collection_saves VALUES(?,?)').run(id, user.id);
       else db.prepare('DELETE FROM collection_saves WHERE collection_id=? AND user_id=?').run(id, user.id);
       return { saved };
+    }
+    if (action === 'live') {
+      if (!row.live) return { live: false };
+      if (method === 'POST') {
+        if (!canComment) fail(403, 'Only the owner and collaborators can move the board.');
+        const state = liveState(actionBody);
+        if (state.entry >= row.entries) fail(400, 'Invalid position.');
+        const here = room(id);
+        here.seq += 1;
+        here.state = state;
+        here.by = trim(actionBody.by, 64);
+        wake(id);
+        return { seq: here.seq };
+      }
+      if (method === 'GET') {
+        const since = Number(url.searchParams.get('since') ?? '0');
+        const here = room(id);
+        if (here.seq === since) {
+          if (here.waiters.size >= 500) fail(503, 'Too many people are following this collection.');
+          await new Promise((resolve) => {
+            const go = () => { clearTimeout(timer); here.waiters.delete(go); resolve(); };
+            const timer = setTimeout(go, liveWait);
+            timer.unref?.();
+            here.waiters.add(go);
+          });
+          const now = get.get(id);
+          const open = now && (now.visibility === 'public' || now.visibility === 'unlisted' || (user && (now.owner === user.id ||
+            member.get(id, user.id))));
+          if (!open) fail(404, 'Collection not available.');
+          if (!now.live) return { live: false };
+        }
+        if (!here.waiters.size && !here.state) rooms.delete(id);
+        return { live: true, revision: row.revision, seq: here.seq, state: here.state, by: here.by };
+      }
     }
     if (action === 'feedback') {
       if (!canComment) fail(403, 'Only the owner and collaborators can access feedback.');
