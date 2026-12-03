@@ -99,5 +99,10 @@ export function createAccountSync(request: Request, isOpen: (id: string) => bool
   return {
     run,
     soon() { window.clearTimeout(timer); timer = window.setTimeout(() => void run(), 3000); },
+    async forget(workspace: { online?: { id: string; owner?: boolean } }): Promise<void> {
+      const link = workspace.online;
+      if (!link) return;
+      try { await request(link.id + (link.owner === false ? '/leave' : '/unshare'), {}); } catch {}
+    },
   };
 }

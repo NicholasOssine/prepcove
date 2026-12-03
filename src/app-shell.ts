@@ -872,6 +872,7 @@ async function renderLibrary(): Promise<void> {
     row.querySelector('[data-restore]')!.addEventListener('click', async () => { await restoreDeletedWorkspace(item.id); await renderLibrary(); });
     row.querySelector('[data-remove]')!.addEventListener('click', async () => {
       if (!confirm(`Permanently delete “${item.name || 'Untitled collection'}”? This cannot be undone.`)) return;
+      if (account) await accountSync.forget(item);
       await permanentlyRemoveWorkspace(item.id); await renderLibrary();
     });
     return row;
@@ -1434,6 +1435,7 @@ $('deleted-toggle').addEventListener('click', () => {
 $('empty-trash').addEventListener('click', async () => {
   const count = deletedGrid.children.length;
   if (!confirm(`Delete ${count === 1 ? 'the collection' : `all ${count} collections`} in Trash for good? This cannot be undone.`)) return;
+  if (account) for (const item of await listDeletedWorkspaces()) await accountSync.forget(item);
   await emptyTrash();
   openDeleted = false;
   $('deleted-toggle').setAttribute('aria-expanded', 'false');
