@@ -5,7 +5,7 @@ import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
 import { avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
-import { editableCopy } from './account-sync.js';
+import { createAccountSync, editableCopy } from './account-sync.js';
 import { createLiveSync, type SyncStatus } from './live-sync.js';
 import { coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
@@ -82,6 +82,13 @@ let syncStatus: SyncStatus | null = null;
 const SYNC_TEXT: Record<SyncStatus, string> = {
   synced: 'Synced', syncing: 'Syncing…', offline: 'Offline, saved on this device', stopped: 'Saved on this device',
 };
+const accountSync = createAccountSync(sharing.request, (id) => route === 'workspace' && openCollection === id, () => {
+  if (route === 'library') void renderLibrary();
+}, () => {
+  window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: 'This collection was deleted on another device. It is in Trash here.' }));
+  navigate('library');
+});
+document.addEventListener('prepcove:account-check', () => { if (account) void accountSync.run(); });
 const liveSync = createLiveSync(sharing.request, () => Boolean(account), (status, detail) => {
   syncStatus = status;
   workspaceSave.textContent = status ? SYNC_TEXT[status] : 'Saved on this device';
@@ -815,6 +822,7 @@ let libraryRun = 0;
 async function renderLibrary(): Promise<void> {
   const run = ++libraryRun;
   void renderOnlineLibrary();
+  if (account) void accountSync.run();
   let workspaces = await listWorkspaces();
   const latest = workspaces.filter((item) => item.chapters.length && item.openedAt)
     .sort((a, b) => b.openedAt! - a.openedAt!)[0];
@@ -1086,7 +1094,7 @@ let accountKnown = false;
 async function showOwnCollections(): Promise<void> {
   if (!accountKnown) return;
   const profile = account ? account.id || account.email : '';
-  if (await useProfile(profile) !== 'switched') { return; }
+  if (await useProfile(profile) !== 'switched') { if (account) void accountSync.run(); return; }
   if (route === 'workspace' || route === 'library') location.assign('/library');
   else location.reload();
 }
@@ -1449,6 +1457,7 @@ document.addEventListener('prepcove:saving', () => { globalSave.textContent = 'S
 document.addEventListener('prepcove:saved', (event) => {
   globalSave.textContent = 'Saved on this device';
   workspaceSave.textContent = liveSync.onlineId() && syncStatus ? SYNC_TEXT[syncStatus] : 'Saved on this device';
+  if (account && !liveSync.onlineId()) accountSync.soon();
 });
 document.addEventListener('prepcove:save-error', () => { globalSave.textContent = workspaceSave.textContent = 'Could not save'; });
 

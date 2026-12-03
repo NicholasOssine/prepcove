@@ -35,6 +35,7 @@ export interface StoredWorkspace {
 export interface OnlineLink {
   id: string;
   revision: number;
+  owner?: boolean;
   base?: { chapters: Record<string, string>; order: string; meta: string };
 }
 

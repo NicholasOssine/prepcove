@@ -308,7 +308,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
   }
 
   async function linkTo(localId: string, collection: CollectionSummary): Promise<void> {
-    await setOnlineLink(localId, { id: collection.id, revision: collection.revision });
+    await setOnlineLink(localId, { id: collection.id, revision: collection.revision, owner: true });
     document.dispatchEvent(new CustomEvent('prepcove:online-linked', { detail: { id: localId } }));
   }
 
@@ -506,7 +506,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     const mine = workspaces.find((workspace) => (shared.localId && workspace.id === shared.localId) || workspace.online?.id === collection.id);
     shareDialog.close();
     if (mine) {
-      if (mine.online?.id !== collection.id) await storeWorkspace({ ...mine, online: { id: collection.id, revision: 0 } });
+      if (mine.online?.id !== collection.id) await storeWorkspace({ ...mine, online: { id: collection.id, revision: 0, owner: shared.owner } });
       openLocal(mine.id);
       return;
     }

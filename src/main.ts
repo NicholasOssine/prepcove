@@ -3586,6 +3586,42 @@ export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
   return snapshot;
 }
 
+export async function storedSnapshot(id: string): Promise<CollectionSnapshot | null> {
+  if (id === collectionId && !sharedReadOnly) return sharingSnapshot(id);
+  const saved = await loadWorkspace(id);
+  if (!saved) return null;
+  const sources = new Map<string, { source: Uint8Array; games: ReturnType<typeof scanGames> } | null>();
+  const seen = new Set<string>();
+  let changed = false;
+  let bytes = 0;
+  const entries: CollectionSnapshot['chapters'] = [];
+  for (const stored of saved.chapters) {
+    if (!stored.uid || seen.has(stored.uid)) { stored.uid = newUid(); changed = true; }
+    seen.add(stored.uid);
+    let pgn = stored.pgn ?? '';
+    if (!pgn && stored.sourceId && stored.entryIndex !== undefined) {
+      if (!sources.has(stored.sourceId)) {
+        const buffer = await getSource(stored.sourceId);
+        const source = buffer ? new Uint8Array(buffer) : null;
+        sources.set(stored.sourceId, source ? { source, games: scanGames(source) } : null);
+      }
+      const cached = sources.get(stored.sourceId);
+      const entry = cached?.games[stored.entryIndex];
+      if (cached && entry) pgn = decoder.decode(cached.source.subarray(entry.start, entry.end));
+    }
+    if (!pgn.trim()) continue;
+    bytes += pgn.length;
+    if (bytes > 24 * 1024 * 1024) throw new Error('This collection is over the 24 MiB limit for online copies. Split it into smaller collections.');
+    entries.push({ uid: stored.uid, title: stored.title, subtitle: stored.subtitle, group: stored.group, pgn, ...(stored.side ? { side: stored.side } : {}) });
+  }
+  if (changed) await storeWorkspace(saved, true);
+  const side = saved.side ?? (entries.filter((entry) => entry.side === 'black').length * 2 > entries.length ? 'black' : 'white');
+  return {
+    name: saved.name || 'My collection', groups: saved.groups ?? [], coverColour: saved.coverColour, side,
+    chapters: entries.map((entry) => entry.side === side ? { ...entry, side: undefined } : entry),
+  };
+}
+
 function ensureUids(): void {
   const seen = new Set<string>();
   for (const chapter of chapters) {
