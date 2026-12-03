@@ -88,3 +88,90 @@ test('sharing preserves access, attribution, revision and feedback boundaries', 
     db.close();
   }
 });
+
+test('live editing merges entries by id and tells everyone watching', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE users(id TEXT PRIMARY KEY, name TEXT, email TEXT);
+    INSERT INTO users VALUES ('coach','Coach','c@example.test'), ('student','Student','s@example.test'), ('other','Other','x@example.test');
+  `);
+  migrateUsers(db);
+  try {
+    const route = createSharingRoutes(db, { liveWait: 200 });
+    const coach = { id: 'coach' }, student = { id: 'student' }, other = { id: 'other' };
+    const get = (path, user) => route('GET', new URL('/api/collections/' + path, 'http://localhost'), user);
+    const post = (path, user, body) => route('POST', new URL('/api/collections/' + path, 'http://localhost'), user, async () => body);
+    const entry = (uid, moves) => ({ uid, title: uid, subtitle: '', group: '', pgn: `[Event "${uid}"]\n\n${moves} *` });
+    const snapshot = { name: 'Najdorf', chapters: [entry('aaaaaaaa', '1. e4'), entry('bbbbbbbb', '1. d4'), entry('cccccccc', '1. c4')] };
+    const { collection: { id } } = await post('publish', coach, { localId: 'l', visibility: 'private', side: 'black', snapshot });
+    await post(id + '/add-member', coach, { who: 's@example.test' });
+    const order = ['aaaaaaaa', 'bbbbbbbb', 'cccccccc'];
+
+    await assert.rejects(post(id + '/patch', other, { since: 1, order, upsert: [] }), { status: 404 });
+    await assert.rejects(post(id + '/patch', student, { since: 1, order: ['<x>'], upsert: [] }), { status: 400 });
+    assert.equal((await post(id + '/patch', student, { since: 1, order, upsert: [] })).revision, 1);
+
+    const waiting = get(id + '/changes?since=1&wait=1', coach);
+    const sent = await post(id + '/patch', student, { since: 1, order, upsert: [entry('bbbbbbbb', '1. d4 d5')] });
+    assert.equal(sent.revision, 2);
+    const heard = await waiting;
+    assert.equal(heard.revision, 2);
+    assert.deepEqual(heard.chapters.map((chapter) => chapter.uid), ['bbbbbbbb']);
+    assert.equal(heard.editor, 'Student');
+    assert.deepEqual((await get(id + '/changes?since=2&wait=1', coach)).revision, 2, 'times out with nothing new');
+
+    const both = await post(id + '/patch', coach, {
+      since: 1, order: ['aaaaaaaa', 'dddddddd', 'bbbbbbbb', 'cccccccc'], upsert: [entry('aaaaaaaa', '1. e4 c5'), entry('dddddddd', '1. Nf3')],
+    });
+    assert.equal(both.revision, 3);
+    assert.deepEqual(both.order, ['aaaaaaaa', 'dddddddd', 'bbbbbbbb', 'cccccccc']);
+    const all = (await get(id, coach)).snapshot.chapters;
+    assert.match(all.find((chapter) => chapter.uid === 'bbbbbbbb').pgn, /d5/);
+    assert.match(all.find((chapter) => chapter.uid === 'aaaaaaaa').pgn, /c5/);
+
+    const clash = await post(id + '/patch', coach, { since: 1, order: both.order, upsert: [entry('bbbbbbbb', '1. d4 Nf6')] });
+    assert.deepEqual(clash.rejected, ['bbbbbbbb']);
+    assert.equal(clash.revision, 3);
+    assert.match(clash.chapters.find((chapter) => chapter.uid === 'bbbbbbbb').pgn, /d5/);
+
+    const removal = await post(id + '/patch', coach, { since: 1, order: ['aaaaaaaa', 'dddddddd', 'cccccccc'], upsert: [] });
+    assert.ok(removal.order.includes('bbbbbbbb'));
+    const gone = await post(id + '/patch', student, { since: 3, order: ['aaaaaaaa', 'dddddddd', 'bbbbbbbb'], upsert: [] });
+    assert.deepEqual(gone.order, ['aaaaaaaa', 'dddddddd', 'bbbbbbbb']);
+    assert.deepEqual((await post(id + '/patch', student, { since: 4, order: [], upsert: [] })).order, []);
+    await post(id + '/patch', student, { since: 5, order: gone.order, upsert: ['aaaaaaaa', 'dddddddd', 'bbbbbbbb'].map((uid) => entry(uid, '1. e4')) });
+
+    const renamed = await post(id + '/patch', student, { since: 6, order: gone.order, upsert: [], meta: { name: 'Our Najdorf' } });
+    assert.equal(renamed.meta.name, 'Our Najdorf');
+    assert.deepEqual(renamed.chapters, []);
+    assert.equal((await get(id, coach)).collection.title, 'Our Najdorf');
+    await assert.rejects(get(id + '/changes?since=0', other), { status: 404 });
+    await post(id + '/settings', coach, { visibility: 'unlisted' });
+    assert.equal((await get(id + '/changes?since=0', other)).chapters.length, 3);
+    await assert.rejects(post(id + '/patch', other, { since: 7, order: gone.order, upsert: [] }), { status: 403 });
+
+    await assert.rejects(post(id + '/invite-link', student, {}), { status: 403 });
+    const { invite } = await post(id + '/invite-link', coach, {});
+    assert.equal((await post(id + '/invite-link', coach, {})).invite, invite);
+    await assert.rejects(post(id + '/join', other, { invite: 'x'.repeat(invite.length) }), { status: 404 });
+    await assert.rejects(post(id + '/join', undefined, { invite }), { status: 401 });
+    await post(id + '/join', other, { invite });
+    assert.equal((await get(id, other)).canEdit, true);
+    const { invite: fresh } = await post(id + '/invite-link', coach, { reset: true });
+    assert.notEqual(fresh, invite);
+    await post(id + '/revoke', coach, { memberId: 'other' });
+    await assert.rejects(post(id + '/join', other, { invite }), { status: 404 });
+
+    await post(id + '/cover', student, { coverColour: 4 });
+    assert.equal((await get(id, coach)).collection.coverColour, 4);
+    await assert.rejects(post(id + '/cover', coach, { coverColour: 9 }), { status: 400 });
+    await assert.rejects(post(id + '/cover', other, { coverColour: 1 }), { status: 403 });
+
+    const { collection: blank } = await post('publish', coach, { localId: 'empty', visibility: 'private', side: 'white', snapshot: { name: 'Empty', chapters: [] } });
+    assert.equal(blank.entries, 0);
+    await assert.rejects(post(blank.id + '/settings', coach, { visibility: 'public' }), { status: 400 });
+    await post(blank.id + '/settings', coach, { visibility: 'public', opening: 'London System' });
+    assert.ok(!(await get('discover')).collections.some((collection) => collection.id === blank.id));
+  } finally { db.close(); }
+});
