@@ -89,6 +89,55 @@ test('sharing preserves access, attribution, revision and feedback boundaries', 
   }
 });
 
+test('live position reaches followers, and only collaborators may move the board', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE users(id TEXT PRIMARY KEY, name TEXT, email TEXT);
+    INSERT INTO users VALUES ('owner','Owner','o@example.test'), ('guest','Guest','g@example.test');
+  `);
+  migrateUsers(db);
+  try {
+    const route = createSharingRoutes(db, { liveWait: 40 });
+    const owner = { id: 'owner' }, guest = { id: 'guest' };
+    const get = (path, user) => route('GET', new URL('/api/collections/' + path, 'http://localhost'), user);
+    const post = (path, user, body) => route('POST', new URL('/api/collections/' + path, 'http://localhost'), user, async () => body);
+    const snapshot = { name: 'Live', side: 'black', chapters: [{ title: 'One', side: 'white', pgn: '[Event "One"]\n\n1. e4 *' }, { title: 'Two', side: 'up', pgn: '[Event "Two"]\n\n1. d4 *' }] };
+    const base = { localId: 'local', visibility: 'unlisted', side: 'both', snapshot };
+    const { collection: { id } } = await post('publish', owner, base);
+    const stored = (await get(id)).snapshot;
+    assert.equal(stored.side, 'black');
+    assert.deepEqual(stored.chapters.map((chapter) => chapter.side), ['white', undefined]);
+
+    const state = { revision: 1, entry: 1, moves: ['d2d4', 'd7d5'], shapes: [{ orig: 'c2', dest: 'c4', brush: 'green' }], by: 'tab-a' };
+    assert.deepEqual(await get(id + '/live?since=0'), { live: false });
+    const { collection } = await post(id + '/settings', owner, { live: true });
+    assert.equal(collection.live, true);
+    assert.equal(collection.visibility, 'unlisted');
+
+    assert.equal((await get(id + '/live?since=-1')).seq, 0);
+    const following = get(id + '/live?since=0');
+    await post(id + '/live', owner, state);
+    const seen = await following;
+    assert.deepEqual(seen.state.moves, ['d2d4', 'd7d5']);
+    assert.equal(seen.by, 'tab-a');
+    assert.equal((await get(id + '/live?since=0')).seq, 1);
+    assert.equal((await get(id + '/live?since=1')).seq, 1);
+
+    await assert.rejects(post(id + '/live', guest, state), { status: 403 });
+    await assert.rejects(post(id + '/live', undefined, state), { status: 403 });
+    await assert.rejects(post(id + '/live', owner, { ...state, moves: ['<script>'] }), { status: 400 });
+    await assert.rejects(post(id + '/live', owner, { ...state, entry: 2 }), { status: 400 });
+
+    const cut = get(id + '/live?since=1');
+    await post(id + '/settings', owner, { visibility: 'private' });
+    await assert.rejects(cut, { status: 404 });
+    await post(id + '/settings', owner, { visibility: 'unlisted' });
+    await post('publish', owner, { ...base, live: true, revision: 1 });
+    assert.deepEqual((await get(id + '/live?since=0')).state.moves, ['d2d4', 'd7d5']);
+  } finally { db.close(); }
+});
+
 test('live editing merges entries by id and tells everyone watching', async () => {
   const db = new DatabaseSync(':memory:');
   db.exec(`
