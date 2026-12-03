@@ -35,8 +35,6 @@ import {
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-import { createSample } from './sample.js';
-
 import { showHomePreview } from './home-preview.js';
 
 const views = {
@@ -1494,7 +1492,6 @@ void lichessLanding?.then((landing) => {
 });
 
 updateAccountUI();
-$('hero-sample').addEventListener('click', () => void createSample().then(() => openWorkspace('prepcove-sample')));
 void renderRoute();
 
 function showPassword(shown: boolean): void {

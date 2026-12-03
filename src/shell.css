@@ -1735,10 +1735,6 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   .proof-strip, .feature-grid { grid-template-columns: 1fr; }
 }
 
-.text-action { padding: 12px 8px; color: var(--ink); font-weight: 670; }
-.text-action span { display: inline-block; margin-left: 5px; transition: transform .16s ease; }
-.text-action:hover span { transform: translateX(3px); }
-
 .hero-product {
   min-width: 0;
   border: 1px solid var(--line-2);
