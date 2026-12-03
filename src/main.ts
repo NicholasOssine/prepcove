@@ -16,7 +16,7 @@ import type { DrawShape } from 'chessground/draw';
 import { connectLichess, forgetLichess, lichessLanding, lichessToken } from './lichess.js';
 import { chessgroundDests, chessgroundMove } from 'chessops/compat';
 import { makeFen, parseFen } from 'chessops/fen';
-import { parseSquare, parseUci } from 'chessops/util';
+import { makeUci, parseSquare, parseUci } from 'chessops/util';
 import { makeSanAndPlay } from 'chessops/san';
 import { Chess } from 'chessops/chess';
 
@@ -28,7 +28,7 @@ import { chaptersFrom, makeChapter, newUid, treeOf, splitBranchesAt, type Chapte
 import { chapterSig, metaSig, type MergePlan, type SyncChapter, type SyncMeta } from './sync-sig.js';
 import { download, safeName, writeGame, mergeTrees } from './export.js';
 import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } from './engine.js';
-import type { CollectionChanges, CollectionSnapshot, SharedPosition } from './sharing-types.js';
+import type { CollectionChanges, CollectionSnapshot, LiveState, SharedPosition } from './sharing-types.js';
 import { createTrainer } from './training-view.js';
 import { moveSound, warmSounds } from './sounds.js';
 import { openingOf } from './openings.js';
@@ -351,7 +351,7 @@ const board: Api = Chessground(el.board, {
   animation: { enabled: true, duration: 130 },
   highlight: { lastMove: true, check: true },
   movable: { free: false, color: 'both', showDests: true, events: { after: onBoardMove } },
-  drawable: { enabled: true },
+  drawable: { enabled: true, onChange: () => liveChanged() },
 });
 
 function sizeBoard(): void {
@@ -3305,9 +3305,52 @@ function render(): void {
   renderForks(node, pos);
   scheduleExplorer();
   scheduleEngine();
+  liveChanged();
 }
 
 let liveDriver: (() => void) | null = null;
+let followingLive = false;
+function liveChanged(): void { if (!followingLive && !trainer.holding) liveDriver?.(); }
+
+export function driveLive(changed: (() => void) | null): void {
+  liveDriver = changed;
+  followingLive = true;
+  try { render(); } finally { followingLive = false; }
+}
+
+export function liveState(): LiveState | null {
+  if (!sharedReadOnly || !current || !nav || !tree) return null;
+  return {
+    entry: chapters.indexOf(current),
+    moves: nav.path.slice(1).map((node) => isNullMove(tree!, node) ? '0000' : makeUci(nodeMove(tree!, node))),
+    shapes: board.state.drawable.shapes.filter((shape) => shape.brush)
+      .map(({ orig, dest, brush }) => ({ orig, ...(dest ? { dest } : {}), brush: brush! })),
+  };
+}
+
+export function followLive(state: LiveState): void {
+  const chapter = chapters[state.entry];
+  if (!sharedReadOnly || !chapter || trainer.holding) return;
+  followingLive = true;
+  try {
+    if (chapter !== current) openChapter(chapter);
+    if (!nav || !tree) return;
+    nav.goTo(0);
+    let added = false;
+    for (const uci of state.moves) {
+      const known = tree.childrenOf(nav.node).find((node) =>
+        (isNullMove(tree!, node) ? '0000' : makeUci(nodeMove(tree!, node))) === uci);
+      if (known !== undefined) { nav.goTo(known); continue; }
+      const move = parseUci(uci);
+      if (!move || !('from' in move) || !nav.position.isLegal(move)) break;
+      nav.goTo(tree.addChild(nav.node, move.from, move.to, promoCode(move.promotion as 'queen' | undefined)));
+      added = true;
+    }
+    if (added) { revealedPath = new Set(nav.path); renderMoveList(nav.root); }
+    render();
+    board.setShapes(state.shapes as DrawShape[]);
+  } finally { followingLive = false; }
+}
 
 document.addEventListener('prepcove:report-diagnostics', (event) => {
   const detail = (event as CustomEvent<{ approxBytes?: number }>).detail;

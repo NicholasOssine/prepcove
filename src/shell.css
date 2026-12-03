@@ -789,6 +789,16 @@ body.product-page.chapters-open { overflow: auto; }
 .discover-filters + .discover-people:not([hidden]) { margin-top: 26px; }
 .shared-workspace :is(#workspace-collection .chev, #add-entry, #collection-menu, .drag-handle) { display: none; }
 .shared-workspace #collection-browser .chev { display: none; }
+#shared-tools, #live-toggle { flex: none; }
+#live-toggle::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+#live-toggle[aria-pressed="true"]::before { background: rgb(64 160 104); }
 .sharing-dialog-head { margin-bottom: 8px; }
 .sharing-dialog .sharing-about { margin-block: 6px 0; }
 .sharing-check input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--ink); }

@@ -19,6 +19,7 @@ type Member = Person & { id: string };
 type Feedback = { id: number; author: string; kind: string; body: string; entry: number; path: string; canRemove: boolean };
 const shareDialog = document.querySelector<HTMLDialogElement>('#share-dialog')!;
 const feedbackDialog = document.querySelector<HTMLDialogElement>('#feedback-dialog')!;
+const viewerId = crypto.randomUUID();
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The collection service is unavailable.';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string): HTMLElementTagNameMap[K] {
@@ -674,5 +675,6 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
 
   return {
     manage, request, tools, feedback, positionLink, errorText, cardActions,
+    viewerId,
   };
 }

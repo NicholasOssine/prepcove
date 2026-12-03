@@ -54,3 +54,9 @@ export interface SharedPosition {
   path: string;
   label: string;
 }
+
+export interface LiveState {
+  entry: number;
+  moves: string[];
+  shapes: { orig: string; dest?: string; brush: string }[];
+}

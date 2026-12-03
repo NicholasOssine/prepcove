@@ -1,8 +1,6 @@
 import './shell.css';
 
-import {
-  currentSharedPosition, displaySharedSnapshot, flushLocalWorkspace, onlineLink, stopTraining,
-} from './main.js';
+import { currentSharedPosition, displaySharedSnapshot, driveLive, flushLocalWorkspace, followLive, liveState, onlineLink, stopTraining } from './main.js';
 import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
@@ -16,9 +14,7 @@ import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { renderProfilePage, renderProfileSettings, type ProfileContext } from './profile.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
-import type {
-  CollectionChanges, CollectionSummary, CollectionVisibility, Person, SharedCollection,
-} from './sharing-types.js';
+import type { CollectionChanges, CollectionSummary, CollectionVisibility, LiveState, Person, SharedCollection } from './sharing-types.js';
 
 import {
   emptyTrash,
@@ -445,6 +441,7 @@ async function renderShared(id: string, run: number): Promise<void> {
     document.body.classList.remove('product-page');
     document.title = `${shared.collection.title} - PrepCove`;
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    if (shared.collection.live) void keepTogether(shared, run);
     void followEdits(shared, run);
   } catch (error) {
     if (run !== sharingRequest) return;
@@ -487,6 +484,62 @@ async function followEdits(shared: SharedCollection, run: number): Promise<void>
       await new Promise((resolve) => setTimeout(resolve, Math.min(30000, 2000 * ++failures)));
     }
   }
+}
+
+async function keepTogether(shared: SharedCollection, run: number): Promise<void> {
+  const { id, revision } = shared.collection;
+  const here = () => run === sharingRequest;
+  const toggle = $('live-toggle');
+  let following = true;
+  let latest: LiveState | null = null;
+  const paint = () => {
+    toggle.hidden = false;
+    toggle.setAttribute('aria-pressed', String(following));
+    toggle.textContent = following ? 'Together' : 'On your own';
+    toggle.title = following ? 'Everyone here sees the same position. Click to look around by yourself.' : 'Click to go back to the shared position.';
+  };
+  const lead = () => { driveLive(following && shared.canComment ? send : null); };
+  let sending = false, again = false;
+  async function send(): Promise<void> {
+    if (sending) { again = true; return; }
+    sending = true;
+    do {
+      again = false;
+      const state = liveState();
+      if (!state || !here()) break;
+      latest = state;
+      try { await sharing.request(id + '/live', { ...state, revision, by: sharing.viewerId }); } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    } while (again);
+    sending = false;
+  }
+  toggle.onclick = () => {
+    following = !following;
+    paint();
+    if (following && latest) followLive(latest);
+    lead();
+  };
+  paint();
+  let seq = -1, led = false;
+  while (here()) {
+    try {
+      const news = await sharing.request<{ live: boolean; revision: number; seq: number; state: LiveState | null; by: string }>(id + '/live?since=' + seq);
+      if (!here()) return;
+      if (!news.live) break;
+      if (news.seq !== seq && news.state && (!led || news.by !== sharing.viewerId) && !again) {
+        latest = news.state;
+        if (following) followLive(news.state);
+      }
+      seq = news.seq;
+    } catch (error) {
+      if (!here()) return;
+      if ((error as { status?: number }).status === 404) { void renderRoute(); return; }
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+    if (!led) { led = true; lead(); }
+  }
+  toggle.hidden = true;
+  driveLive(null);
 }
 
 const quickDialog = $<HTMLDialogElement>('quick-start-dialog');
