@@ -12,6 +12,7 @@ import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
+import { mountHomeDemo } from './home-demo.js';
 import { renderProfilePage, renderProfileSettings, type ProfileContext } from './profile.js';
 import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
 import type { CollectionChanges, CollectionSummary, CollectionVisibility, LiveState, Person, SharedCollection } from './sharing-types.js';
@@ -218,6 +219,7 @@ let homeReady = false;
 function renderHome(): void {
   if (homeReady) return;
   homeReady = true;
+  mountHomeDemo($('home-demo'));
   const featured = $('home-featured');
   void sharing.request<{ collections: CollectionSummary[] }>('discover?').then(({ collections }) => {
     onlineCards(featured, [...collections].sort((a, b) => b.entries - a.entries).slice(0, 3), sharing.cardActions(account?.handle));
