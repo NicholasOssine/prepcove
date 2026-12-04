@@ -35,8 +35,6 @@ import {
 } from './storage.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-import { showHomePreview } from './home-preview.js';
-
 const views = {
   home: $('home-view'), library: $('library-view'), auth: $('auth-view'),
   settings: $('settings-view'), prose: $('prose-view'), workspace: $('workspace-view'),
@@ -198,7 +196,6 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   if (next === 'home') {
     views.home.hidden = false;
     document.title = 'PrepCove';
-    showHomePreview();
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
