@@ -42,28 +42,23 @@
   <section id="home-view" class="site-view home-view">
     <div class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">A calmer home for chess preparation</p>
-        <h1>Your whole repertoire.<br>Nothing cut short.</h1>
-        <p class="hero-lede">Open, organise and analyse the PGNs that outgrow ordinary chess tools. PrepCove stays fast because your files are read on your device.</p>
+        <h1><span>Forget Chessable, Lichess studies and ChessBase.</span> <span>All your theory, one lab.</span></h1>
+        <ul class="hero-points">
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.2 3.2L15 6.8"/></svg>Drill any line or file with spaced repetition, not just courses you buy</li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.2 3.2L15 6.8"/></svg>Keep related lines together in colour-coded groups</li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.2 3.2L15 6.8"/></svg>First-of-its-kind split and merge: reshape any file in seconds</li>
+          <li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.2 3.2L15 6.8"/></svg>No limits on entries or file size. Free.</li>
+        </ul>
         <div class="hero-actions">
-          <a class="btn primary large" href="/workspace/current" data-route="workspace">Open workspace</a>
+          <button class="btn primary large" type="button" data-import>Import PGN</button>
+          <a class="btn large" href="/discover" data-route="discover">Browse free courses</a>
         </div>
-        <p class="privacy-promise"><span aria-hidden="true">●</span> Local by default. Nothing is uploaded unless you choose to sync.</p>
       </div>
     </div>
-    <div class="proof-strip" aria-label="Product highlights">
-      <div><strong>100 MB+</strong><span>Real-world libraries</span></div>
-      <div><strong>1,900+</strong><span>Entries in one collection</span></div>
-      <div><strong>On device</strong><span>Private and resilient</span></div>
-    </div>
-    <section class="home-section">
-      <p class="eyebrow">One continuous workflow</p>
-      <h2>Bring order to deep preparation.</h2>
-      <div class="feature-grid">
-        <article><span>01</span><h3>Import without trimming</h3><p>Open large files and multi-game archives directly. Entries appear before the entire file needs to be parsed.</p></article>
-        <article><span>02</span><h3>Shape your library</h3><p>Arrange entries into coloured sections, then merge, split, duplicate and rename without fighting chapter limits.</p></article>
-        <article><span>03</span><h3>Study in context</h3><p>Use an interactive board, local Stockfish, comments and the Lichess opening explorer in one focused workspace.</p></article>
-      </div>
+    <section id="home-borrow" class="home-section home-split">
+      <div class="section-copy"><p class="home-versus">Instead of buying courses</p><h2>Chessable-style courses, free.</h2><p>Open a complete repertoire from another player and start drilling it straight away, with every move, note and arrow intact.</p><a class="btn large" href="/discover" data-route="discover">Browse free courses</a></div>
+      <dl class="course-stats"><p>The largest public community course</p><div><dt>100+</dt><dd>games</dd></div><div><dt>750+</dt><dd>variations</dd></div><div><dt>15,000+</dt><dd>moves</dd></div><div><dt>60,000+</dt><dd>words of notes</dd></div></dl>
+      <div id="home-featured" class="home-featured" hidden></div>
     </section>
   </section>
 

@@ -49,6 +49,7 @@ const libraryFilter = $<HTMLInputElement>('library-filter');
 const librarySort = $<HTMLSelectElement>('library-sort');
 const SORT_KEY = 'prepcove-library-sort';
 const ORDER_KEY = 'prepcove-library-order';
+const RETURNING_DEVICE = 'prepcove-library-started';
 librarySort.value = localStorage.getItem(SORT_KEY) || 'recent';
 if (!librarySort.value) librarySort.value = 'recent';
 const collectionName = $('workspace-collection-name');
@@ -134,6 +135,10 @@ function navigate(next: Route, id?: string, replace = false): void {
 }
 
 async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promise<void> {
+  if (next === 'home' && (account || localStorage.getItem(RETURNING_DEVICE))) {
+    navigate('library', undefined, true);
+    return;
+  }
   stopTraining();
   const fromShared = route === 'shared' || document.body.classList.contains('shared-workspace');
   const request = ++sharingRequest;
@@ -192,10 +197,10 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
   } else if (next === 'profile') {
     views.profile.hidden = false;
     await renderProfile(id ?? '', request);
-  }
-  if (next === 'home') {
+  } else {
     views.home.hidden = false;
     document.title = 'PrepCove';
+    renderHome();
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -207,6 +212,17 @@ function openWorkspace(id = currentCollectionId): void {
 function signInFor(action: () => void, signup = false): void {
   afterAuth = action;
   navigate(signup ? 'signup' : 'login');
+}
+
+let homeReady = false;
+function renderHome(): void {
+  if (homeReady) return;
+  homeReady = true;
+  const featured = $('home-featured');
+  void sharing.request<{ collections: CollectionSummary[] }>('discover?').then(({ collections }) => {
+    onlineCards(featured, [...collections].sort((a, b) => b.entries - a.entries).slice(0, 3), sharing.cardActions(account?.handle));
+    featured.hidden = !collections.length;
+  }).catch(() => undefined);
 }
 
 function lichessRow(): HTMLElement {
@@ -639,6 +655,7 @@ quickForm.addEventListener('submit', async (event) => {
     };
     workspace.coverColour = coverIndex(workspace);
     await storeImportedCollection(workspace, sources);
+    localStorage.setItem(RETURNING_DEVICE, '1');
     quickDialog.close();
     if (initialRoute === route) openWorkspace(workspace.id);
   } catch (error) { quickStatus.textContent = sharing.errorText(error); }
@@ -1232,6 +1249,7 @@ function mountBackupSettings(content: HTMLElement): void {
   const restore = async (blob: Blob) => {
     await flushLocalWorkspace();
     const count = await restoreArchive(blob);
+    if (count) localStorage.setItem(RETURNING_DEVICE, '1');
     status.textContent = count ? `Restored ${count} collections to My Cove.` : 'No collections were added.';
   };
   const file = document.createElement('input');
@@ -1448,10 +1466,12 @@ document.addEventListener('prepcove:collection', (event) => {
   }
 });
 document.addEventListener('prepcove:collection-created', (event) => {
+  localStorage.setItem(RETURNING_DEVICE, '1');
   navigate('workspace', (event as CustomEvent<{ id: string }>).detail.id);
 });
 document.addEventListener('prepcove:saving', () => { globalSave.textContent = 'Saving…'; if (!liveSync.onlineId()) workspaceSave.textContent = 'Saving…'; });
 document.addEventListener('prepcove:saved', (event) => {
+  if ((event as CustomEvent<{ entries?: number }>).detail?.entries) localStorage.setItem(RETURNING_DEVICE, '1');
   globalSave.textContent = 'Saved on this device';
   workspaceSave.textContent = liveSync.onlineId() && syncStatus ? SYNC_TEXT[syncStatus] : 'Saved on this device';
   if (account && !liveSync.onlineId()) accountSync.soon();
@@ -1489,7 +1509,13 @@ void lichessLanding?.then((landing) => {
 });
 
 updateAccountUI();
-void renderRoute();
+if (pathRoute().route === 'home' && !localStorage.getItem(RETURNING_DEVICE)) {
+  void listWorkspaces().then((workspaces) => {
+    if (workspaces.some((workspace) => workspace.id !== 'prepcove-sample' && (workspace.chapters.length || workspace.id !== 'current'))) {
+      localStorage.setItem(RETURNING_DEVICE, '1');
+    }
+  }).catch(() => undefined).finally(() => { if (pathRoute().route === 'home') void renderRoute(); });
+} else void renderRoute();
 
 function showPassword(shown: boolean): void {
   const reveal = document.getElementById('auth-reveal'), password = document.getElementById('auth-password') as HTMLInputElement | null;
