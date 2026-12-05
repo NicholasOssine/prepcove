@@ -931,6 +931,67 @@ async function openVisibility(id = currentCollectionId, choice?: CollectionVisib
   void sharing.manage(id, choice, account ? undefined : (chosen) => signInFor(() => void openVisibility(id, chosen)));
 }
 
+type ReshapeStep = 'source' | 'merged' | 'split';
+let reshapeTimer = 0;
+let reshapeRun = 0;
+
+function setReshapeStep(step: ReshapeStep): void {
+  const demo = $('reshape-demo');
+  demo.dataset.step = step;
+  demo.dataset.phase = step;
+  demo.querySelectorAll<HTMLElement>('[data-reshape-step]').forEach((button) => button.classList.toggle('active', button.dataset.reshapeStep === step));
+  $('reshape-result-label').textContent = step === 'split' ? 'AFTER SPLIT' : 'MERGED ENTRY';
+  $('reshape-status').textContent = step === 'source' ? 'Two focused entries' : step === 'merged' ? 'One repertoire with two continuations' : 'Two branches ready as separate entries';
+}
+
+function stopReshapeDemo(): void {
+  window.clearTimeout(reshapeTimer);
+  reshapeTimer = 0;
+  reshapeRun += 1;
+  $('reshape-demo').classList.remove('playing');
+  $('reshape-play').textContent = $('reshape-demo').dataset.step === 'split' ? 'Replay demo' : 'Play demo';
+}
+
+function toggleReshapeDemo(): void {
+  if (reshapeTimer) return stopReshapeDemo();
+  const demo = $('reshape-demo');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) { setReshapeStep('split'); $('reshape-play').textContent = 'Replay demo'; return; }
+  setReshapeStep('source');
+  demo.classList.add('playing');
+  $('reshape-play').textContent = 'Pause';
+  const run = ++reshapeRun;
+  const phases: [string, ReshapeStep, string, number][] = [
+    ['drag-grab', 'source', 'Drag one related entry onto the other', 1600],
+    ['drag-over', 'source', 'The destination clearly changes to a merge target', 2300],
+    ['merge-confirm', 'source', 'Confirm that these are the entries you meant to combine', 2600],
+    ['merge-review', 'source', 'Review the title, subtitle and group before committing', 3200],
+    ['merged', 'merged', 'The source entries become one branching repertoire', 2300],
+    ['split-target', 'merged', 'Move to the position with two immediate continuations', 2200],
+    ['split-menu', 'merged', 'Right-click the branching move and choose Split', 2500],
+    ['split-dialog', 'merged', 'Name each resulting continuation', 3300],
+    ['split', 'split', 'Two focused entries, each retaining the common path', 1900],
+  ];
+  let index = 0;
+  const advance = (): void => {
+    if (run !== reshapeRun) return;
+    const [phase, step, status, delay] = phases[index];
+    demo.dataset.phase = phase;
+    demo.dataset.step = step;
+    $('reshape-result-label').textContent = step === 'split' ? 'AFTER SPLIT' : 'MERGED ENTRY';
+    demo.querySelectorAll<HTMLElement>('[data-reshape-step]').forEach((button) => button.classList.toggle('active', button.dataset.reshapeStep === step));
+    $('reshape-status').textContent = status;
+    index += 1;
+    if (index === phases.length) {
+      reshapeTimer = window.setTimeout(() => {
+        if (run !== reshapeRun) return;
+        reshapeTimer = 0; demo.classList.remove('playing'); $('reshape-play').textContent = 'Replay demo';
+      }, delay);
+    } else reshapeTimer = window.setTimeout(advance, delay);
+  };
+  advance();
+}
+
 let providers: Promise<{ google: boolean; lichess: boolean; recovery?: boolean }> | null = null;
 
 function renderAuth(kind: 'login' | 'signup'): void {
@@ -1402,6 +1463,12 @@ if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(SUPPORT_EMAIL)) {
   contact.hidden = false;
 }
 $('global-settings').addEventListener('click', () => navigate('settings'));
+$('reshape-play').addEventListener('click', toggleReshapeDemo);
+document.querySelectorAll<HTMLButtonElement>('[data-reshape-step]').forEach((button) => button.addEventListener('click', () => {
+  stopReshapeDemo();
+  setReshapeStep(button.dataset.reshapeStep as ReshapeStep);
+  $('reshape-play').textContent = button.dataset.reshapeStep === 'split' ? 'Replay demo' : 'Play demo';
+}));
 $('library-new').addEventListener('click', () => openQuickStart());
 $('workspace-library').addEventListener('click', () => navigate('library'));
 document.addEventListener('prepcove:visibility', () => void openVisibility());
