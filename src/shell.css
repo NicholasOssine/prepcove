@@ -871,6 +871,34 @@ body.product-page.chapters-open { overflow: auto; }
 .setting-head h2 { font-size: 26px; letter-spacing: -.035em; }
 .setting-head p { margin-top: 8px; color: var(--quiet); font-size: var(--t2); line-height: 1.5; }
 .setting-sub { margin: 30px 0 12px; font-size: var(--t3); font-weight: 600; }
+.look-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.look-card {
+  padding: 6px 6px 11px;
+  display: grid;
+  gap: 9px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  text-align: left;
+}
+.look-card:hover { border-color: var(--line-3); }
+.look-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.look-card strong { padding-left: 5px; font-size: var(--t2); }
+.look-screen {
+  --bg: var(--l0);
+  --pane: var(--l1);
+  --mute: var(--l2);
+  --mark: var(--l3);
+  --sl: var(--l4);
+  --sd: var(--l5);
+  aspect-ratio: 16 / 10.5;
+  padding: 7%;
+  display: grid;
+  grid-template-columns: 1fr 2.1fr 1.3fr;
+  align-items: center;
+  gap: 5%;
+  border-radius: calc(var(--r-2) - 3px);
+  background: var(--bg);
+}
 :root[data-theme="dark"] .look-screen {
   --bg: var(--d0);
   --pane: var(--d1);
@@ -888,6 +916,22 @@ body.product-page.chapters-open { overflow: auto; }
     --sl: var(--d4);
     --sd: var(--d5);
   }
+}
+.look-pane {
+  height: 100%;
+  padding: 16% 12%;
+  display: flex;
+  flex-direction: column;
+  gap: 9%;
+  border-radius: 4px;
+  background: var(--pane);
+}
+.look-pane u { height: 4px; border-radius: 2px; background: var(--mute); opacity: .45; }
+.look-pane u.mark { width: 70%; height: 7px; background: var(--mark); opacity: 1; }
+.look-board {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: repeating-conic-gradient(var(--sd) 0 25%, var(--sl) 0 50%) 0 0 / 25% 25%;
 }
 .piece-picker {
   display: grid;
@@ -2100,3 +2144,19 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .quick-paste textarea { width: 100%; }
 .quick-paste[hidden] { display: none; }
 .quick-start-dialog .sharing-actions { justify-content: flex-end; }
+
+.look-more { margin-top: 12px; }
+.look-more[hidden] { display: none; }
+.look-more-toggle { margin-top: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; }
+.look-more-toggle:hover { color: var(--ink); }
+.look-more-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .15s;
+}
+.look-more-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
