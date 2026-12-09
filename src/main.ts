@@ -283,6 +283,18 @@ el.themeToggle.addEventListener('click', () => {
   applyTheme(THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length]);
 });
 applyTheme(theme);
+const LOOK_KEY = 'prepcove-look';
+const LOOKS = ['pebble'];
+function applyLook(next: string | null): void {
+  const look = next && LOOKS.includes(next) ? next : 'pebble';
+  if (look === 'pebble') delete document.documentElement.dataset.look;
+  else document.documentElement.dataset.look = look;
+  try {
+    if (look === 'pebble') localStorage.removeItem(LOOK_KEY);
+    else localStorage.setItem(LOOK_KEY, look);
+  } catch {}
+}
+try { applyLook(localStorage.getItem(LOOK_KEY)); } catch {}
 const PIECES_KEY = 'prepcove-pieces';
 function applyPieces(next: string | null): void {
   const set = next && ['merida', 'staunty', 'mpchess'].includes(next) ? next : null;
@@ -291,6 +303,7 @@ function applyPieces(next: string | null): void {
 }
 try { applyPieces(localStorage.getItem(PIECES_KEY)); } catch {}
 document.addEventListener('prepcove:set-pieces', (event) => applyPieces((event as CustomEvent<{ pieces?: string }>).detail?.pieces ?? null));
+document.addEventListener('prepcove:set-look', (event) => applyLook((event as CustomEvent<{ look?: string }>).detail?.look ?? null));
 document.addEventListener('prepcove:set-theme', (event) => {
   const next = (event as CustomEvent<{ theme?: Theme }>).detail?.theme;
   if (next === 'system' || next === 'light' || next === 'dark') applyTheme(next);

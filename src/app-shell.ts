@@ -1190,6 +1190,11 @@ function updateAccountUI(): void {
   else if (!account) liveSync.stop();
 }
 
+const LOOKS = [
+  ['pebble', 'Pebble', '#f4f4f4 #ffffff #696969 #000000 #ffffff #c3cfe7', '#131313 #000000 #8f8f8f #ffffff #e9eef7 #b3c1da'],
+] as const;
+const LOOKS_SHOWN = 6;
+
 const PIECE_SETS = [
   ['cburnett', 'Cburnett', 'The Lichess default.'],
   ['merida', 'Merida', 'Classic, like a printed book.'],
@@ -1208,11 +1213,23 @@ function piecePicker(): string {
     <div class="piece-list" role="radiogroup" aria-label="Pieces">${PIECE_SETS.map(([id, name]) =>
       `<button class="piece-item${saved === id ? ' selected' : ''}" data-piece-choice="${id}" role="radio" aria-checked="${saved === id}"><span class="cg-wrap piece-icon" data-pieces="${id}" aria-hidden="true"><piece class="knight white"></piece></span><strong>${name}</strong><span class="piece-radio" aria-hidden="true"></span></button>`).join('')}</div></div>`;
 }
+function lookPicker(): string {
+  const saved = document.documentElement.dataset.look ?? 'pebble';
+  const vars = (prefix: string, colours: string) => colours.split(' ').map((colour, n) => `--${prefix}${n}:${colour}`).join(';');
+  const card = ([id, name, light, dark]: typeof LOOKS[number]) =>
+    `<button class="look-card${saved === id ? ' selected' : ''}" data-look-choice="${id}" aria-pressed="${saved === id}"><span class="look-screen" style="${vars('l', light)};${vars('d', dark)}" aria-hidden="true"><span class="look-pane"><u class="mark"></u><u></u><u></u><u></u></span><i class="look-board"></i><span class="look-pane"><u></u><u></u><u></u><u class="mark"></u></span></span><strong>${name}</strong></button>`;
+  const more = LOOKS.slice(LOOKS_SHOWN);
+  const open = more.some(([id]) => id === saved);
+  return `<h3 class="setting-sub">Theme</h3><div class="look-options">${LOOKS.slice(0, LOOKS_SHOWN).map(card).join('')}</div>${more.length
+    ? `<div class="look-options look-more" id="look-more"${open ? '' : ' hidden'}>${more.map(card).join('')}</div><button class="text-btn look-more-toggle" type="button" aria-expanded="${open}" aria-controls="look-more" data-look-more>${open ? 'Fewer themes' : 'More themes'}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 7.8 4.5 4.5 4.5-4.5"/></svg></button>` : ''}`;
+}
 
 async function renderSettings(section: SettingsSection): Promise<void> {
   document.querySelectorAll('.settings-nav button').forEach((button) => button.classList.toggle('active', (button as HTMLElement).dataset.settings === section));
   const content = $('settings-content');
   if (section === 'appearance') {
+    const saved = localStorage.getItem('pgnreader-theme') ?? 'system';
+    content.innerHTML = `<div class="setting-head"><h2>Personalization</h2><p>Make the board and pages look the way you like.</p></div>${lookPicker()}${piecePicker()}<h3 class="setting-sub">Mode</h3><div class="theme-options">${['system', 'light', 'dark'].map((value) => `<button class="theme-card${saved === value ? ' selected' : ''}" data-theme-choice="${value}"><span class="theme-preview ${value}"><i></i><b></b><em></em></span><strong>${value[0].toUpperCase() + value.slice(1)}</strong><small>${value === 'system' ? 'Follow this device' : `${value[0].toUpperCase() + value.slice(1)} surfaces`}</small></button>`).join('')}</div>`;
     content.querySelectorAll<HTMLElement>('[data-theme-choice]').forEach((button) => button.addEventListener('click', () => {
       const value = button.dataset.themeChoice!;
       document.dispatchEvent(new CustomEvent('prepcove:set-theme', { detail: { theme: value } }));
