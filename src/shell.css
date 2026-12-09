@@ -1482,6 +1482,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 @media (max-width: 1000px) {
   .home-demo { justify-self: start; }
   .reshape-section { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .home-split { grid-template-columns: 1fr; gap: 44px; }
   .hero { grid-template-columns: 1fr; padding-top: 64px; gap: 50px; }
   .hero-copy { max-width: 720px; }
   .collection-grid { grid-template-columns: repeat(2,1fr); }
@@ -1490,7 +1491,10 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 
 @media (max-width: 720px) {
+  .site-chrome { height: 62px; padding: 0 16px; grid-template-columns: 1fr auto; }
+  .site-nav { display: none; }
   .site-account-actions .save-state, .site-account-actions .quiet { display: none; }
+  .site-account-actions .btn { min-height: 36px; padding: 0 13px; }
   .hero {
     width: min(100% - 32px,620px);
     min-height: 0;
@@ -1527,6 +1531,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   .account-callout { grid-template-columns: 1fr; }
   .account-callout div { margin: 0 0 8px; }
   #workspace-header { height: 52px; padding: 0 10px; gap: 9px; }
+  .brand.compact span { display: none; }
   #workspace-header .brand { padding-right: 9px; }
   #workspace-library, .workspace-library b { display: none; }
   .workspace-library strong { max-width: 48vw; }
