@@ -1406,6 +1406,9 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   align-items: center;
   gap: 80px;
 }
+.home-featured:not([hidden]) { display: grid; gap: 12px; }
+.home-close { display: grid; justify-items: start; gap: 30px; }
+.home-close h2 { margin-block: 0; }
 
 .collection-card { position: relative; }
 .collection-card.cut { opacity: .5; border-style: dashed; }
@@ -1652,11 +1655,48 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   white-space: nowrap;
 }
 .srs-mock li small.due { background: var(--accent); color: var(--on-accent); }
+.home-limits { display: grid; gap: 40px; }
+.home-stats { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
+.home-stats div { padding-top: 18px; border-top: 2px solid var(--ink); }
+.home-stats dt {
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+.home-stats dd { margin: 12px 0 0; color: var(--quiet); font-size: var(--t3); line-height: 1.55; }
+.home-close h2 { max-width: 760px; }
 @media (max-width: 980px) {
   .home-split-flip > .section-copy { order: 0; }
+  .home-stats { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
+  .home-stats { grid-template-columns: 1fr; gap: 20px; }
   .hero-points { font-size: var(--t3); }
+}
+.course-stats {
+  margin: 0;
+  padding: 26px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 20px;
+  border-radius: var(--r-3);
+  background: var(--paper-2);
+}
+.course-stats > p { grid-column: 1 / -1; margin: 0; color: var(--quiet); font-size: var(--t3); }
+.course-stats dt {
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+.course-stats dd { margin: 6px 0 0; color: var(--quiet); font-size: var(--t3); }
+#home-borrow .home-featured:not([hidden]) {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  #home-borrow .home-featured:not([hidden]) { grid-template-columns: 1fr; }
 }
 .hero-actions .btn { white-space: nowrap; }
 .group-mock { display: grid; gap: 12px; }
