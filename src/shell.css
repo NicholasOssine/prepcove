@@ -235,7 +235,10 @@ body.product-page.chapters-open { overflow: auto; }
 .split-output { display: none; gap: 8px; }
 .split-output .theory-card { min-height: 55px; }
 .reshape-source, .reshape-result, .demo-move-panel, .theory-card, .split-output { transition: opacity .45s ease, transform .75s cubic-bezier(.2,.8,.2,1), border-color .3s ease, box-shadow .3s ease; }
+.reshape-demo[data-step="source"] .reshape-result { opacity: .18; }
 .reshape-demo[data-step="source"] .demo-move-panel { opacity: .08; }
+.reshape-demo[data-step="merged"] .reshape-source, .reshape-demo[data-step="split"] .reshape-source { opacity: .45; }
+.reshape-demo[data-step="merged"] .combined { border-color: var(--accent-ink); }
 .reshape-demo[data-step="split"] .combined, .reshape-demo[data-step="split"] .demo-move-panel { display: none; }
 .reshape-demo[data-step="split"] .split-output { display: grid; }
 .demo-drag-card {
@@ -379,6 +382,31 @@ body.product-page.chapters-open { overflow: auto; }
   transform: translate(-50%,-50%) scale(1);
 }
 .reshape-demo:is([data-phase="merge-confirm"],[data-phase="merge-review"],[data-phase="split-dialog"]) .reshape-stage { filter: blur(2px); }
+.reshape-controls {
+  margin-top: 22px;
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line-2);
+}
+.reshape-controls > .btn { min-height: 34px; padding-inline: 13px; }
+.reshape-steps {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--pill);
+  background: var(--paper);
+}
+.reshape-steps button {
+  padding: 7px 12px;
+  border-radius: var(--pill);
+  color: var(--quiet);
+  font-size: var(--t2);
+}
+.reshape-steps button.active { background: var(--ink); color: var(--on-ink); }
+.reshape-controls > span { color: var(--quiet); font-size: var(--t2); text-align: right; }
 
 .site-footer {
   min-height: 96px;
@@ -1475,6 +1503,8 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   .reshape-stage { grid-template-columns: 1fr; }
   .reshape-action { grid-template-columns: auto auto auto; }
   .reshape-action b { transform: rotate(90deg); }
+  .reshape-controls { grid-template-columns: auto 1fr; }
+  .reshape-controls > span { grid-column: 1/-1; text-align: left; }
   .page-view { width: calc(100% - 32px); padding-top: 42px; }
   .page-head { align-items: start; flex-direction: column; }
   .page-actions { width: 100%; justify-content: start; }
