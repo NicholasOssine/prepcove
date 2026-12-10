@@ -1192,6 +1192,7 @@ function updateAccountUI(): void {
 
 const LOOKS = [
   ['pebble', 'Pebble', '#f4f4f4 #ffffff #696969 #000000 #ffffff #c3cfe7', '#131313 #000000 #8f8f8f #ffffff #e9eef7 #b3c1da'],
+  ['informator', 'Informator', '#f4f5f8 #ffffff #626774 #1035a6 #ffffff #c3cfe7', '#151b2d #0e1220 #8a91a4 #7c9bff #dfe5f3 #8f9fc6'],
 ] as const;
 const LOOKS_SHOWN = 6;
 
