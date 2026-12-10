@@ -1394,6 +1394,48 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --on-ink: #fbf9f5;
   --page-top: #f1ede6;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="walnut"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #1c1915;
+    --paper-2: #141210;
+    --paper-3: #28241e;
+    --sunk: #191612;
+    --ink: #f1ece3;
+    --ink-2: #cbc1b0;
+    --quiet: #9d927f;
+    --line: #2c2820;
+    --line-2: #3a342a;
+    --line-3: #5e5546;
+    --accent: #d8a46a;
+    --on-accent: #1a1611;
+    --sq-light: #e3cba4;
+    --sq-dark: #93653f;
+    --sq-coord: #3b2716;
+    --on-ink: #1c1915;
+    --page-top: #141210;
+  }
+}
+:root[data-look="walnut"][data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1c1915;
+  --paper-2: #141210;
+  --paper-3: #28241e;
+  --sunk: #191612;
+  --ink: #f1ece3;
+  --ink-2: #cbc1b0;
+  --quiet: #9d927f;
+  --line: #2c2820;
+  --line-2: #3a342a;
+  --line-3: #5e5546;
+  --accent: #d8a46a;
+  --on-accent: #1a1611;
+  --sq-light: #e3cba4;
+  --sq-dark: #93653f;
+  --sq-coord: #3b2716;
+  --on-ink: #1c1915;
+  --page-top: #141210;
+}
 :root[data-look="walnut"] {
   --last-move: rgb(222 170 70 / .45);
   --selected-sq: rgb(222 170 70 / .6);
@@ -1492,6 +1534,24 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #a65a3a;
   --g5: #6b7c78;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="walnut"]:not([data-theme="light"]) {
+    --g0: #c08a58;
+    --g1: #dcb06c;
+    --g2: #8f6d52;
+    --g3: #a5a26a;
+    --g4: #cc7d58;
+    --g5: #91a6a0;
+  }
+}
+:root[data-look="walnut"][data-theme="dark"] {
+  --g0: #c08a58;
+  --g1: #dcb06c;
+  --g2: #8f6d52;
+  --g3: #a5a26a;
+  --g4: #cc7d58;
+  --g5: #91a6a0;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -1499,3 +1559,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 :root[data-look="informator"][data-theme="dark"] { --aside: #1c2e63; }
 :root[data-look="walnut"] { --aside: #5c3a21; --aside-ink: #f6e9d3; }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="walnut"]:not([data-theme="light"]) { --aside: #4a3020; }
+}
+:root[data-look="walnut"][data-theme="dark"] { --aside: #4a3020; }
