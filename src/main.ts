@@ -284,7 +284,7 @@ el.themeToggle.addEventListener('click', () => {
 });
 applyTheme(theme);
 const LOOK_KEY = 'prepcove-look';
-const LOOKS = ['pebble', 'informator', 'walnut'];
+const LOOKS = ['pebble', 'informator', 'walnut', 'baize'];
 function applyLook(next: string | null): void {
   const look = next && LOOKS.includes(next) ? next : 'pebble';
   if (look === 'pebble') delete document.documentElement.dataset.look;

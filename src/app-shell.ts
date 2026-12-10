@@ -1194,6 +1194,7 @@ const LOOKS = [
   ['pebble', 'Pebble', '#f4f4f4 #ffffff #696969 #000000 #ffffff #c3cfe7', '#131313 #000000 #8f8f8f #ffffff #e9eef7 #b3c1da'],
   ['informator', 'Informator', '#f4f5f8 #ffffff #626774 #1035a6 #ffffff #c3cfe7', '#151b2d #0e1220 #8a91a4 #7c9bff #dfe5f3 #8f9fc6'],
   ['walnut', 'Walnut', '#f1ede6 #fbf9f5 #6c645a #6e4526 #e9d2ac #9c6b43', '#141210 #1c1915 #9d927f #d8a46a #e3cba4 #93653f'],
+  ['baize', 'Baize', '#d9e2d3 #fbf8f1 #5e6b62 #24543f #efe6d0 #6f9377', '#142a23 #1d3a30 #a8b5a8 #d6b670 #efe6d0 #6f9377'],
 ] as const;
 const LOOKS_SHOWN = 6;
 
