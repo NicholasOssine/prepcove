@@ -1533,6 +1533,48 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --on-ink: #ffffff;
   --page-top: #d6d3cf;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="lichess"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #262421;
+    --paper-2: #161512;
+    --paper-3: #302e2b;
+    --sunk: #1e1d1a;
+    --ink: #bababa;
+    --ink-2: #a8a8a8;
+    --quiet: #9a9a9a;
+    --line: #302e2c;
+    --line-2: #404040;
+    --line-3: #555555;
+    --accent: #3692e7;
+    --on-accent: #ffffff;
+    --sq-light: #f0d9b5;
+    --sq-dark: #b58863;
+    --sq-coord: #946f51;
+    --on-ink: #262421;
+    --page-top: #2e2a24;
+  }
+}
+:root[data-look="lichess"][data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #262421;
+  --paper-2: #161512;
+  --paper-3: #302e2b;
+  --sunk: #1e1d1a;
+  --ink: #bababa;
+  --ink-2: #a8a8a8;
+  --quiet: #9a9a9a;
+  --line: #302e2c;
+  --line-2: #404040;
+  --line-3: #555555;
+  --accent: #3692e7;
+  --on-accent: #ffffff;
+  --sq-light: #f0d9b5;
+  --sq-dark: #b58863;
+  --sq-coord: #946f51;
+  --on-ink: #262421;
+  --page-top: #2e2a24;
+}
 :root[data-look="lichess"] {
   --r-1: 3px;
   --r-2: 4px;
@@ -1551,6 +1593,22 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --metal-bottom-hover: #d6d6d6;
   --zebra: #f7f6f5;
   --tab-line: #d64f00;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="lichess"]:not([data-theme="light"]) {
+    --metal-top: #403e3b;
+    --metal-bottom: #363431;
+    --metal-top-hover: #4a4744;
+    --metal-bottom-hover: #403e3b;
+    --zebra: #2b2926;
+  }
+}
+:root[data-look="lichess"][data-theme="dark"] {
+  --metal-top: #403e3b;
+  --metal-bottom: #363431;
+  --metal-top-hover: #4a4744;
+  --metal-bottom-hover: #403e3b;
+  --zebra: #2b2926;
 }
 
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }
@@ -1697,6 +1755,24 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #4f93a8;
   --g5: #8a5f3f;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="lichess"]:not([data-theme="light"]) {
+    --g0: #4f9fe6;
+    --g1: #c9a07c;
+    --g2: #8fb35a;
+    --g3: #9c9186;
+    --g4: #72b2c4;
+    --g5: #a98768;
+  }
+}
+:root[data-look="lichess"][data-theme="dark"] {
+  --g0: #4f9fe6;
+  --g1: #c9a07c;
+  --g2: #8fb35a;
+  --g3: #9c9186;
+  --g4: #72b2c4;
+  --g5: #a98768;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -1722,4 +1798,20 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --row-alt: #f7f6f5;
   --ink: #454545;
   --link: #12569b;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="lichess"]:not([data-theme="light"]) {
+    --band: #2b3a48;
+    --on-band: #d7e3ee;
+    --row-alt: #2c2a27;
+    --ink: #c8c8c8;
+    --link: #6db3f2;
+  }
+}
+:root[data-look="lichess"][data-theme="dark"] {
+  --band: #2b3a48;
+  --on-band: #d7e3ee;
+  --row-alt: #2c2a27;
+  --ink: #c8c8c8;
+  --link: #6db3f2;
 }
