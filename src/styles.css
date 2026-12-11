@@ -1394,6 +1394,48 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --on-ink: #fbf8f1;
   --page-top: #cfdac8;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="baize"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #1d3a30;
+    --paper-2: #142a23;
+    --paper-3: #26463b;
+    --sunk: #18332a;
+    --ink: #efe8d8;
+    --ink-2: #d5ccb8;
+    --quiet: #a8b5a8;
+    --line: #2a4b40;
+    --line-2: #365a4e;
+    --line-3: #557a6c;
+    --accent: #d6b670;
+    --on-accent: #1a2119;
+    --sq-light: #efe6d0;
+    --sq-dark: #6f9377;
+    --sq-coord: #1f4a38;
+    --on-ink: #1d3a30;
+    --page-top: #183027;
+  }
+}
+:root[data-look="baize"][data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1d3a30;
+  --paper-2: #142a23;
+  --paper-3: #26463b;
+  --sunk: #18332a;
+  --ink: #efe8d8;
+  --ink-2: #d5ccb8;
+  --quiet: #a8b5a8;
+  --line: #2a4b40;
+  --line-2: #365a4e;
+  --line-3: #557a6c;
+  --accent: #d6b670;
+  --on-accent: #1a2119;
+  --sq-light: #efe6d0;
+  --sq-dark: #6f9377;
+  --sq-coord: #1f4a38;
+  --on-ink: #1d3a30;
+  --page-top: #183027;
+}
 :root[data-look="baize"] {
   --last-move: rgb(214 176 92 / .55);
   --selected-sq: rgb(214 176 92 / .7);
@@ -1588,6 +1630,24 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #8a5a3c;
   --g5: #5e7f86;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="baize"]:not([data-theme="light"]) {
+    --g0: #6fae8c;
+    --g1: #d3b06a;
+    --g2: #4b8a70;
+    --g3: #a3c08e;
+    --g4: #bd8a63;
+    --g5: #8db1b8;
+  }
+}
+:root[data-look="baize"][data-theme="dark"] {
+  --g0: #6fae8c;
+  --g1: #d3b06a;
+  --g2: #4b8a70;
+  --g3: #a3c08e;
+  --g4: #bd8a63;
+  --g5: #8db1b8;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -1600,3 +1660,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 :root[data-look="walnut"][data-theme="dark"] { --aside: #4a3020; }
 :root[data-look="baize"] { --aside: #2b513e; --aside-ink: #f3ecda; }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="baize"]:not([data-theme="light"]) { --aside: #2d5b48; }
+}
+:root[data-look="baize"][data-theme="dark"] { --aside: #2d5b48; }
