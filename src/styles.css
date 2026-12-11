@@ -1512,6 +1512,47 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --dest: rgb(80 50 25 / .4);
 }
 
+:root[data-look="lichess"] {
+  color-scheme: light;
+  --face: "Noto Sans Variable", "Noto Sans", Roboto, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --paper: #ffffff;
+  --paper-2: #edebe9;
+  --paper-3: #e3e3e3;
+  --sunk: #f7f6f5;
+  --ink: #4d4d4d;
+  --ink-2: #5c5c5c;
+  --quiet: #555555;
+  --line: #e3e3e3;
+  --line-2: #d9d9d9;
+  --line-3: #b3b3b3;
+  --accent: #1b78d0;
+  --on-accent: #ffffff;
+  --sq-light: #f0d9b5;
+  --sq-dark: #b58863;
+  --sq-coord: #946f51;
+  --on-ink: #ffffff;
+  --page-top: #d6d3cf;
+}
+:root[data-look="lichess"] {
+  --r-1: 3px;
+  --r-2: 4px;
+  --r-3: 4px;
+  --r-4: 6px;
+  --pill: 3px;
+  --last-move: rgb(155 199 0 / .41);
+  --selected-sq: rgb(20 85 30 / .5);
+  --dest: rgb(20 85 30 / .5);
+  --lift-1: 0 2px 2px 0 rgb(0 0 0 / .14);
+  --lift-2: 0 3px 1px -2px rgb(0 0 0 / .2), 0 1px 5px 0 rgb(0 0 0 / .12);
+  --lift-3: 0 14px 28px rgb(0 0 0 / .25);
+  --metal-top: #f5f5f5;
+  --metal-bottom: #ededed;
+  --metal-top-hover: #dbdbdb;
+  --metal-bottom-hover: #d6d6d6;
+  --zebra: #f7f6f5;
+  --tab-line: #d64f00;
+}
+
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }
 .info-tip {
   position: relative;
@@ -1648,6 +1689,14 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #bd8a63;
   --g5: #8db1b8;
 }
+:root[data-look="lichess"] {
+  --g0: #1b70c2;
+  --g1: #b58863;
+  --g2: #6d8f3a;
+  --g3: #7a6f64;
+  --g4: #4f93a8;
+  --g5: #8a5f3f;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -1664,3 +1713,13 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   :root[data-look="baize"]:not([data-theme="light"]) { --aside: #2d5b48; }
 }
 :root[data-look="baize"][data-theme="dark"] { --aside: #2d5b48; }
+
+:root[data-look="lichess"] { --act: #1b70c2; }
+
+:root[data-look="lichess"] {
+  --band: #e4eefa;
+  --on-band: #33475c;
+  --row-alt: #f7f6f5;
+  --ink: #454545;
+  --link: #12569b;
+}
