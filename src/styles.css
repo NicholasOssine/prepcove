@@ -1610,6 +1610,54 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --metal-bottom-hover: #403e3b;
   --zebra: #2b2926;
 }
+:root[data-look="lichess"] :is(.site-nav a, .pane-tabs button, .settings-nav button) {
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  font-size: var(--t2);
+  font-weight: 400;
+}
+:root[data-look="lichess"] .pane-tabs {
+  margin: 0 0 6px;
+  padding: 0;
+  gap: 0;
+  background: none;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+}
+:root[data-look="lichess"] .pane-tabs button {
+  padding: 12px 4px 10px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--quiet);
+}
+:root[data-look="lichess"] .pane-tabs button[aria-selected="true"] {
+  background: none;
+  color: var(--ink);
+  border-bottom-color: var(--tab-line);
+}
+:root[data-look="lichess"] #moves { padding: 0 0 44px; }
+:root[data-look="lichess"] .row { grid-template-columns: 13% 1fr 1fr; column-gap: 0; padding: 0; }
+:root[data-look="lichess"] .row > .num {
+  justify-content: center;
+  padding: 0;
+  background: var(--zebra);
+  border-right: 1px solid var(--line);
+  color: var(--quiet);
+  font-weight: 400;
+}
+:root[data-look="lichess"] .row .mv { border-radius: 0; padding: 5px 10px; font-weight: 400; }
+:root[data-look="lichess"] .mv:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+:root[data-look="lichess"] .mv.on {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--ink);
+  font-weight: 700;
+}
+:root[data-look="lichess"] .var { margin-inline: 0; border-radius: 0; background: var(--zebra); }
+:root[data-look="lichess"] .crow-inner { border-radius: 0; }
+:root[data-look="lichess"] .crow.current .crow-inner { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:root[data-look="lichess"] .crow.current :is(.cname, .cmeta, .drag-handle) { color: var(--ink); }
+:root[data-look="lichess"] .crow.current .cname { font-weight: 700; }
 
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }
 .info-tip {
@@ -1668,6 +1716,11 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   :root:not([data-theme="light"]) .required-mark { color: #ff7b72; }
 }
 :root[data-theme="dark"] .required-mark { color: #ff7b72; }
+
+:root[data-look="lichess"] .crow.current .crow-inner {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
 
 :root[data-look="informator"] {
   --g0: #1f4fc4;
@@ -1791,6 +1844,16 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 :root[data-look="baize"][data-theme="dark"] { --aside: #2d5b48; }
 
 :root[data-look="lichess"] { --act: #1b70c2; }
+:root[data-look="lichess"] :is(.btn.primary, .fork.aimed, .explorer-chip[aria-pressed="true"]) {
+  background: var(--act);
+  border-color: var(--act);
+}
+
+:root[data-look="lichess"] .train-choice.lead small { opacity: 1; }
+:root[data-look="lichess"] :is(.train-choice.lead, .train-choice.lead:not(:disabled):hover, .srs-mock li small.due, .reshape-steps button.active) {
+  background: var(--act);
+  color: #fff;
+}
 
 :root[data-look="lichess"] {
   --band: #e4eefa;
