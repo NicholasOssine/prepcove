@@ -1792,6 +1792,10 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --row: rgb(255 255 255 / .02);
   --picked: rgb(255 255 255 / .12);
 }
+:root[data-look="chesscom"] body.product-page { background: var(--paper-2); }
+:root[data-look="chesscom"] .site-chrome { background: var(--paper); border-color: transparent; }
+:root[data-look="chesscom"] #workspace-header { background: var(--paper); border-color: transparent; }
+:root[data-look="chesscom"] .site-nav a { color: var(--ink); font-weight: 700; }
 :root[data-look="chesscom"] .pane-tabs {
   margin: 0 0 6px;
   padding: 0;
@@ -1891,6 +1895,10 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   background: var(--paper-3);
 }
 :root[data-look="chesscom"] .collection-card-foot { border-top-color: var(--line-2); }
+:root[data-look="chesscom"] .site-nav a:is(:hover, .active, [aria-current="page"]) {
+  background: var(--picked);
+  color: var(--strong);
+}
 
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }
 .info-tip {
@@ -2156,6 +2164,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 :root[data-look="chesscom"] .train-choice.lead strong { color: inherit; }
 :root[data-look="chesscom"] .engine-score { color: var(--on-ink); }
 :root[data-look="chesscom"] .crow.current .crow-inner { box-shadow: inset 3px 0 0 var(--act); }
+:root[data-look="chesscom"] :is(.account-chip, .avatar) { background: var(--picked); color: var(--strong); }
 :root[data-look="lichess"] :is(.account-chip, .avatar) { color: var(--link); }
 :root[data-look="lichess"] .train-choice.lead small { opacity: 1; }
 :root[data-look="lichess"] :is(.train-choice.lead, .train-choice.lead:not(:disabled):hover, .srs-mock li small.due, .reshape-steps button.active) {
@@ -2348,7 +2357,79 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 :root[data-look="chesscom"] .collection-card-foot { border-top: 0; margin-top: -10px; }
 :root[data-look="chesscom"] .collection-cover { border-radius: 5px; }
+@media (min-width: 1001px) {
+  :root[data-look="chesscom"] body.product-page:has(#site-header:not([hidden])) {
+    padding-left: 184px;
+    --site-width: 1120px;
+  }
+  :root[data-look="chesscom"] .site-chrome {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 184px;
+    height: 100dvh;
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+    background: var(--rail);
+    border: 0;
+    backdrop-filter: none;
+  }
+  :root[data-look="chesscom"] .site-chrome .brand { padding-left: 8px; color: #fff; }
+  :root[data-look="chesscom"] .site-chrome .brand .cove { fill: var(--act); }
+  :root[data-look="chesscom"] .site-chrome .brand .wave { stroke: var(--rail); }
+  :root[data-look="chesscom"] .site-chrome .site-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  :root[data-look="chesscom"] .site-chrome .site-nav a {
+    min-height: 46px;
+    padding: 0 12px;
+    gap: 12px;
+    color: #d9d8d6;
+    font-size: var(--t4);
+  }
+  :root[data-look="chesscom"] .site-chrome .site-nav a::before {
+    content: '';
+    width: 22px;
+    height: 22px;
+    flex: none;
+    background: currentColor;
+    mask: var(--icon) center / contain no-repeat;
+  }
+  :root[data-look="chesscom"] .site-nav a[data-route="library"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 3h5v14H3zM9.200 3h3.600v14H9.200zM13.900 4.100l3-.8 2.300 12.900-3 .8z'/%3E%3C/svg%3E"); }
+  :root[data-look="chesscom"] .site-nav a[data-route="discover"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M10 1.800a8.200 8.200 0 1 0 0 16.400 8.200 8.200 0 0 0 0-16.400Zm4 4.200-2.400 5.600L6 14l2.400-5.600Z'/%3E%3C/svg%3E"); }
+  :root[data-look="chesscom"] .site-chrome .site-nav a:is(:hover, .active, [aria-current="page"]) {
+    background: rgb(255 255 255 / .1);
+    color: #fff;
+  }
+  :root[data-look="chesscom"] .site-account-actions {
+    margin-top: auto;
+    justify-self: auto;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+  }
+  :root[data-look="chesscom"] .site-account-actions .btn { justify-content: center; }
+  :root[data-look="chesscom"] .site-account-actions .btn.quiet {
+    background: rgb(255 255 255 / .1);
+    color: #fff;
+    box-shadow: 0 3px 0 rgb(0 0 0 / .3);
+  }
+  :root[data-look="chesscom"] .site-account-actions :is(.global-settings, .account-chip) {
+    align-self: flex-start;
+    color: #d9d8d6;
+  }
+  :root[data-look="chesscom"] .site-account-actions .global-settings:hover {
+    background: rgb(255 255 255 / .1);
+    color: #fff;
+  }
+  :root[data-look="chesscom"] .site-account-actions .save-state { color: #b3b1ae; white-space: normal; }
+}
 :root[data-look="chesscom"] .library-empty { border-radius: 5px; }
+:root[data-look="chesscom"] #site-header .account-chip { background: #d9d8d6; color: #262522; }
 @media (max-width: 720px) {
   :root[data-look="lichess"] .settings-nav button { border-left: 0; border-bottom: 3px solid transparent; }
   :root[data-look="lichess"] .settings-nav button.active { border-bottom-color: var(--tab-line); }
