@@ -1713,6 +1713,48 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --on-ink: #ffffff;
   --page-top: #f1f1f1;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="chesscom"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #262522;
+    --paper-2: #312e2b;
+    --paper-3: #3c3a37;
+    --sunk: #2b2926;
+    --ink: #ffffffb8;
+    --ink-2: #ffffffa3;
+    --quiet: #ffffff80;
+    --line: #ffffff14;
+    --line-2: #ffffff1f;
+    --line-3: #ffffff33;
+    --accent: #81b64c;
+    --on-accent: #ffffff;
+    --sq-light: #ebecd0;
+    --sq-dark: #739552;
+    --sq-coord: #739552;
+    --on-ink: #262522;
+    --page-top: #312e2b;
+  }
+}
+:root[data-look="chesscom"][data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #262522;
+  --paper-2: #312e2b;
+  --paper-3: #3c3a37;
+  --sunk: #2b2926;
+  --ink: #ffffffb8;
+  --ink-2: #ffffffa3;
+  --quiet: #ffffff80;
+  --line: #ffffff14;
+  --line-2: #ffffff1f;
+  --line-3: #ffffff33;
+  --accent: #81b64c;
+  --on-accent: #ffffff;
+  --sq-light: #ebecd0;
+  --sq-dark: #739552;
+  --sq-coord: #739552;
+  --on-ink: #262522;
+  --page-top: #312e2b;
+}
 :root[data-look="chesscom"] {
   --r-1: 5px;
   --r-2: 5px;
@@ -1731,6 +1773,24 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --ledge: #c5c3c0;
   --row: rgb(0 0 0 / .03);
   --picked: rgb(0 0 0 / .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="chesscom"]:not([data-theme="light"]) {
+    --strong: #ffffff;
+    --btn: #ffffff1a;
+    --btn-hover: #ffffff26;
+    --ledge: #00000040;
+    --row: rgb(255 255 255 / .02);
+    --picked: rgb(255 255 255 / .12);
+  }
+}
+:root[data-look="chesscom"][data-theme="dark"] {
+  --strong: #ffffff;
+  --btn: #ffffff1a;
+  --btn-hover: #ffffff26;
+  --ledge: #00000040;
+  --row: rgb(255 255 255 / .02);
+  --picked: rgb(255 255 255 / .12);
 }
 
 :root:is([data-look="lichess"], [data-look="chesscom"]) .page-view {
@@ -1989,6 +2049,24 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #3f7f6b;
   --g5: #8b6f5a;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="chesscom"]:not([data-theme="light"]) {
+    --g0: #74a945;
+    --g1: #8d8883;
+    --g2: #cfa264;
+    --g3: #a9b878;
+    --g4: #5da48d;
+    --g5: #ab8d76;
+  }
+}
+:root[data-look="chesscom"][data-theme="dark"] {
+  --g0: #74a945;
+  --g1: #8d8883;
+  --g2: #cfa264;
+  --g3: #a9b878;
+  --g4: #5da48d;
+  --g5: #ab8d76;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -2169,6 +2247,28 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --on-band: #ffffff;
   --paper-2: #edecea;
   --rail: #262522;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look="chesscom"]:not([data-theme="light"]) {
+    --act: #81b64c;
+    --on-act: #17240b;
+    --band: #45413c;
+    --on-band: #ffffff;
+    --paper-2: #302e2b;
+    --rail: #21201d;
+    --quiet: #a9a7a4;
+    --ink: #d5d4d2;
+  }
+}
+:root[data-look="chesscom"][data-theme="dark"] {
+  --act: #81b64c;
+  --on-act: #17240b;
+  --band: #45413c;
+  --on-band: #ffffff;
+  --paper-2: #302e2b;
+  --rail: #21201d;
+  --quiet: #a9a7a4;
+  --ink: #d5d4d2;
 }
 @media (max-width: 720px) {
   :root[data-look="lichess"] .settings-nav button { border-left: 0; border-bottom: 3px solid transparent; }
