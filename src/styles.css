@@ -1610,11 +1610,20 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --metal-bottom-hover: #403e3b;
   --zebra: #2b2926;
 }
+:root[data-look="lichess"] :is(.site-chrome, #workspace-header) {
+  background: transparent;
+  border-color: transparent;
+}
 :root[data-look="lichess"] :is(.site-nav a, .pane-tabs button, .settings-nav button) {
   text-transform: uppercase;
   letter-spacing: .02em;
   font-size: var(--t2);
   font-weight: 400;
+}
+:root[data-look="lichess"] .site-nav a:is(.active, [aria-current="page"]),
+:root[data-look="lichess"] .site-nav a:hover {
+  background: none;
+  color: var(--ink);
 }
 :root[data-look="lichess"] .pane-tabs {
   margin: 0 0 6px;
@@ -1659,6 +1668,12 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 :root[data-look="lichess"] .crow.current :is(.cname, .cmeta, .drag-handle) { color: var(--ink); }
 :root[data-look="lichess"] .crow.current .cname { font-weight: 700; }
 
+:root[data-look="lichess"] :is(.site-nav a, .settings-nav button) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--t3);
+}
+:root[data-look="lichess"] .site-nav a { color: var(--quiet); font-weight: 500; }
 :root[data-look="lichess"] :is(.library-resume, .look-card, .sound-option, .library-empty) {
   border-color: var(--line-2);
   background: var(--zebra);
@@ -1854,6 +1869,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   border-color: var(--act);
 }
 
+:root[data-look="lichess"] :is(.account-chip, .avatar) { color: var(--link); }
 :root[data-look="lichess"] .train-choice.lead small { opacity: 1; }
 :root[data-look="lichess"] :is(.train-choice.lead, .train-choice.lead:not(:disabled):hover, .srs-mock li small.due, .reshape-steps button.active) {
   background: var(--act);
@@ -1883,6 +1899,26 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --ink: #c8c8c8;
   --link: #6db3f2;
 }
+:root[data-look="lichess"] .site-chrome {
+  position: relative;
+  height: 60px;
+  padding-inline: max(20px, calc((100% - var(--site-width)) / 2));
+  grid-template-columns: auto 1fr auto;
+  backdrop-filter: none;
+}
+:root[data-look="lichess"] .site-nav { gap: 0; }
+:root[data-look="lichess"] .site-nav a { color: var(--ink); font-weight: 400; }
+:root[data-look="lichess"] .site-nav a:is(:hover, .active, [aria-current="page"]) { color: var(--link); }
+:root[data-look="lichess"] .site-account-actions .btn {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 400;
+  min-height: 36px;
+  padding-inline: 12px;
+}
+:root[data-look="lichess"] .site-account-actions .btn.primary { color: var(--link); font-weight: 600; }
 :root[data-look="lichess"] .library-resume {
   margin: 28px -48px 0;
   padding: 14px 48px;
@@ -1955,6 +1991,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   box-shadow: none;
 }
 @media (max-width: 720px) {
+  :root[data-look="lichess"] .site-chrome { grid-template-columns: 1fr auto; }
   :root[data-look="lichess"] .library-resume { margin-inline: -18px; padding-inline: 18px; }
   :root[data-look="lichess"] #library-grid { margin-inline: -18px; }
   :root[data-look="lichess"] #library-grid .collection-card { padding-inline: 18px 8px; }
