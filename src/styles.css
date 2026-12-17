@@ -1692,6 +1692,47 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 :root[data-look="lichess"] .crow.current .cname { font-weight: 700; }
 :root[data-look="lichess"] :is(input, select, textarea, .library-search) { border-radius: 3px; }
 
+:root[data-look="chesscom"] {
+  color-scheme: light;
+  --face: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --paper: #ffffff;
+  --paper-2: #f1f1f1;
+  --paper-3: #e7e6e5;
+  --sunk: #f6f6f6;
+  --ink: #312e2b;
+  --ink-2: #4b4847;
+  --quiet: #5a5856;
+  --line: #e7e6e5;
+  --line-2: #dad8d6;
+  --line-3: #bebdb9;
+  --accent: #81b64c;
+  --on-accent: #ffffff;
+  --sq-light: #ebecd0;
+  --sq-dark: #739552;
+  --sq-coord: #739552;
+  --on-ink: #ffffff;
+  --page-top: #f1f1f1;
+}
+:root[data-look="chesscom"] {
+  --r-1: 5px;
+  --r-2: 5px;
+  --r-3: 5px;
+  --r-4: 10px;
+  --pill: 5px;
+  --last-move: rgb(255 255 51 / .5);
+  --selected-sq: rgb(255 255 51 / .5);
+  --dest: rgb(0 0 0 / .14);
+  --lift-1: 0 1px 1px rgb(0 0 0 / .2);
+  --lift-2: none;
+  --lift-3: 0 10px 30px rgb(0 0 0 / .4);
+  --strong: #312e2b;
+  --btn: #e7e6e5;
+  --btn-hover: #dad8d6;
+  --ledge: #c5c3c0;
+  --row: rgb(0 0 0 / .03);
+  --picked: rgb(0 0 0 / .08);
+}
+
 :root:is([data-look="lichess"], [data-look="chesscom"]) .page-view {
   width: min(var(--site-width), calc(100% - 32px));
   min-height: 0;
@@ -1940,6 +1981,14 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #72b2c4;
   --g5: #a98768;
 }
+:root[data-look="chesscom"] {
+  --g0: #5d9948;
+  --g1: #5a5652;
+  --g2: #b5884f;
+  --g3: #8a9a5b;
+  --g4: #3f7f6b;
+  --g5: #8b6f5a;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -2113,6 +2162,14 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   }
 }
 
+:root[data-look="chesscom"] {
+  --act: #81b64c;
+  --on-act: #17240b;
+  --band: #312e2b;
+  --on-band: #ffffff;
+  --paper-2: #edecea;
+  --rail: #262522;
+}
 @media (max-width: 720px) {
   :root[data-look="lichess"] .settings-nav button { border-left: 0; border-bottom: 3px solid transparent; }
   :root[data-look="lichess"] .settings-nav button.active { border-bottom-color: var(--tab-line); }

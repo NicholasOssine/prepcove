@@ -1196,6 +1196,7 @@ const LOOKS = [
   ['walnut', 'Walnut', '#f1ede6 #fbf9f5 #6c645a #6e4526 #e9d2ac #9c6b43', '#141210 #1c1915 #9d927f #d8a46a #e3cba4 #93653f'],
   ['baize', 'Baize', '#d9e2d3 #fbf8f1 #5e6b62 #24543f #efe6d0 #6f9377', '#142a23 #1d3a30 #a8b5a8 #d6b670 #efe6d0 #6f9377'],
   ['lichess', 'Lichess', '#edebe9 #ffffff #787878 #1b78d0 #f0d9b5 #b58863', '#161512 #262421 #8c8c8c #3692e7 #f0d9b5 #b58863'],
+  ['chesscom', 'Chess.com', '#f1f1f1 #ffffff #666564 #81b64c #ebecd0 #739552', '#312e2b #262522 #ffffff80 #81b64c #ebecd0 #739552'],
 ] as const;
 const LOOKS_SHOWN = 6;
 
