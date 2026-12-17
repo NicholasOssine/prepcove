@@ -1886,6 +1886,12 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   background: var(--zebra);
 }
 
+:root[data-look="chesscom"] :is(.library-resume, .sound-option, .library-empty, .look-card) {
+  border-color: transparent;
+  background: var(--paper-3);
+}
+:root[data-look="chesscom"] .collection-card-foot { border-top-color: var(--line-2); }
+
 .crow.current.drop-merge .crow-inner::before { background: var(--on-accent); color: var(--accent); }
 .info-tip {
   position: relative;
@@ -1971,6 +1977,8 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+
+:root[data-look="chesscom"] :is(.collection-card, .library-resume, .library-empty, .sound-option, .look-card, .prose-card) { background: var(--paper); }
 
 :root[data-look="informator"] {
   --g0: #1f4fc4;
@@ -2312,11 +2320,35 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --quiet: #a9a7a4;
   --ink: #d5d4d2;
 }
+:root[data-look="chesscom"] .library-resume .btn.primary {
+  background: rgb(255 255 255 / .16);
+  color: #fff;
+  box-shadow: 0 3px 0 rgb(0 0 0 / .25);
+}
+:root[data-look="chesscom"] .library-resume .btn.primary:hover {
+  background: rgb(255 255 255 / .24);
+  color: #fff;
+}
 :root[data-look="chesscom"] :is(.fork.aimed, .explorer-chip[aria-pressed="true"]) {
   background: var(--act);
   border-color: var(--act);
   color: var(--on-act);
 }
+:root[data-look="chesscom"] :is(input, select, textarea, .library-search, .library-toolbar select, #auth-form input) { border-radius: 5px; }
+:root[data-look="chesscom"] :is(.library-search, .library-toolbar select) { border: 1px solid var(--line-2); }
+:root[data-look="chesscom"] .collection-card {
+  background: var(--paper);
+  border: 0;
+  box-shadow: 0 3px 0 var(--ledge);
+}
+:root[data-look="chesscom"] .collection-card:hover {
+  transform: none;
+  background: color-mix(in srgb, var(--paper) 93%, var(--strong));
+  box-shadow: 0 3px 0 var(--ledge);
+}
+:root[data-look="chesscom"] .collection-card-foot { border-top: 0; margin-top: -10px; }
+:root[data-look="chesscom"] .collection-cover { border-radius: 5px; }
+:root[data-look="chesscom"] .library-empty { border-radius: 5px; }
 @media (max-width: 720px) {
   :root[data-look="lichess"] .settings-nav button { border-left: 0; border-bottom: 3px solid transparent; }
   :root[data-look="lichess"] .settings-nav button.active { border-bottom-color: var(--tab-line); }
