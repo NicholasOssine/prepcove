@@ -2207,6 +2207,59 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   color: #fff;
 }
 
+:root[data-look="riso"] {
+  color-scheme: light;
+  --paper: #fefdf9;
+  --paper-2: #edf2fb;
+  --paper-3: #dfe8f8;
+  --sunk: #edf2fb;
+  --desk: #e9eff9;
+  --float: #fefdf9;
+  --ink: #17171b;
+  --ink-2: #3b3b43;
+  --quiet: #5f606b;
+  --line: #17171b1a;
+  --line-1: #17171b14;
+  --line-2: #17171b24;
+  --line-3: #17171b3d;
+  --accent: #0b4fa2;
+  --accent-ink: #0b4fa2;
+  --accent-soft: #b9cdec;
+  --on-accent: #ffffff;
+  --on-ink: #fefdf9;
+  --blue: #0b4fa2;
+  --tint: #d9e5f9;
+  --pink: #ff4b8b;
+  --pink-tint: #ffeaf1;
+  --sq-light: #f8f7f1;
+  --sq-dark: #b2c8e8;
+  --sq-coord: #0b4fa2;
+  --page-top: #fefdf9;
+  --band: #0b4fa2;
+  --on-band: #ffffff;
+  --aside: #0b4fa2;
+  --aside-ink: #ffffff;
+  --aside-shade: #09438a;
+  --g0: #0b4fa2;
+  --g1: #ff4b8b;
+  --g2: #5c2f74;
+  --g3: #6c9ee0;
+  --g4: #ff9fc1;
+  --g5: #26345c;
+  --face: "Archivo Variable", Archivo, Helvetica, Arial, sans-serif;
+  --r-1: 14px;
+  --r-2: 14px;
+  --r-3: 18px;
+  --r-4: 22px;
+  --pill: 999px;
+  --lift-1: none;
+  --lift-2: none;
+  --lift-3: 0 12px 32px rgb(16 28 56 / .16);
+  --last-move: rgb(255 75 139 / .42);
+  --selected-sq: rgb(11 79 162 / .45);
+  --dest: rgb(11 79 162 / .4);
+}
+
 :root[data-look="lichess"] {
   --band: #e4eefa;
   --on-band: #33475c;
