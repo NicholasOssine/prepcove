@@ -2259,6 +2259,88 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --selected-sq: rgb(11 79 162 / .45);
   --dest: rgb(11 79 162 / .4);
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="riso"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #17171c;
+    --paper-2: #21242e;
+    --paper-3: #2b303e;
+    --sunk: #21242e;
+    --desk: #0f0f13;
+    --float: #23262f;
+    --ink: #f3f2ee;
+    --ink-2: #cfced4;
+    --quiet: #a3a3ae;
+    --line: #ffffff1a;
+    --line-1: #ffffff14;
+    --line-2: #ffffff24;
+    --line-3: #ffffff42;
+    --accent: #7fb0ff;
+    --accent-ink: #7fb0ff;
+    --accent-soft: #3b5583;
+    --on-accent: #101014;
+    --on-ink: #17171c;
+    --blue: #9cc2ff;
+    --tint: #283a5c;
+    --pink: #ff6199;
+    --pink-tint: #33202a;
+    --sq-light: #8c9dc2;
+    --sq-dark: #5a6d96;
+    --sq-coord: #1b2436;
+    --page-top: #17171c;
+    --band: #1f4f9c;
+    --on-band: #ffffff;
+    --aside: #1b4588;
+    --aside-ink: #ffffff;
+    --aside-shade: #163a74;
+    --g0: #3f7fdb;
+    --g1: #ff6199;
+    --g2: #9a63c0;
+    --g3: #86b0ee;
+    --g4: #ffa9c8;
+    --g5: #50659b;
+  }
+}
+:root[data-look="riso"][data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #17171c;
+  --paper-2: #21242e;
+  --paper-3: #2b303e;
+  --sunk: #21242e;
+  --desk: #0f0f13;
+  --float: #23262f;
+  --ink: #f3f2ee;
+  --ink-2: #cfced4;
+  --quiet: #a3a3ae;
+  --line: #ffffff1a;
+  --line-1: #ffffff14;
+  --line-2: #ffffff24;
+  --line-3: #ffffff42;
+  --accent: #7fb0ff;
+  --accent-ink: #7fb0ff;
+  --accent-soft: #3b5583;
+  --on-accent: #101014;
+  --on-ink: #17171c;
+  --blue: #9cc2ff;
+  --tint: #283a5c;
+  --pink: #ff6199;
+  --pink-tint: #33202a;
+  --sq-light: #8c9dc2;
+  --sq-dark: #5a6d96;
+  --sq-coord: #1b2436;
+  --page-top: #17171c;
+  --band: #1f4f9c;
+  --on-band: #ffffff;
+  --aside: #1b4588;
+  --aside-ink: #ffffff;
+  --aside-shade: #163a74;
+  --g0: #3f7fdb;
+  --g1: #ff6199;
+  --g2: #9a63c0;
+  --g3: #86b0ee;
+  --g4: #ffa9c8;
+  --g5: #50659b;
+}
 
 :root[data-look="lichess"] {
   --band: #e4eefa;
