@@ -2342,6 +2342,80 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g5: #50659b;
 }
 
+:root[data-look="riso"] :is(.library-search, .library-toolbar select, #chapter-filter, #auth-form input, .sharing-dialog input:not([type=checkbox], [type=radio], [type=file]), .sharing-dialog :is(select, textarea), #moves-pane select, #modal-card :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea)) {
+  border: 1px solid var(--line-3);
+  background-color: var(--paper);
+}
+
+:root[data-look="riso"] :is(.site-nav a:is(.active, [aria-current="page"]), .settings-nav button.active, .pane-tabs button[aria-selected="true"], .explorer-chip[aria-pressed="true"], .reshape-steps button.active) {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--blue);
+}
+:root[data-look="riso"] .crow.current .crow-inner { background: var(--tint); }
+:root[data-look="riso"] .crow.current :is(.cname, .cmeta, .drag-handle) { color: var(--blue); }
+:root[data-look="riso"] :is(.site-nav a, .settings-nav button, .pane-tabs button):not(.active, [aria-current], [aria-selected="true"]) {
+  background: none;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+:root[data-look="riso"] :is(.site-nav a, .settings-nav button, .pane-tabs button):not(.active, [aria-current], [aria-selected="true"]):hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+:root[data-look="riso"] :is(#chapters-pane, #moves-pane) {
+  border: 0;
+  background: var(--paper);
+  box-shadow: none;
+}
+:root[data-look="riso"] .pane-top {
+  border-radius: 18px 18px 0 0;
+  margin-bottom: 11px;
+  padding-block: 9px;
+  background: var(--band);
+}
+:root[data-look="riso"] .pane-top :is(#collection-browser, .chev, .icon-btn) { color: var(--on-band); }
+:root[data-look="riso"] .pane-top :is(#collection-browser, .icon-btn):hover { background: rgb(255 255 255 / .16); }
+:root[data-look="riso"] #collection-browser { font-weight: 700; letter-spacing: -.025em; }
+:root[data-look="riso"] #section-name { color: var(--quiet); }
+:root[data-look="riso"] #add-entry { background: none; border-color: var(--line-3); color: var(--ink); }
+:root[data-look="riso"] #add-entry:hover { background: var(--paper-2); color: var(--ink); }
+:root[data-look="riso"] .crow { padding-bottom: 3px; }
+:root[data-look="riso"] .crow-inner { border-radius: 14px; background: none; }
+:root[data-look="riso"] .crow:not(.current):hover .crow-inner { background: var(--paper-2); }
+:root[data-look="riso"] .cname { font-weight: 600; letter-spacing: -.012em; }
+:root[data-look="riso"] #board, :root[data-look="riso"] #board :is(cg-container, cg-board) { border-radius: 10px; }
+:root[data-look="riso"] #board { box-shadow: none; }
+:root[data-look="riso"] .fork {
+  border: 1px solid var(--line-3);
+  border-radius: 999px;
+  background: var(--paper);
+  font-weight: 620;
+}
+:root[data-look="riso"] .fork.aimed {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--blue);
+}
+:root[data-look="riso"] .pane-tabs { margin: 9px 9px 6px; padding: 0; gap: 0; background: none; }
+:root[data-look="riso"] .pane-tabs button { padding: 11px 6px; }
+:root[data-look="riso"] .row > .num, :root[data-look="riso"] .var .num {
+  color: var(--quiet);
+  font-weight: 500;
+}
+:root[data-look="riso"] .mv { font-weight: 580; letter-spacing: -.01em; }
+:root[data-look="riso"] .mv.on { background: var(--pink); color: #17171b; }
+:root[data-look="riso"] .mv:not(.blank, .on):hover, :root[data-look="riso"] .explorer-move:hover { background: var(--paper-3); }
+:root[data-look="riso"] .var { border-radius: 14px; background: var(--paper-2); }
+:root[data-look="riso"] .var .mv:not(.on) { color: var(--ink); }
+:root[data-look="riso"] .note { color: var(--ink); }
+:root[data-look="riso"] .note::before { background: var(--accent-soft); }
+:root[data-look="riso"] .train-choice.lead, :root[data-look="riso"] .train-choice.lead:not(:disabled):hover {
+  background: var(--pink);
+  color: #17171b;
+}
+
 :root[data-look="lichess"] {
   --band: #e4eefa;
   --on-band: #33475c;
