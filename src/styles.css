@@ -2020,6 +2020,38 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   :root[data-look="chesscom"] .settings-layout { padding: 16px; }
 }
 
+:root[data-look="tidepool"] {
+  color-scheme: light;
+  --paper: #fbfdfd;
+  --paper-2: #e2edef;
+  --paper-3: #d6e4e8;
+  --sunk: #edf4f5;
+  --ink: #10272e;
+  --ink-2: #35505a;
+  --quiet: #4b636d;
+  --line: #dae6e9;
+  --line-2: #c2d4d9;
+  --line-3: #8ba6ae;
+  --accent: #0f6072;
+  --on-accent: #ffffff;
+  --sq-light: #e9f1ef;
+  --sq-dark: #6c9daa;
+  --sq-coord: #2f5a66;
+  --on-ink: #ffffff;
+  --page-top: #d3e4e8;
+}
+
+:root[data-look="tidepool"] {
+  --last-move: rgb(244 176 140 / .55);
+  --selected-sq: rgb(244 160 120 / .7);
+  --dest: rgb(16 60 74 / .42);
+}
+:root[data-look="tidepool"] body { background: linear-gradient(var(--page-top), var(--paper-2) 60vh) var(--paper-2) no-repeat; }
+:root[data-look="tidepool"] :is(.site-chrome, #workspace-header) {
+  background: transparent;
+  border-color: transparent;
+}
+
 :root[data-look="informator"] {
   --g0: #1f4fc4;
   --g1: #7f9be6;
@@ -2150,6 +2182,14 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #5da48d;
   --g5: #ab8d76;
 }
+:root[data-look="tidepool"] {
+  --g0: #1f7483;
+  --g1: #d98a6c;
+  --g2: #154a5a;
+  --g3: #5c9fb0;
+  --g4: #4f8a78;
+  --g5: #7d8fa6;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -2166,6 +2206,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   :root[data-look="baize"]:not([data-theme="light"]) { --aside: #2d5b48; }
 }
 :root[data-look="baize"][data-theme="dark"] { --aside: #2d5b48; }
+:root[data-look="tidepool"] { --aside: #1b4a58; --aside-ink: #edf5f4; }
 
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside { background: var(--aside); }
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside :is(h2, li) { color: var(--aside-ink); }
