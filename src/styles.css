@@ -2040,6 +2040,48 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --on-ink: #ffffff;
   --page-top: #d3e4e8;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="tidepool"]:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0f2730;
+    --paper-2: #091920;
+    --paper-3: #193742;
+    --sunk: #0c2028;
+    --ink: #e4f0f1;
+    --ink-2: #b7ccd1;
+    --quiet: #8aa7af;
+    --line: #19353f;
+    --line-2: #264752;
+    --line-3: #43676f;
+    --accent: #7cc9d4;
+    --on-accent: #06232b;
+    --sq-light: #dfeae8;
+    --sq-dark: #5a8c99;
+    --sq-coord: #1d4450;
+    --on-ink: #0f2730;
+    --page-top: #103039;
+  }
+}
+:root[data-look="tidepool"][data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0f2730;
+  --paper-2: #091920;
+  --paper-3: #193742;
+  --sunk: #0c2028;
+  --ink: #e4f0f1;
+  --ink-2: #b7ccd1;
+  --quiet: #8aa7af;
+  --line: #19353f;
+  --line-2: #264752;
+  --line-3: #43676f;
+  --accent: #7cc9d4;
+  --on-accent: #06232b;
+  --sq-light: #dfeae8;
+  --sq-dark: #5a8c99;
+  --sq-coord: #1d4450;
+  --on-ink: #0f2730;
+  --page-top: #103039;
+}
 
 :root[data-look="tidepool"] {
   --last-move: rgb(244 176 140 / .55);
@@ -2190,6 +2232,24 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #4f8a78;
   --g5: #7d8fa6;
 }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="tidepool"]:not([data-theme="light"]) {
+    --g0: #4fa3b1;
+    --g1: #e39d82;
+    --g2: #3a7d90;
+    --g3: #8cc4d0;
+    --g4: #77b39f;
+    --g5: #9fb0c6;
+  }
+}
+:root[data-look="tidepool"][data-theme="dark"] {
+  --g0: #4fa3b1;
+  --g1: #e39d82;
+  --g2: #3a7d90;
+  --g3: #8cc4d0;
+  --g4: #77b39f;
+  --g5: #9fb0c6;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -2207,6 +2267,10 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 }
 :root[data-look="baize"][data-theme="dark"] { --aside: #2d5b48; }
 :root[data-look="tidepool"] { --aside: #1b4a58; --aside-ink: #edf5f4; }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="tidepool"]:not([data-theme="light"]) { --aside: #1c4c5a; }
+}
+:root[data-look="tidepool"][data-theme="dark"] { --aside: #1c4c5a; }
 
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside { background: var(--aside); }
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside :is(h2, li) { color: var(--aside-ink); }
