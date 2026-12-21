@@ -1199,6 +1199,7 @@ const LOOKS = [
   ['chesscom', 'Chess.com', '#f1f1f1 #ffffff #666564 #81b64c #ebecd0 #739552', '#312e2b #262522 #ffffff80 #81b64c #ebecd0 #739552'],
   ['riso', 'Riso', '#e9eff9 #fefdf9 #5f606b #ff4b8b #f8f7f1 #b2c8e8', '#0f0f13 #17171c #a3a3ae #ff6199 #8c9dc2 #5a6d96'],
   ['tidepool', 'Tidepool', '#e2edef #fbfdfd #4b636d #0f6072 #e9f1ef #6c9daa', '#091920 #0f2730 #8aa7af #7cc9d4 #dfeae8 #5a8c99'],
+  ['velvet', 'Velvet', '#ebe4f0 #fdfbfe #625270 #6b2c82 #f0e7ee #a486b4', '#17101e #241a2d #a493af #dcb872 #ebdfe9 #8d6f9e'],
 ] as const;
 const LOOKS_SHOWN = 6;
 

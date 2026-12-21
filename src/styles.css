@@ -2094,6 +2094,40 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   border-color: transparent;
 }
 
+:root[data-look="velvet"] {
+  color-scheme: light;
+  --paper: #fdfbfe;
+  --paper-2: #ebe4f0;
+  --paper-3: #e0d6e8;
+  --sunk: #f4eff7;
+  --ink: #24172e;
+  --ink-2: #4c3c59;
+  --quiet: #625270;
+  --line: #e6deec;
+  --line-2: #d2c6dc;
+  --line-3: #a695b4;
+  --accent: #6b2c82;
+  --on-accent: #ffffff;
+  --sq-light: #f0e7ee;
+  --sq-dark: #a486b4;
+  --sq-coord: #5d3b70;
+  --on-ink: #ffffff;
+  --page-top: #e3d9ea;
+}
+
+:root[data-look="velvet"] {
+  --last-move: rgb(226 180 92 / .5);
+  --selected-sq: rgb(226 180 92 / .62);
+  --dest: rgb(70 30 90 / .42);
+}
+:root[data-look="velvet"] body.product-page { background: linear-gradient(var(--page-top), var(--paper-2) 320px) var(--paper-2) no-repeat; }
+:root[data-look="velvet"] .site-chrome { background: transparent; }
+:root[data-look="velvet"] :is(h1, h2) {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+
 :root[data-look="informator"] {
   --g0: #1f4fc4;
   --g1: #7f9be6;
@@ -2250,6 +2284,14 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   --g4: #77b39f;
   --g5: #9fb0c6;
 }
+:root[data-look="velvet"] {
+  --g0: #6b2c82;
+  --g1: #b9913f;
+  --g2: #3f2558;
+  --g3: #a678b8;
+  --g4: #a04e74;
+  --g5: #6e6a9e;
+}
 
 :root[data-look="informator"] { --aside: #17306f; --aside-ink: #f1f4fc; }
 @media (prefers-color-scheme: dark) {
@@ -2271,6 +2313,7 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   :root[data-look="tidepool"]:not([data-theme="light"]) { --aside: #1c4c5a; }
 }
 :root[data-look="tidepool"][data-theme="dark"] { --aside: #1c4c5a; }
+:root[data-look="velvet"] { --aside: #47285a; --aside-ink: #f5ecf6; }
 
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside { background: var(--aside); }
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside :is(h2, li) { color: var(--aside-ink); }
