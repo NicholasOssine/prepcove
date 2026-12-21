@@ -2375,6 +2375,42 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
 :root[data-look="tidepool"][data-theme="dark"] { --aside: #1c4c5a; }
 :root[data-look="velvet"] { --aside: #47285a; --aside-ink: #f5ecf6; }
 
+:root[data-look] :is(#menu, #modal-card, .sharing-dialog, .product-popover) { background: var(--float); }
+
+:root[data-look] :focus-visible { outline-color: var(--accent); }
+:root[data-look] input:is([type=radio], [type=checkbox]) { accent-color: var(--accent); }
+:root[data-look] :is(input, textarea, select):focus, :root[data-look] .library-search:focus-within { border-color: var(--accent); }
+:root[data-look] :is(.theme-card.selected, .access-option:has(input:checked), .group-pill.chosen, .collection-row.current) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+:root[data-look] .btn.danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: none;
+  color: var(--danger);
+}
+:root[data-look] .btn.danger:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--paper);
+}
+:root[data-look] :is(.sharing-dialog, #modal-card) :is(input:not([type=radio], [type=checkbox], [type=color], [type=range], [type=file]), textarea, select) { background-color: var(--paper); }
+:root[data-look] #report-form > .btn { justify-self: end; }
+
+:root[data-look] .collection-cover-choices button:is(.selected, [aria-pressed="true"], [aria-checked="true"]) { box-shadow: 0 0 0 2px var(--float), 0 0 0 4px var(--accent); }
+
+:root[data-look] .library-resume .btn.primary {
+  background: var(--on-band);
+  border-color: var(--on-band);
+  color: var(--band);
+  box-shadow: none;
+  text-shadow: none;
+}
+:root[data-look] .library-resume .btn.primary:hover {
+  background: color-mix(in srgb, var(--on-band) 86%, var(--band));
+  color: var(--band);
+}
+
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside { background: var(--aside); }
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside :is(h2, li) { color: var(--aside-ink); }
 :root[data-look]:not([data-look="lichess"], [data-look="chesscom"]) .auth-aside h2 span { color: color-mix(in srgb, var(--aside-ink) 74%, var(--aside)); }
@@ -2382,6 +2418,21 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   background: var(--aside-ink);
   stroke: var(--aside);
 }
+
+:root:is([data-look="informator"], [data-look="walnut"], [data-look="baize"], [data-look="tidepool"], [data-look="velvet"]) :is(.pane-tabs button[aria-selected="true"], .crow.current .crow-inner, .fork.aimed, .explorer-chip[aria-pressed="true"]) {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--accent);
+}
+:root:is([data-look="informator"], [data-look="walnut"], [data-look="baize"], [data-look="tidepool"], [data-look="velvet"]) .site-account-actions .btn.primary {
+  background: var(--tint);
+  border-color: transparent;
+  color: var(--accent);
+}
+:root:is([data-look="informator"], [data-look="walnut"], [data-look="baize"], [data-look="tidepool"], [data-look="velvet"]) .site-account-actions .btn.primary:hover { background: color-mix(in srgb, var(--accent) 22%, var(--paper)); }
+
+:root:is([data-look="baize"], [data-look="tidepool"], [data-look="velvet"]) :is(.account-chip, .avatar, .site-account-actions .btn.primary) { background: var(--paper); }
+:root:is([data-look="baize"], [data-look="tidepool"], [data-look="velvet"]) :is(.library-search, .library-toolbar select) { border-color: var(--line-2); }
 
 :root:is([data-look="lichess"], [data-look="chesscom"]) .auth-aside li svg {
   background: var(--act);
