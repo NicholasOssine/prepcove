@@ -190,7 +190,7 @@
       <form id="auth-form">
         <label id="auth-handle-field">Username<input id="auth-handle" name="handle" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_\-]{3,24}" spellcheck="false" autocapitalize="off" title="3 to 24 letters, digits, dashes or underscores"><small id="auth-handle-note" class="field-note" hidden>That username is taken.</small></label>
         <label><span id="auth-login-label">Email</span><input id="auth-email" name="email" type="email" autocomplete="email" spellcheck="false" autocapitalize="off" required></label>
-        <label><span class="label-row"><span>Password</span><button id="auth-forgot" class="text-btn" type="button">Forgot password?</button></span><span class="password-field"><input id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" required><button id="auth-reveal" type="button" aria-label="Show password" aria-pressed="false"><svg class="eye-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/></svg><svg class="eye-shut" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M8.2 4.7A8.9 8.9 0 0 1 10 4.5c5.2 0 8.2 5.5 8.2 5.5a14.4 14.4 0 0 1-2.4 3M5.4 6.1A14 14 0 0 0 1.8 10s3 5.5 8.2 5.5a8.3 8.3 0 0 0 3.6-.8M8.2 8.3a2.6 2.6 0 0 0 3.5 3.5"/></svg></button></span></label>
+        <label for="auth-password"><span class="label-row"><span>Password</span><button id="auth-forgot" class="text-btn" type="button">Forgot password?</button></span><span class="password-field"><input id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" required><button id="auth-reveal" type="button" aria-label="Show password" aria-pressed="false"><svg class="eye-open" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10Z"/><circle cx="10" cy="10" r="2.6"/></svg><svg class="eye-shut" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M8.2 4.7A8.9 8.9 0 0 1 10 4.5c5.2 0 8.2 5.5 8.2 5.5a14.4 14.4 0 0 1-2.4 3M5.4 6.1A14 14 0 0 0 1.8 10s3 5.5 8.2 5.5a8.3 8.3 0 0 0 3.6-.8M8.2 8.3a2.6 2.6 0 0 0 3.5 3.5"/></svg></button></span></label>
         <p id="auth-message" class="form-message" role="status"></p>
         <button id="auth-submit" class="btn primary large" type="submit"></button>
       </form>
@@ -254,9 +254,9 @@
         <button id="workspace-library" type="button">My Cove</button><b aria-hidden="true">/</b>
         <button id="workspace-collection" type="button" aria-haspopup="menu" title="Visibility and collection options"><strong id="workspace-collection-name">My collection</strong><svg class="i chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.5 10 12.5 14 8.5"/></svg></button>
       </nav>
-      <span id="workspace-save-state" class="save-state">Saved on this device</span>
       <button id="live-toggle" class="btn" type="button" hidden aria-pressed="true">Together</button>
       <button id="shared-tools" class="btn" type="button" hidden>Details</button>
+      <span id="workspace-save-state" class="save-state"></span>
       <button id="workspace-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2Z"/><circle cx="10" cy="10" r="2.7"/></svg></button>
     </header>
   <div id="app">

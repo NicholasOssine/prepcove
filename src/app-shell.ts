@@ -78,8 +78,14 @@ const sharing = createSharing(API_URL, openWorkspace, (resume) => {
 let openCollection = '';
 let syncStatus: SyncStatus | null = null;
 const SYNC_TEXT: Record<SyncStatus, string> = {
-  synced: 'Synced', syncing: 'Syncing…', offline: 'Offline, saved on this device', stopped: 'Saved on this device',
+  synced: '', syncing: 'Saving…', offline: 'Offline, saved on this device', stopped: '',
 };
+function paintSaved(status: SyncStatus | null): void {
+  workspaceSave.textContent = status ? SYNC_TEXT[status] : '';
+  workspaceSave.title = status === 'synced' || status === 'syncing' ? 'Changes save to your PrepCove account by themselves, so they are on every device you sign in on, and collaborators see them.'
+    : status === 'offline' ? 'Your changes are safe in this browser and go to your account when you are back online.'
+      : account ? 'This collection is kept in this browser.' : 'This collection is kept in this browser. Log in to have it on your other devices too.';
+}
 const accountSync = createAccountSync(sharing.request, (id) => route === 'workspace' && openCollection === id, () => {
   if (route === 'library') void renderLibrary();
 }, () => {
@@ -89,7 +95,7 @@ const accountSync = createAccountSync(sharing.request, (id) => route === 'worksp
 document.addEventListener('prepcove:account-check', () => { if (account) void accountSync.run(); });
 const liveSync = createLiveSync(sharing.request, () => Boolean(account), (status, detail) => {
   syncStatus = status;
-  workspaceSave.textContent = status ? SYNC_TEXT[status] : 'Saved on this device';
+  paintSaved(status);
   if (detail) window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail }));
 });
 for (const name of ['prepcove:ready', 'prepcove:collection-opened']) {
@@ -160,7 +166,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     views.workspace.hidden = false;
     $('shared-tools').hidden = true;
     $('live-toggle').hidden = true;
-    $('workspace-save-state').textContent = 'Saved on this device';
+    paintSaved(liveSync.onlineId() ? syncStatus : null);
     const activeId = localStorage.getItem(ACTIVE_COLLECTION);
     if (id && (id !== activeId || fromShared)) {
       currentCollectionId = id;
@@ -1567,7 +1573,7 @@ document.addEventListener('prepcove:saving', () => { globalSave.textContent = 'S
 document.addEventListener('prepcove:saved', (event) => {
   if ((event as CustomEvent<{ entries?: number }>).detail?.entries) localStorage.setItem(RETURNING_DEVICE, '1');
   globalSave.textContent = 'Saved on this device';
-  workspaceSave.textContent = liveSync.onlineId() && syncStatus ? SYNC_TEXT[syncStatus] : 'Saved on this device';
+  paintSaved(liveSync.onlineId() ? syncStatus : null);
   if (account && !liveSync.onlineId()) accountSync.soon();
 });
 document.addEventListener('prepcove:save-error', () => { globalSave.textContent = workspaceSave.textContent = 'Could not save'; });
@@ -1576,7 +1582,7 @@ document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); navigate('settings'); }
 });
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js');
+if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
 
 const accountReady = fetch(`${API_URL}/auth/me`, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(async (response) => {
   if (response.status !== 401 && !response.ok) return;

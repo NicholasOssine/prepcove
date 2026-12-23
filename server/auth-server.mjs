@@ -57,6 +57,23 @@ const attempts = new Map();
 const recoveryAttempts = new Map();
 const RECOVERY_MINUTES = 15;
 const reportAttempts = new Map();
+const loginFailures = new Map();
+const signups = new Map();
+setInterval(() => {
+  for (const ledger of [attempts, recoveryAttempts, reportAttempts, loginFailures, signups]) {
+    for (const [key, times] of ledger) if (Date.now() - times.at(-1) > 60 * 60_000) ledger.delete(key);
+  }
+}, 10 * 60_000).unref();
+
+function overLimit(ledger, key, limit, windowMs = 10 * 60_000) {
+  const now = Date.now();
+  const recent = (ledger.get(key) || []).filter((time) => now - time < windowMs);
+  ledger.set(key, recent);
+  return recent.length >= limit;
+}
+function remember(ledger, key) {
+  ledger.set(key, [...(ledger.get(key) || []), Date.now()]);
+}
 
 function allowedOrigin(origin) {
   if (!origin) return true;
@@ -209,8 +226,14 @@ function redirect(response, location, cookie) {
   response.end();
 }
 
+function clientAddress(request) {
+  const direct = request.socket.remoteAddress || 'unknown';
+  if (!/^(?:::1|(?:::ffff:)?127\.)/.test(direct)) return direct;
+  return String(request.headers['x-forwarded-for'] || '').split(',').at(-1).trim() || direct;
+}
+
 function rateLimited(request, ledger = attempts, limit = 12) {
-  const key = request.socket.remoteAddress || 'unknown';
+  const key = clientAddress(request);
   const now = Date.now();
   const recent = (ledger.get(key) || []).filter((time) => now - time < 10 * 60_000);
   if (recent.length >= limit) return true;
@@ -418,7 +441,13 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { user: publicUser(userById(user.id)) }, origin);
     }
     if (request.method === 'POST' && (path === '/api/auth/signup' || path === '/api/auth/login')) {
-      if (rateLimited(request)) return send(response, 429, { message: 'Too many attempts. Try again in a few minutes.' }, origin);
+      const address = clientAddress(request);
+      if (path.endsWith('/signup') && (rateLimited(request, attempts, 60) || overLimit(signups, address, 30, 60 * 60_000))) {
+        return send(response, 429, { message: 'Too many new accounts from here. Try again in an hour.' }, origin);
+      }
+      if (path.endsWith('/login') && overLimit(loginFailures, address, 40)) {
+        return send(response, 429, { message: 'Too many wrong passwords. Try again in a few minutes, or reset your password.' }, origin);
+      }
       const body = await readBody(request);
       const password = String(body.password || '');
       if (password.length < 8 || password.length > 256) return send(response, 400, { message: 'Password must be between 8 and 256 characters.' }, origin);
@@ -432,11 +461,20 @@ const server = createServer(async (request, response) => {
         if (database.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return send(response, 409, { message: 'An account with that email already exists. Log in, or reset your password.' }, origin);
         const user = { id: randomBytes(16).toString('hex'), name, email, handle, avatar: '' };
         database.prepare('INSERT INTO users(id,name,email,password_hash,created_at,handle) VALUES(?,?,?,?,?,?)').run(user.id, user.name, user.email, passwordHash(password), Date.now(), user.handle);
+        remember(signups, address);
         createSession(response, user.id);
         return send(response, 201, { user: publicUser(user) }, origin);
       }
+      const login = String(body.login ?? body.email ?? '').trim().toLowerCase();
+      if (overLimit(loginFailures, 'account:' + login, 10)) {
+        return send(response, 429, { message: 'Too many wrong passwords for this account. Try again in a few minutes, or reset your password.' }, origin);
+      }
       const user = userByLogin(body.login ?? body.email);
-      if (!user || !passwordMatches(password, user.password_hash)) return send(response, 401, { message: 'That username or email and password don’t match.' }, origin);
+      if (!user || !passwordMatches(password, user.password_hash)) {
+        remember(loginFailures, address);
+        remember(loginFailures, 'account:' + login);
+        return send(response, 401, { message: 'That username or email and password don’t match.' }, origin);
+      }
       createSession(response, user.id);
       return send(response, 200, { user: publicUser(user) }, origin);
     }
