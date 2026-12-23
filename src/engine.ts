@@ -67,7 +67,7 @@ export class LocalEngine {
   private ensureWorker(): void {
     if (this.worker) return;
     this.update({ state: 'loading', lines: [] });
-    const url = new URL(`${import.meta.env.BASE_URL}engine/stockfish-17.1-lite-single-03e3232.js`, location.origin);
+    const url = new URL(`${import.meta.env.BASE_URL}engine/stockfish-18-lite-single.js`, location.origin);
     this.worker = new Worker(url);
     this.worker.addEventListener('message', (event: MessageEvent<unknown>) => {
       if (typeof event.data === 'string') this.onLine(event.data);
