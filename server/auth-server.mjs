@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createSharingRoutes, SHARE_BODY_LIMIT } from './sharing.mjs';
 import { createPeopleRoutes, freeHandle, HANDLE, migrateUsers } from './people.mjs';
 import { mailConfigured, sendMail } from './mail.mjs';
+import { createFeedback, FEEDBACK_BODY_LIMIT } from './feedback.mjs';
 import { createPageRoutes } from './pages.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,10 +59,11 @@ const attempts = new Map();
 const recoveryAttempts = new Map();
 const RECOVERY_MINUTES = 15;
 const reportAttempts = new Map();
+const feedbackAttempts = new Map();
 const loginFailures = new Map();
 const signups = new Map();
 setInterval(() => {
-  for (const ledger of [attempts, recoveryAttempts, reportAttempts, loginFailures, signups]) {
+  for (const ledger of [attempts, recoveryAttempts, reportAttempts, feedbackAttempts, loginFailures, signups]) {
     for (const [key, times] of ledger) if (Date.now() - times.at(-1) > 60 * 60_000) ledger.delete(key);
   }
 }, 10 * 60_000).unref();
@@ -157,6 +159,7 @@ function currentUser(request) {
 
 const share = createSharingRoutes(database);
 const people = createPeopleRoutes(database);
+const feedback = createFeedback(database, { sendMail, mailConfigured, to: process.env.PREPCOVE_FEEDBACK_EMAIL || '' });
 const pages = createPageRoutes(database, { template: resolve(root, 'dist', 'index.html') });
 
 function importLichess(id, lichess, rated) {
@@ -194,6 +197,7 @@ function deleteAccount(id) {
       'DELETE FROM shared_collections WHERE owner=?',
     ]) database.prepare(sql).run(id);
     database.prepare('DELETE FROM support_reports WHERE email=?').run(user.email);
+    database.prepare('DELETE FROM site_feedback WHERE user_id=? OR (email<>\'\' AND email=?)').run(id, user.email);
     database.prepare('DELETE FROM users WHERE id=?').run(id);
     database.exec('COMMIT');
   } catch (error) { database.exec('ROLLBACK'); throw error; }
@@ -335,6 +339,13 @@ const server = createServer(async (request, response) => {
           ON CONFLICT(owner) DO UPDATE SET updated_at=excluded.updated_at, archive=excluded.archive`).run(user.id, updatedAt, archive);
         return send(response, 200, { updatedAt }, origin);
       }
+    }
+    if (path === '/api/support/feedback' && request.method === 'POST') {
+      if (request.headers['content-type']?.split(';')[0] !== 'application/json') return send(response, 415, { message: 'JSON is required.' }, origin);
+      if (rateLimited(request, feedbackAttempts, 8)) return send(response, 429, { message: 'You’ve sent a lot of feedback just now. Try again in a few minutes.' }, origin);
+      const body = await readBody(request, FEEDBACK_BODY_LIMIT);
+      const id = feedback.submit(body, { user: currentUser(request), agent: request.headers['user-agent'] });
+      return send(response, 201, { id }, origin);
     }
     if (path === '/api/support/report' && request.method === 'POST') {
       if (request.headers['content-type'] !== 'application/json') return send(response, 415, { message: 'JSON is required.' }, origin);

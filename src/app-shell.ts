@@ -1873,6 +1873,145 @@ reportForm.addEventListener('submit', async (event) => {
   finally { submit.disabled = false; }
 });
 
+const feedbackDialog = $<HTMLDialogElement>('site-feedback-dialog');
+const feedbackForm = $<HTMLFormElement>('site-feedback-form');
+const feedbackList = feedbackDialog.querySelector<HTMLUListElement>('.feedback-file-list')!;
+const feedbackPicker = feedbackDialog.querySelector<HTMLInputElement>('.feedback-drop input')!;
+const feedbackDrop = feedbackDialog.querySelector<HTMLElement>('.feedback-drop')!;
+const feedbackStatus = feedbackForm.querySelector<HTMLElement>('[role="status"]')!;
+const feedbackThanks = feedbackDialog.querySelector<HTMLElement>('.feedback-thanks')!;
+const FEEDBACK_FILES = 5, FEEDBACK_FILE_BYTES = 8 * 1024 * 1024, FEEDBACK_TOTAL_BYTES = 20 * 1024 * 1024;
+const FEEDBACK_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'pdf', 'txt', 'pgn', 'log', 'json', 'csv', 'mp4', 'webm', 'mov'];
+const FEEDBACK_PLACEHOLDERS: Record<string, string> = {
+  idea: 'What would make PrepCove better for you?',
+  confusing: 'What were you trying to do, and where did it get confusing?',
+  like: 'What’s working well for you?',
+  other: 'What’s on your mind?',
+};
+let feedbackFiles: { file: File; url: string }[] = [];
+
+function paintFeedbackFiles(): void {
+  feedbackList.replaceChildren(...feedbackFiles.map(({ file, url }, index) => {
+    const item = document.createElement('li');
+    item.innerHTML = `${url ? `<img alt="" src="${url}">` : `<span class="feedback-file-icon" aria-hidden="true">${escapeHtml((file.name.split('.').pop() || 'file').slice(0, 4).toUpperCase())}</span>`}<span class="feedback-file-name"><strong></strong><small>${formatBytes(file.size)}</small></span><button type="button" class="icon-btn" aria-label="Remove ${escapeHtml(file.name)}"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg></button>`;
+    item.querySelector('strong')!.textContent = file.name;
+    item.querySelector('button')!.addEventListener('click', () => {
+      if (url) URL.revokeObjectURL(url);
+      feedbackFiles.splice(index, 1);
+      paintFeedbackFiles();
+    });
+    return item;
+  }));
+  feedbackDrop.hidden = feedbackFiles.length >= FEEDBACK_FILES;
+}
+
+function addFeedbackFiles(files: Iterable<File>): void {
+  const problems: string[] = [];
+  for (const original of files) {
+    const file = /^image\.\w+$/.test(original.name) && original.type.startsWith('image/')
+      ? new File([original], `screenshot-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${original.type.split('/')[1] || 'png'}`, { type: original.type })
+      : original;
+    const extension = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '';
+    const total = feedbackFiles.reduce((sum, item) => sum + item.file.size, 0);
+    if (feedbackFiles.length >= FEEDBACK_FILES) { problems.push(`Only ${FEEDBACK_FILES} files can be attached.`); break; }
+    if (!FEEDBACK_EXTENSIONS.includes(extension)) problems.push(`${file.name} can’t be attached. Use pictures, PDFs, PGN or text files, or short videos.`);
+    else if (file.size > FEEDBACK_FILE_BYTES) problems.push(`${file.name} is over 8 MB.`);
+    else if (total + file.size > FEEDBACK_TOTAL_BYTES) problems.push(`${file.name} would take the attachments over 20 MB.`);
+    else feedbackFiles.push({ file, url: file.type.startsWith('image/') && extension !== 'heic' ? URL.createObjectURL(file) : '' });
+  }
+  feedbackStatus.textContent = problems.join(' ');
+  feedbackStatus.classList.toggle('problem', problems.length > 0);
+  paintFeedbackFiles();
+}
+
+function resetFeedback(): void {
+  feedbackFiles.forEach(({ url }) => url && URL.revokeObjectURL(url));
+  feedbackFiles = [];
+  feedbackForm.reset();
+  feedbackForm.hidden = false;
+  feedbackThanks.hidden = true;
+  feedbackStatus.textContent = '';
+  feedbackStatus.classList.remove('problem');
+  feedbackForm.querySelector('textarea')!.placeholder = FEEDBACK_PLACEHOLDERS.idea;
+  paintFeedbackFiles();
+}
+
+function openFeedback(): void {
+  if (!feedbackThanks.hidden) resetFeedback();
+  const email = feedbackForm.querySelector<HTMLInputElement>('[name="email"]')!;
+  if (!email.value && account?.email) email.value = account.email;
+  if (!feedbackDialog.open) feedbackDialog.showModal();
+  feedbackForm.querySelector('textarea')!.focus();
+}
+
+$('footer-feedback').addEventListener('click', openFeedback);
+document.addEventListener('prepcove:feedback', openFeedback);
+feedbackDialog.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => feedbackDialog.close()));
+feedbackDialog.addEventListener('close', () => { if (!feedbackThanks.hidden) resetFeedback(); });
+feedbackForm.addEventListener('change', (event) => {
+  const target = event.target as HTMLInputElement;
+  if (target.name === 'kind') feedbackForm.querySelector('textarea')!.placeholder = FEEDBACK_PLACEHOLDERS[target.value] ?? FEEDBACK_PLACEHOLDERS.other;
+});
+feedbackPicker.addEventListener('change', () => { addFeedbackFiles(feedbackPicker.files ?? []); feedbackPicker.value = ''; });
+for (const name of ['dragenter', 'dragover'] as const) {
+  feedbackDialog.addEventListener(name, (event) => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    feedbackDrop.classList.add('over');
+  });
+}
+feedbackDialog.addEventListener('dragleave', (event) => { if (!feedbackDialog.contains(event.relatedTarget as Node | null)) feedbackDrop.classList.remove('over'); });
+feedbackDialog.addEventListener('drop', (event) => {
+  if (!event.dataTransfer?.files.length) return;
+  event.preventDefault();
+  feedbackDrop.classList.remove('over');
+  addFeedbackFiles(event.dataTransfer.files);
+});
+feedbackDialog.addEventListener('paste', (event) => {
+  const files = [...(event.clipboardData?.files ?? [])];
+  if (!files.length) return;
+  event.preventDefault();
+  addFeedbackFiles(files);
+});
+
+const asBase64 = (file: File): Promise<string> => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+  reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+  reader.readAsDataURL(file);
+});
+
+feedbackForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = feedbackForm.querySelector<HTMLButtonElement>('[type=submit]')!;
+  const data = new FormData(feedbackForm);
+  const message = String(data.get('message') || '').trim();
+  const email = String(data.get('email') || '').trim();
+  feedbackStatus.classList.add('problem');
+  if (!message) { feedbackStatus.textContent = 'Write a few words before sending.'; feedbackForm.querySelector('textarea')!.focus(); return; }
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) { feedbackStatus.textContent = 'That reply email doesn’t look right. Fix it, or leave it empty.'; return; }
+  feedbackStatus.classList.remove('problem');
+  submit.disabled = true;
+  feedbackStatus.textContent = feedbackFiles.length ? 'Uploading…' : 'Sending…';
+  try {
+    const files = await Promise.all(feedbackFiles.map(async ({ file }) => ({ name: file.name, data: await asBase64(file) })));
+    const response = await fetch(API_URL + '/support/feedback', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: data.get('kind'), message, email, page: location.pathname, files }),
+    });
+    const result = await response.json().catch(() => null);
+    if (response.status === 413) throw new Error('The attachments are too big to send. Leave some out and try again.');
+    if (!response.ok || !result?.id) throw new Error(result?.message || 'Could not send your feedback. Try again in a moment.');
+    feedbackForm.hidden = true;
+    feedbackThanks.hidden = false;
+    feedbackThanks.querySelector('p')!.textContent = email ? 'Your feedback has been sent. If it needs an answer, you’ll hear back by email.' : 'Your feedback has been sent.';
+    feedbackThanks.querySelector<HTMLButtonElement>('[data-close]')!.focus();
+  } catch (error) {
+    feedbackStatus.classList.add('problem');
+    feedbackStatus.textContent = error instanceof Error && error.message ? error.message : sharing.errorText(error);
+  } finally { submit.disabled = false; }
+});
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -1881,7 +2020,7 @@ function formatBytes(bytes: number): string {
 
 function renderProse(kind: 'privacy' | 'terms'): void {
   const content = kind === 'privacy'
-      ? `<h1>Privacy</h1><p class="prose-lede">Your chess preparation belongs to you.</p><h2>Local data</h2><p>Collections, imported PGNs and analysis settings are stored in this browser. Without an account, they stay there. When you are signed in, they are also kept in your PrepCove account, so they are on all your devices. They stay private unless you change who can open them.</p><h2>Opening explorer</h2><p>When you use the Lichess opening explorer, the current position and database filters are sent to the Lichess explorer service. Your full PGN is not sent. Lichess asks for an account to use its explorer. If you connect yours, the key Lichess issues is kept in this browser, sent only to Lichess, and gives no permissions on your account. Disconnect in Settings at any time.</p><h2>Engine</h2><p>Stockfish analysis runs on this device.</p><h2>Accounts</h2><p>Your name, email, password hash and login sessions are kept by the PrepCove account service. Collections in this browser are added to your account when you sign in.</p><h2>Analytics</h2><p>PrepCove uses Google Analytics to count visits and see which pages are used, so it can be improved. Google receives the pages you open, your browser and device type, and your approximate location. It does not receive your collections or PGNs. You can block it with any ad or tracker blocker, and PrepCove works the same.</p>`
+      ? `<h1>Privacy</h1><p class="prose-lede">Your chess preparation belongs to you.</p><h2>Who runs PrepCove</h2><p>PrepCove is run by an independent developer, who decides what is kept and why. For any question about your data, or to use your rights below, write to ${SUPPORT_EMAIL ? `<a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a>` : 'the Help email at the bottom of the page'}.</p><h2>Local data</h2><p>Collections, imported PGNs and analysis settings are stored in this browser. Without an account, they stay there. When you are signed in, they are also kept in your PrepCove account, so they are on all your devices. They stay private unless you change who can open them.</p><h2>Accounts</h2><p>For an account, PrepCove keeps your username, display name, email address, a hash of your password (never the password itself), your login sessions, and what you add to your profile, such as a picture, ratings and links. If you sign in with Google, PrepCove receives your name and email address from Google. If you sign in with or connect Lichess, it receives your Lichess username and ratings.</p><h2>What others can see</h2><p>Your profile, username and the collections you make public can be seen by anyone. Collections shared with collaborators or by link can be opened by those people. Comments you leave on a collection can be read by everyone who can open it.</p><h2>Feedback and bug reports</h2><p>When you send feedback or report a bug, PrepCove keeps what you write, any files you attach, your reply email if you give one, your username if you are signed in, the page you were on and your browser type. It is emailed to the person running PrepCove, so it can be read and answered. It is deleted with your account, or sooner if you ask.</p><h2>Opening explorer</h2><p>When you use the Lichess opening explorer, the current position and database filters are sent to the Lichess explorer service. Your full PGN is not sent. Lichess asks for an account to use its explorer. If you connect yours, the key Lichess issues is kept in this browser, sent only to Lichess, and gives no permissions on your account. Disconnect in Settings at any time.</p><h2>Engine</h2><p>Stockfish analysis runs on this device.</p><h2>Analytics</h2><p>PrepCove uses Google Analytics to count visits and see which pages are used, so it can be improved. Google receives the pages you open, your browser and device type, and your approximate location. It does not receive your collections or PGNs. You can block it with any ad or tracker blocker, and PrepCove works the same.</p><h2>Services PrepCove uses</h2><p>These companies handle data on PrepCove’s behalf, only to provide these services:</p><ul><li><strong>Resend</strong> sends PrepCove’s emails, such as password reset codes and feedback.</li><li><strong>Google</strong> provides “Continue with Google” and Google Analytics.</li><li><strong>Lichess</strong> provides Lichess sign-in, ratings and the opening explorer.</li></ul><h2>How long</h2><p>Your account and its collections are kept until you delete them. When you delete your account, it is removed from PrepCove’s database straight away, along with your collections, comments, favourites, friends and feedback.</p><h2>Your rights</h2><p>You can see and change your profile in Settings, export your collections from Settings &gt; Storage, and delete your account in Settings &gt; Account. You can also ask for a copy of what PrepCove holds about you, ask for something to be corrected or deleted, or object to how it is used, by writing to ${SUPPORT_EMAIL ? `<a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a>` : 'the Help email at the bottom of the page'}. If you are in Europe or the UK and are unhappy with the answer, you can complain to your data protection authority.</p><h2>Changes</h2><p>If this page changes in a way that matters, PrepCove will say so on the site.</p><p class="prose-updated">Last updated 24 December 2026.</p>`
       : `<h1>Terms of use</h1><p class="prose-lede">PrepCove is a tool for working with chess notation you are entitled to use.</p><h2>Your data</h2><p>You retain ownership of imported collections and annotations. Keep independent exports of preparation you cannot afford to lose.</p><h2>Third-party services</h2><p>Opening explorer results come from Lichess and are subject to that service’s availability and policies.</p><h2>No competitive assistance</h2><p>Do not use engine or explorer features where outside assistance is prohibited.</p>`;
   views.prose.innerHTML = `<div class="prose-card">${content}</div>`;
   document.title = `${kind[0].toUpperCase() + kind.slice(1)} - PrepCove`;
