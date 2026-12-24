@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { INDEX_VERSION, indexCollection, plain, searchRows } from './search.mjs';
+import { cleanOpenings, cleanTags, linesIn, tagWords } from './tags.mjs';
 
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
@@ -40,12 +41,21 @@ function chapterOf(entry, rev, seen) {
   return { uid, rev, title: trim(entry.title, 300), subtitle: trim(entry.subtitle, 300), group: trim(entry.group, 160), pgn: entry.pgn, ...sideOf(entry.side) };
 }
 
+function tagsOf(value, previous) {
+  const tags = cleanTags(Array.isArray(value?.tags) ? value.tags : previous?.tags);
+  const openings = cleanOpenings(Array.isArray(value?.openings) ? value.openings : previous?.openings);
+  return { ...(tags.length ? { tags } : {}), ...(openings.length ? { openings } : {}) };
+}
+const linesOf = (data) => data.chapters.reduce((sum, chapter) => sum + linesIn(chapter.pgn), 0);
+const labelsOf = (data) => JSON.stringify({ tags: data.tags ?? [], openings: data.openings ?? [] });
+
 function meta(value, previous) {
   return {
     name: trim(value?.name, 160) || previous?.name || 'Untitled collection',
     groups: Array.isArray(value?.groups) ? value.groups.slice(0, 10000).map((name) => trim(name, 160)).filter(Boolean) : previous?.groups ?? [],
     coverColour: Math.min(7, Math.max(0, Number.isInteger(value?.coverColour) ? value.coverColour : previous?.coverColour ?? 0)),
     ...sideOf(value?.side ?? previous?.side),
+    ...tagsOf(value, previous),
   };
 }
 
@@ -121,6 +131,12 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     db.exec('ALTER TABLE shared_collections ADD COLUMN cover INTEGER NOT NULL DEFAULT -1');
     db.exec("UPDATE shared_collections SET cover=coalesce(json_extract(payload,'$.coverColour'),-1)");
   }
+  if (!columns.includes('tags')) db.exec("ALTER TABLE shared_collections ADD COLUMN tags TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes('lines')) db.exec('ALTER TABLE shared_collections ADD COLUMN lines INTEGER NOT NULL DEFAULT -1');
+  for (const { id, payload } of db.prepare("SELECT id, payload FROM shared_collections WHERE lines<0 OR tags=''").all()) {
+    const data = JSON.parse(payload);
+    db.prepare('UPDATE shared_collections SET lines=?, tags=? WHERE id=?').run(linesOf(data), labelsOf(data), id);
+  }
 
   const indexes = new Map(db.prepare('SELECT collection_id, body FROM collection_index WHERE version=?').all(INDEX_VERSION)
     .map((row) => [row.collection_id, JSON.parse(row.body)]));
@@ -168,7 +184,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const from = since > row.revision ? 0 : since;
     return {
       revision: row.revision, updatedAt: row.updated_at, editor: row.editor ?? '',
-      meta: { name: data.name, groups: data.groups, coverColour: data.coverColour, ...sideOf(data.side) },
+      meta: { name: data.name, groups: data.groups, coverColour: data.coverColour, ...sideOf(data.side), ...tagsOf(data) },
       order: data.chapters.map((chapter) => chapter.uid),
       chapters: data.chapters.filter((chapter) => (chapter.rev ?? 0) > from || from === 0),
     };
@@ -180,16 +196,16 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const used = db.prepare('SELECT coalesce(sum(bytes),0) AS bytes FROM shared_collections WHERE owner=? AND id<>?').get(row.owner, row.id).bytes;
     if (used + bytes > MAX_OWNER_BYTES) fail(413, 'The owner’s shared storage is full.');
     const mixed = data.chapters.some((chapter) => chapter.side);
-    const done = db.prepare(`UPDATE shared_collections SET payload=?,bytes=?,title=?,entries=?,side=?,revision=revision+1,updated_at=?,updated_by=?,cover=?
+    const done = db.prepare(`UPDATE shared_collections SET payload=?,bytes=?,title=?,entries=?,side=?,revision=revision+1,updated_at=?,updated_by=?,cover=?,tags=?,lines=?
                 WHERE id=? AND revision=?`).run(payload, bytes, data.name, data.chapters.length,
-      mixed ? 'both' : data.side ?? row.side, Date.now(), user.id, coverOf(data), row.id, row.revision);
+      mixed ? 'both' : data.side ?? row.side, Date.now(), user.id, coverOf(data), labelsOf(data), linesOf(data), row.id, row.revision);
     if (!done.changes) fail(409, 'Someone else changed it at the same moment. Try again.');
     changed(row.id);
   };
 
   const FAVOURITES = '(SELECT count(*) FROM collection_saves b WHERE b.collection_id=s.id AND b.user_id<>s.owner) AS favourites';
   const get = db.prepare(`
-    SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
+    SELECT s.id,s.owner,s.cover,s.tags,s.lines,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
            s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
            (SELECT name FROM users e WHERE e.id=s.updated_by) AS editor,
            (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators,
@@ -197,17 +213,25 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     FROM shared_collections s JOIN users u ON u.id=s.owner WHERE s.id=?
   `);
   const getMine = db.prepare(`
-    SELECT s.id,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,s.bytes,
+    SELECT s.id,s.cover,s.tags,s.lines,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,s.bytes,
            u.name AS author,u.handle AS author_handle,(SELECT name FROM users e WHERE e.id=s.updated_by) AS editor,
            (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators
     FROM shared_collections s JOIN users u ON u.id=s.owner WHERE s.owner=? AND s.local_id=?
   `);
   const member = db.prepare('SELECT 1 FROM collection_members WHERE collection_id=? AND user_id=?');
+  const labelsFrom = (text) => {
+    try {
+      const { tags = [], openings = [] } = JSON.parse(text || '{}');
+      return { ...(tags.length ? { tags } : {}), ...(openings.length ? { openings } : {}) };
+    } catch { return {}; }
+  };
   const summary = (row) => ({
     id: row.id, title: row.title, author: row.author, opening: row.opening, side: row.side,
     purpose: row.purpose, entries: row.entries, visibility: row.visibility, revision: row.revision,
     allowCopy: Boolean(row.allow_copy), live: Boolean(row.live), updatedAt: row.updated_at,
     ...(row.cover >= 0 ? { coverColour: row.cover } : {}),
+    ...(row.labels ? labelsFrom(JSON.stringify(row.labels)) : labelsFrom(row.tags)),
+    ...(row.lines >= 0 ? { lines: row.lines } : {}),
     ...(row.favourites !== undefined ? { favourites: row.favourites } : {}),
     ...(row.author_handle ? { authorHandle: row.author_handle } : {}),
     ...(row.editor ? { editor: row.editor } : {}),
@@ -217,7 +241,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const saved = user ? new Set(db.prepare('SELECT collection_id FROM collection_saves WHERE user_id=?').all(user.id).map((row) => row.collection_id)) : new Set();
     return (row) => ({ ...summary(row), saved: saved.has(row.id) });
   };
-  const LIST = `SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
+  const LIST = `SELECT s.id,s.owner,s.cover,s.tags,s.lines,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
            s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,${FAVOURITES}
     FROM shared_collections s JOIN users u ON s.owner=u.id`;
   const membersOf = (id) => db.prepare(`
@@ -271,7 +295,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const sort = trim(url.searchParams.get('sort'), 12);
       const lean = trim(url.searchParams.get('lean'), 8);
       const rows = db.prepare(`
-        SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
+        SELECT s.id,s.owner,s.cover,s.tags,s.lines,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
                s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
                ${FAVOURITES}
         FROM shared_collections s JOIN users u ON s.owner=u.id
@@ -279,6 +303,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
         ORDER BY s.updated_at DESC LIMIT 2000
       `).all(side, side, purpose, purpose);
       if (search) await Promise.race([refreshIndex(), new Promise((go) => { setTimeout(go, 1500).unref?.(); })]);
+      for (const row of rows) { const { tags, openings } = labelsFrom(row.tags); row.tags = tagWords(tags, openings); row.labels = { tags, openings }; }
       const found = searchRows(search, rows, (key) => indexes.get(key));
       return { collections: rank(found, Boolean(search), user, lean, sort).slice(0, 60).map(markSaved(user)), total: found.length };
     }
@@ -317,6 +342,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (body.visibility === 'public' && !trim(body.opening, 120)) fail(400, OPENING_NEEDED);
       const current = getMine.get(user.id, localId);
       const data = snapshot(body.snapshot, (current?.revision ?? 0) + 1);
+      const opening = trim(body.opening, 120) || data.openings?.[0] || '';
       const payload = JSON.stringify(data);
       const bytes = Buffer.byteLength(payload);
       const used = db.prepare('SELECT coalesce(sum(bytes),0) AS bytes FROM shared_collections WHERE owner=?').get(user.id).bytes;
@@ -324,16 +350,16 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (Number(body.revision || 0) !== (current?.revision ?? 0)) fail(409, 'Someone else updated the online copy. Get the latest version first.');
       const shareId = current?.id || key();
       db.prepare(`
-        INSERT INTO shared_collections (id,owner,local_id,visibility,allow_copy,presence,live,title,opening,side,purpose,entries,revision,payload,bytes,updated_at,cover)
-        VALUES (?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?)
+        INSERT INTO shared_collections (id,owner,local_id,visibility,allow_copy,presence,live,title,opening,side,purpose,entries,revision,payload,bytes,updated_at,cover,tags,lines)
+        VALUES (?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(owner,local_id) DO UPDATE SET
           visibility=excluded.visibility,allow_copy=excluded.allow_copy,live=excluded.live,title=excluded.title,
           opening=excluded.opening,side=excluded.side,purpose=excluded.purpose,entries=excluded.entries,
           revision=excluded.revision,payload=excluded.payload,bytes=excluded.bytes,updated_at=excluded.updated_at,
-          updated_by=excluded.owner,cover=excluded.cover
+          updated_by=excluded.owner,cover=excluded.cover,tags=excluded.tags,lines=excluded.lines
       `).run(shareId, user.id, localId, body.visibility, Number(body.allowCopy === true), Number(body.live === true),
-        data.name, trim(body.opening, 120), body.side, body.purpose ?? current?.purpose ?? 'repertoire', data.chapters.length,
-        (current?.revision ?? 0) + 1, payload, bytes, Date.now(), coverOf(data));
+        data.name, opening, body.side, body.purpose ?? current?.purpose ?? 'repertoire', data.chapters.length,
+        (current?.revision ?? 0) + 1, payload, bytes, Date.now(), coverOf(data), labelsOf(data), linesOf(data));
       changed(shareId);
       return { collection: summary(get.get(shareId)) };
     }
@@ -440,7 +466,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const chapters = result.map((uid) => byUid.get(uid));
       if (chapters.length > 10000) fail(400, 'A collection can hold up to 10,000 entries.');
       if (chapters.length !== data.chapters.length || chapters.some((chapter, index) => chapter !== data.chapters[index])) different = true;
-      let details = { name: data.name, groups: data.groups, coverColour: data.coverColour, ...sideOf(data.side) };
+      let details = { name: data.name, groups: data.groups, coverColour: data.coverColour, ...sideOf(data.side), ...tagsOf(data) };
       if (actionBody.meta) {
         const next = meta(actionBody.meta, details);
         if (JSON.stringify(next) !== JSON.stringify(details)) { details = next; different = true; }

@@ -152,8 +152,14 @@ export function createPeopleRoutes(db) {
     if (method !== 'GET' || match[2]) fail(404, 'Not found.');
     const rel = relation(user?.id, them.id);
     const shown = ['public'];
+    const labelsOf = (text) => {
+      try {
+        const { tags = [], openings = [] } = JSON.parse(text || '{}');
+        return { ...(tags.length ? { tags } : {}), ...(openings.length ? { openings } : {}) };
+      } catch { return {}; }
+    };
     const collections = db.prepare(`
-      SELECT s.id,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,
+      SELECT s.id,s.cover,s.tags,s.lines,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,
              u.name AS author, u.handle AS author_handle,
              (SELECT count(*) FROM collection_saves c WHERE c.collection_id=s.id AND c.user_id<>s.owner) AS favourites,
              EXISTS (SELECT 1 FROM collection_saves b WHERE b.collection_id=s.id AND b.user_id=?) AS saved
@@ -164,6 +170,7 @@ export function createPeopleRoutes(db) {
       purpose: row.purpose, entries: row.entries, visibility: row.visibility, revision: row.revision,
       allowCopy: Boolean(row.allow_copy), live: Boolean(row.live), updatedAt: row.updated_at, saved: Boolean(row.saved), favourites: row.favourites,
       ...(row.cover >= 0 ? { coverColour: row.cover } : {}),
+      ...labelsOf(row.tags), ...(row.lines >= 0 ? { lines: row.lines } : {}),
     }));
     return { profile: profileOf(them), relation: rel, friends: friendsOf(them.id), collections };
   };

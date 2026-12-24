@@ -98,6 +98,8 @@ let sharedReadOnly = false;
 let collectionAttribution: StoredWorkspace['attribution'];
 let collectionOnline: StoredWorkspace['online'];
 let collectionCoverColour = 0;
+let collectionTags: string[] = [];
+let collectionOpenings: string[] = [];
 const defaultCoverColour = (id: string): number => [...id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 6;
 document.addEventListener('prepcove:cover-colour', (event) => {
   const detail = (event as CustomEvent<{ id: string; colour: number }>).detail;
@@ -133,6 +135,8 @@ interface UndoState {
   collectionName: string;
   coverColour: number;
   side: Side | undefined;
+  tags: string[];
+  openings: string[];
   selected: number[];
   anchor: number | null;
   current: Chapter | null;
@@ -156,6 +160,8 @@ function captureUndo(label: string, includeTree = false): UndoState {
     collectionName,
     coverColour: collectionCoverColour,
     side: collectionSide,
+    tags: [...collectionTags],
+    openings: [...collectionOpenings],
     selected: [...selected],
     anchor: selectionAnchor,
     current,
@@ -195,6 +201,8 @@ function undoLastAction(): void {
   collectionName = state.collectionName;
   collectionCoverColour = state.coverColour;
   collectionSide = state.side;
+  collectionTags = [...state.tags];
+  collectionOpenings = [...state.openings];
   selected.clear();
   for (const id of state.selected) selected.add(id);
   selectionAnchor = state.anchor;
@@ -2640,6 +2648,7 @@ async function persistWorkspace(reportFailure = false): Promise<void> {
       currentIndex: Math.max(0, current ? chapters.indexOf(current) : 0),
       createdAt: collectionCreatedAt, updatedAt: Date.now(), pinned: collectionPinned,
       coverColour: collectionCoverColour, side: collectionSide,
+      ...(collectionTags.length ? { tags: collectionTags } : {}), ...(collectionOpenings.length ? { openings: collectionOpenings } : {}),
       attribution: collectionAttribution, online: collectionOnline,
     }, true);
     workspaceSaveFailed = false;
@@ -2665,6 +2674,8 @@ async function restoreWorkspace(id = collectionId): Promise<void> {
     collectionCoverColour = saved?.coverColour ?? defaultCoverColour(id);
     collectionGroups = saved?.groups ? [...saved.groups] : [];
     collectionSide = saved?.side;
+    collectionTags = [...saved?.tags ?? []];
+    collectionOpenings = [...saved?.openings ?? []];
     if (!saved?.chapters.length) { applyFilter(); clearViewer(); return; }
     const sourceCache = new Map<string, { source: Uint8Array; games: ReturnType<typeof scanGames> }>();
     for (const stored of saved.chapters) {
@@ -3576,6 +3587,7 @@ export async function sharingSnapshot(id: string): Promise<CollectionSnapshot> {
   if (sharedReadOnly || id !== collectionId) throw new Error('Open the local collection first.');
   const snapshot: CollectionSnapshot = {
     name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, chapters: [],
+    ...(collectionTags.length ? { tags: collectionTags } : {}), ...(collectionOpenings.length ? { openings: collectionOpenings } : {}),
   };
   if (!collectionSide) await learnSides();
   const sides = chapters.map(sideOf);
@@ -3657,7 +3669,10 @@ function syncChapterOf(chapter: Chapter): { data: SyncChapter; sig: string } {
   return result;
 }
 
-const syncMeta = (): SyncMeta => ({ name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, ...(collectionSide ? { side: collectionSide } : {}) });
+const syncMeta = (): SyncMeta => ({
+  name: collectionName, groups: knownGroups(), coverColour: collectionCoverColour, ...(collectionSide ? { side: collectionSide } : {}),
+  tags: collectionTags, openings: collectionOpenings,
+});
 
 export interface SyncState {
   order: string[];
@@ -3732,6 +3747,8 @@ export function applyOnlineChanges(id: string, changes: CollectionChanges, plan:
       collectionGroups = [...(changes.meta.groups ?? [])];
       if (changes.meta.side) collectionSide = changes.meta.side;
       if (changes.meta.coverColour !== undefined) collectionCoverColour = changes.meta.coverColour;
+      collectionTags = [...changes.meta.tags ?? []];
+      collectionOpenings = [...changes.meta.openings ?? []];
     }
     collectionOnline = online;
     setEmpty(!chapters.length);
@@ -3813,6 +3830,8 @@ export function displaySharedSnapshot(snapshot: CollectionSnapshot, position: Pi
       return { ...makeChapter(stored.title, stored.subtitle, undefined, stored.group ?? ''), ...(stored.uid ? { uid: stored.uid } : {}), source, entry, side: stored.side };
     }).filter((entry) => entry.entry);
     collectionSide = snapshot.side;
+    collectionTags = [...snapshot.tags ?? []];
+    collectionOpenings = [...snapshot.openings ?? []];
     collectionName = snapshot.name || 'Shared collection';
     el.collectionName.textContent = collectionName;
     collectionGroups = snapshot.groups ?? [];

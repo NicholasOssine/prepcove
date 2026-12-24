@@ -1,6 +1,6 @@
 import type { StoredChapter, StoredWorkspace } from './storage.js';
 
-export type CollectionSnapshot = Pick<StoredWorkspace, 'name' | 'groups' | 'coverColour' | 'side'> & {
+export type CollectionSnapshot = Pick<StoredWorkspace, 'name' | 'groups' | 'coverColour' | 'side' | 'tags' | 'openings'> & {
   chapters: (Pick<StoredChapter, 'uid' | 'title' | 'subtitle' | 'group' | 'side'> & { pgn: string })[];
 };
 
@@ -8,7 +8,7 @@ export interface CollectionChanges {
   revision: number;
   updatedAt?: number;
   editor?: string;
-  meta?: { name: string; groups?: string[]; side?: 'white' | 'black'; coverColour?: number };
+  meta?: { name: string; groups?: string[]; side?: 'white' | 'black'; coverColour?: number; tags?: string[]; openings?: string[] };
   order?: string[];
   chapters?: { uid: string; title: string; subtitle: string; group?: string; side?: 'white' | 'black'; pgn: string }[];
   rejected?: string[];
@@ -21,6 +21,9 @@ export interface CollectionSummary {
   saved?: boolean;
   favourites?: number;
   coverColour?: number;
+  tags?: string[];
+  openings?: string[];
+  lines?: number;
   role?: 'owner' | 'collaborator' | 'favourite';
   title: string;
   author: string;

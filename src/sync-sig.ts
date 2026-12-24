@@ -12,6 +12,8 @@ export interface SyncMeta {
   groups?: string[];
   side?: 'white' | 'black';
   coverColour?: number;
+  tags?: string[];
+  openings?: string[];
 }
 
 export function fingerprint(text: string): string {
@@ -32,7 +34,8 @@ export const chapterSig = (chapter: Omit<SyncChapter, 'uid'>): string =>
 export const orderSig = (uids: string[]): string => fingerprint(uids.join(','));
 
 export const metaSig = (meta: SyncMeta): string =>
-  fingerprint(JSON.stringify([meta.name, meta.groups ?? [], meta.side ?? '', meta.coverColour ?? 0]));
+  fingerprint(JSON.stringify([meta.name, meta.groups ?? [], meta.side ?? '', meta.coverColour ?? 0,
+    ...(meta.tags?.length || meta.openings?.length ? [meta.tags ?? [], meta.openings ?? []] : [])]));
 
 export interface SyncBase { chapters: Record<string, string>; order: string; meta: string }
 

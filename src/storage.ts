@@ -28,6 +28,8 @@ export interface StoredWorkspace {
   openedAt?: number;
   pinned?: boolean;
   coverColour?: number;
+  tags?: string[];
+  openings?: string[];
   attribution?: { collectionId: string; author: string; title: string; revision: number };
   online?: OnlineLink;
 }

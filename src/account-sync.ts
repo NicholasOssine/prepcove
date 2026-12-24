@@ -18,6 +18,7 @@ export async function editableCopy(shared: SharedCollection, owner = shared.owne
   const now = Date.now();
   await storeWorkspace({
     id, name: snapshot.name || collection.title, groups: snapshot.groups ?? [], side: snapshot.side, coverColour: snapshot.coverColour,
+    ...(snapshot.tags ? { tags: snapshot.tags } : {}), ...(snapshot.openings ? { openings: snapshot.openings } : {}),
     chapters: snapshot.chapters.map((chapter) => ({ uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side, pgn: chapter.pgn })),
     currentIndex: 0, createdAt: now, updatedAt: now, online: { id: collection.id, revision: 0, owner },
   });

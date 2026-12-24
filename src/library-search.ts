@@ -1,4 +1,5 @@
 import { indexCollection, namesOnly, searchRows, type SearchIndex } from '../server/search.mjs';
+import { tagWords } from '../server/tags.mjs';
 import { scanGames } from './parser.js';
 import { getSource, type StoredWorkspace } from './storage.js';
 
@@ -48,6 +49,7 @@ export async function searchLibrary(text: string, workspaces: StoredWorkspace[],
   if (!ready) void all.then(more);
   const rows = workspaces.map((workspace) => ({
     id: workspace.id, title: workspace.name ?? '', opening: '', author: workspace.attribution?.author ?? '', side: workspace.side, workspace,
+    tags: tagWords(workspace.tags, workspace.openings),
   }));
   const found = searchRows(text, rows, (id) => readings.get(id)?.full ?? readings.get(id)?.names)
     .sort((a, b) => b.match - a.match).map(({ row }) => row.workspace);

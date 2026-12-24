@@ -3,8 +3,9 @@ import { makeFen } from 'chessops/fen';
 import { parsePgn } from 'chessops/pgn';
 import { makeSanAndPlay, parseSan } from 'chessops/san';
 import { OPENINGS } from './openings.mjs';
+import { linesIn } from './tags.mjs';
 
-export const INDEX_VERSION = 2;
+export const INDEX_VERSION = 3;
 const DEPTH = 24;
 const POSITION_DEPTH = 14;
 const MAX_POSITIONS = 3000;
@@ -42,6 +43,7 @@ function readEntry(pgn, add) {
   if (game.headers.get('FEN') || game.headers.get('SetUp') === '1') return false;
   const lookup = named();
   const openings = new Map(), positions = new Map(), sans = new Map();
+  const ends = { white: 0, black: 0 };
   const more = (map, key, lines) => map.set(key, (map.get(key) ?? 0) + lines);
   const walk = (node, position, depth, playedAbove, namesAbove, movesAbove, last) => {
     let here = namesAbove, own = [], key;
@@ -68,13 +70,17 @@ function readEntry(pgn, add) {
         lines += count;
       }
     }
+    if (!lines && depth && depth < DEPTH) ends[depth % 2 ? 'white' : 'black']++;
     lines ||= 1;
     for (const index of own) more(openings, index, lines);
     if (depth && depth <= POSITION_DEPTH) more(positions, key, lines);
     return lines;
   };
   const total = walk(game.moves, Chess.default(), 0, new Set(), new Set(), new Set(), '');
-  add(openings, positions, sans, total);
+  const declared = game.headers.get('Orientation')?.trim().toLowerCase();
+  const side = declared === 'white' || declared === 'black' ? declared
+    : ends.white > ends.black ? 'white' : ends.black > ends.white ? 'black' : '';
+  add(openings, positions, sans, total, side);
   return true;
 }
 
@@ -92,11 +98,16 @@ const pause = () => new Promise((go) => { setTimeout(go, 0); });
 
 export async function indexCollection(data) {
   const openings = new Map(), positions = new Map(), sans = new Map();
-  let read = 0, since = Date.now();
+  let read = 0, lines = 0, since = Date.now();
+  const sides = { white: 0, black: 0 };
   const into = (total, part, lines) => { for (const [key, count] of part) total.set(key, (total.get(key) ?? 0) + Math.min(1, count / lines)); };
   for (const chapter of data.chapters) {
     try {
-      if (readEntry(chapter.pgn ?? '', (o, p, s, lines) => { into(openings, o, lines); into(positions, p, lines); into(sans, s, lines); })) read++;
+      lines += linesIn(chapter.pgn ?? '');
+      if (readEntry(chapter.pgn ?? '', (o, p, s, lines, side) => {
+        into(openings, o, lines); into(positions, p, lines); into(sans, s, lines);
+        if (side) sides[side]++;
+      })) read++;
     } catch {}
     if (Date.now() - since > 12) { await pause(); since = Date.now(); }
   }
@@ -104,7 +115,8 @@ export async function indexCollection(data) {
     .map(([key, sum]) => [key, Math.max(.001, Math.round(sum / Math.max(1, read) * 1000) / 1000)]));
   return {
     openings: shares(openings), positions: shares(positions, MAX_POSITIONS), sans: shares(sans, 800),
-    ...indexNames(data),
+    ...indexNames(data), lines,
+    sides,
   };
 }
 
@@ -175,7 +187,8 @@ const sideFactor = (row, side) => !side ? 1 : row.side === side ? 1.4 : row.side
 
 export function relevance(query, row, index, loose = false) {
   const title = wordsOf(row.title), opening = wordsOf(row.opening), author = wordsOf(`${row.author} ${row.author_handle ?? ''}`);
-  const typed = [[title, 6], [opening, 5], [author, 4]];
+  const tags = wordsOf(row.tags ?? '');
+  const typed = [[title, 6], [opening, 5], [tags, 5], [author, 4]];
   const typedScore = (term) => Math.max(term === row.side ? 3 : 0, ...typed.map(([words, weight]) => best(term, words) * weight));
   const scoreAll = (terms) => {
     const together = terms.length > 1 && openingWords.some((words) => terms.every((term) => words.includes(term)));
@@ -208,7 +221,7 @@ export function relevance(query, row, index, loose = false) {
   };
   const parts = scoreAll(query.needed);
   if (query.moves.length) {
-    const written = [...title, ...opening];
+    const written = [...title, ...opening, ...tags];
     let score = 0;
     if (index && query.position) score = 6 * (.2 + .8 * (index.positions[query.position] ?? 0)) * Number(query.position in index.positions) * sideFactor(row, query.side);
     if (index && (!query.position || (loose && query.moves.length > 1))) {
@@ -223,7 +236,7 @@ export function relevance(query, row, index, loose = false) {
   let score = parts.reduce((sum, part) => sum + part, 0) / parts.length;
   for (const term of query.optional) score += Math.min(.4, scoreAll([term])[0] / 10);
   if (query.phrase) {
-    const names = [title.join(' '), opening.join(' ')];
+    const names = [title.join(' '), opening.join(' '), ...(row.tags ?? '').split('\n').map((tag) => wordsOf(tag).join(' ')).filter(Boolean)];
     if (names.includes(query.phrase)) score += 3;
     else if (names.some((name) => name.startsWith(query.phrase))) score += 1.5;
   }

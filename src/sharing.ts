@@ -3,6 +3,7 @@ import { commonOpening, currentSharedPosition, goToSharedPosition, onlineLink, s
 import { listWorkspaces, storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
 import { coveCover, defaultCover } from './cover.js';
+import { cardTags, linesText } from './tag-ui.js';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
@@ -187,8 +188,11 @@ export function onlineCards(container: HTMLElement, collections: CollectionSumma
       by.append(author);
       copy.append(by);
     }
-    const side = collection.side === 'both' ? 'White and Black' : collection.side === 'white' ? 'For White' : 'For Black';
-    copy.append(el('small', `${collection.entries.toLocaleString()} ${collection.entries === 1 ? 'entry' : 'entries'} · ${side}`));
+    const lines = collection.lines ? ` · ${linesText(collection.lines)}` : '';
+    copy.append(el('small', `${collection.entries.toLocaleString()} ${collection.entries === 1 ? 'entry' : 'entries'}${lines}`));
+    const side = collection.side === 'white' || collection.side === 'black' || collection.side === 'both' ? collection.side : undefined;
+    const tags = cardTags(side, collection.tags, collection.openings);
+    if (tags) copy.append(tags);
     const note = mine && collection.visibility !== 'public' ? accessOptions.find(([key]) => key === collection.visibility)![1]
       : !mine && collection.visibility === 'private' ? 'Shared with you' : '';
     if (note) copy.append(el('em', note));
@@ -275,6 +279,7 @@ function snapshotWorkspace(snapshot: CollectionSnapshot, collection: CollectionS
   const now = Date.now();
   return {
     id, name: snapshot.name || collection.title, groups: snapshot.groups ?? [], side: snapshot.side, coverColour: snapshot.coverColour,
+    ...(snapshot.tags ? { tags: snapshot.tags } : {}), ...(snapshot.openings ? { openings: snapshot.openings } : {}),
     chapters: snapshot.chapters.map((chapter) => ({ uid: chapter.uid, title: chapter.title, subtitle: chapter.subtitle, group: chapter.group, side: chapter.side, pgn: chapter.pgn })),
     currentIndex: 0, createdAt: now, updatedAt: now, online: { id: collection.id, revision: collection.revision },
   };
