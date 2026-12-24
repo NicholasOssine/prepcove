@@ -155,11 +155,10 @@
           <span><strong id="quick-start-files"></strong><span class="drop-hint">Drop PGN files here, or <u>choose files</u></span></span>
         </label>
         <button id="quick-start-clear" type="button" class="text-btn" hidden>Remove files</button>
-        <details class="quick-paste"><summary>Paste PGN instead</summary><textarea name="pgn" rows="6" spellcheck="false" aria-label="PGN" placeholder="[Event &quot;…&quot;]&#10;1. e4 e5 2. Nf3 …"></textarea></details>
+        <textarea class="quick-paste" name="pgn" rows="5" spellcheck="false" aria-label="PGN" placeholder="Or paste PGN here&#10;1. e4 e5 2. Nf3 …"></textarea>
       </div>
       <p id="quick-start-status" class="sharing-status" role="status"></p>
       <div class="sharing-actions">
-        <button id="quick-start-cancel" type="button" class="btn">Cancel</button>
         <button type="submit" class="btn primary">Create collection</button>
       </div>
     </form>
@@ -255,8 +254,11 @@
         <button id="workspace-collection" type="button" aria-haspopup="menu" title="Visibility and collection options"><strong id="workspace-collection-name">My collection</strong><svg class="i chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.5 10 12.5 14 8.5"/></svg></button>
       </nav>
       <button id="shared-star" class="star-btn" type="button" hidden aria-pressed="false"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.9 2.1 4.4 4.8.6-3.5 3.3.9 4.8L10 13.7 5.7 16l.9-4.8-3.5-3.3 4.8-.6Z"/></svg><span></span></button>
-      <button id="live-toggle" class="btn" type="button" hidden aria-pressed="true">Together</button>
-      <button id="shared-tools" class="btn" type="button" hidden>Details</button>
+      <button id="shared-tools" class="btn shared-details" type="button" hidden>Details</button>
+      <div id="live-toggle" class="live-switch" role="group" aria-label="Board" hidden>
+        <button type="button" data-follow="true" aria-pressed="true"><i aria-hidden="true"></i>Follow live</button>
+        <button type="button" data-follow="false" aria-pressed="false">On my own</button>
+      </div>
       <span id="workspace-save-state" class="save-state"></span>
       <button id="workspace-settings" class="icon-btn" type="button" aria-label="Settings" title="Settings"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2Z"/><circle cx="10" cy="10" r="2.7"/></svg></button>
     </header>

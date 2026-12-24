@@ -232,6 +232,7 @@ const PATHS = {
   train: '<path d="M16.2 8.2A6.6 6.6 0 1 0 16.6 11M16.6 4.4v3.9h-3.9"/>',
   share: '<path d="M10 12.6V3.4M6.8 6.4 10 3.2l3.2 3.2M4.6 11v4.4a1.4 1.4 0 0 0 1.4 1.4h8a1.4 1.4 0 0 0 1.4-1.4V11"/>',
   plus: '<path d="M10 4.8v10.4M4.8 10h10.4"/>',
+  gear: '<path d="M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2Z"/><circle cx="10" cy="10" r="2.7"/>',
   file: '<path d="M11.5 2.9H6.2a1.8 1.8 0 0 0-1.8 1.8v10.6a1.8 1.8 0 0 0 1.8 1.8h7.6a1.8 1.8 0 0 0 1.8-1.8V6.9zM11.4 2.9v4h4.2"/>',
   clipboard: '<path d="M7.6 4.1H6.2a1.6 1.6 0 0 0-1.6 1.6v9.6a1.6 1.6 0 0 0 1.6 1.6h7.6a1.6 1.6 0 0 0 1.6-1.6V5.7a1.6 1.6 0 0 0-1.6-1.6h-1.4"/><rect x="7.6" y="2.6" width="4.8" height="3" rx="1.1"/>',
   archive: '<rect x="3" y="4.2" width="14" height="3.4" rx="1.2"/><path d="M4.4 7.6v7a1.6 1.6 0 0 0 1.6 1.6h8a1.6 1.6 0 0 0 1.6-1.6v-7M8.2 10.6h3.6"/>',
@@ -2336,8 +2337,7 @@ function openCollectionMenu(e: Event): void {
   showMenuAt(fromCrumb ? r.left : r.right, r.bottom + 6, [
     menuItem('Visibility…', () => document.dispatchEvent(new Event('prepcove:visibility')), { icon: 'share' }),
     menuSep(),
-    menuItem('New collection…', newCollectionDialog, { icon: 'plus' }),
-    menuItem('Collection settings…', () => void collectionSettingsDialog(), { icon: 'pencil' }),
+    menuItem('Collection settings…', () => void collectionSettingsDialog(), { icon: 'gear' }),
     menuItem('Choose cover colour…', collectionCoverDialog, { icon: 'palette' }),
     menuSep(),
     menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),

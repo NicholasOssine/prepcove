@@ -141,7 +141,7 @@ function showLink(container: HTMLElement, url: URL, text: string): void {
   container.hidden = false;
 }
 
-function copyText(text: string, control: HTMLButtonElement): Promise<boolean> {
+function copyText(text: string, control: HTMLElement): Promise<boolean> {
   const label = control.textContent;
   return (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error())).then(() => {
     control.textContent = 'Copied';
@@ -532,43 +532,37 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     dialogHeading(shareDialog, 'share-title', collection.title);
     const status = el('p', '', 'sharing-status');
     status.setAttribute('role', 'status');
-    const byline = el('p', '', 'sharing-about');
+    const byline = el('p', '', 'sharing-about details-byline');
+    const facts = [`${collection.entries.toLocaleString()} ${collection.entries === 1 ? 'entry' : 'entries'}`,
+      `updated ${new Date(collection.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`].join(' · ');
     if (collection.authorHandle) {
       const author = el('a', collection.author);
       author.href = profileUrl(collection.authorHandle);
       author.dataset.route = 'profile';
-      byline.append('By ', author, `, updated ${new Date(collection.updatedAt).toLocaleDateString()}`);
-    } else byline.textContent = `By ${collection.author}, updated ${new Date(collection.updatedAt).toLocaleDateString()}`;
-    const actions = el('div', '', 'sharing-actions');
-    if (shared.canEdit) actions.append(button(shared.owner ? 'Edit in My Cove' : 'Edit', () => void editLocally(shared), 'primary'));
-    if (!shared.canEdit && collection.allowCopy) actions.append(button('Save as my own collection', async () => {
+      byline.append('By ', author, ` · ${facts}`);
+    } else byline.textContent = `By ${collection.author} · ${facts}`;
+    let main: HTMLButtonElement | null = null;
+    if (shared.canEdit) main = button(shared.owner ? 'Edit in My Cove' : 'Edit', () => void editLocally(shared), 'primary');
+    else if (collection.allowCopy) main = button('Save as my own collection', async () => {
       try { shareDialog.close(); await saveCopy(shared, currentSharedPosition().entry); }
       catch (error) { status.textContent = errorText(error); }
-    }, 'primary'));
-    if (collection.allowCopy || shared.canEdit) actions.append(button('Export PGN', () => downloadPgn(shared)));
-    if (!shared.owner && hasOpenLink(collection.visibility)) {
-      const save = button(shared.saved ? 'Remove from favourites' : 'Add to favourites', async () => {
-        const toggle = async () => {
-          save.disabled = true;
-          try {
-            const { saved } = await request<{ saved: boolean }>(collection.id + '/save', { saved: !shared.saved });
-            shared.saved = saved;
-            save.textContent = saved ? 'Remove from favourites' : 'Add to favourites';
-            status.textContent = saved ? 'Added to favourites. Find it in My Cove, under Favourites.' : 'Removed from favourites.';
-          } catch (error) { status.textContent = errorText(error); }
-          finally { save.disabled = false; }
-        };
-        if (requireAccount(() => {
-          void request<SharedCollection>(collection.id).then(async (fresh) => {
-            if (!fresh.saved) await request(collection.id + '/save', { saved: true });
-            location.assign(collectionUrl(collection.id).href);
-          }).catch(() => location.assign(collectionUrl(collection.id).href));
-        })) await toggle();
-      });
-      actions.append(save);
-    }
-    if (shared.canComment) actions.append(button('Feedback', () => { shareDialog.close(); void feedback(shared); }));
-    shareDialog.append(byline, actions);
+    }, 'primary');
+    main?.classList.add('details-main');
+    const tiles = el('div', '', 'details-tiles');
+    const tile = (label: string, path: string, action: (label: HTMLElement) => void) => {
+      const node = el('button', '', 'details-tile');
+      node.type = 'button';
+      node.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+      const text = el('span', label);
+      node.append(text);
+      node.addEventListener('click', () => action(text));
+      tiles.append(node);
+    };
+    if (collection.allowCopy || shared.canEdit) tile('Export PGN', 'M10 3.5v9M6.4 9 10 12.6 13.6 9M4 15.5h12', () => downloadPgn(shared));
+    if (hasOpenLink(collection.visibility)) tile('Copy link', 'M8.4 11.6a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-.9.9M11.6 8.4a3 3 0 0 0-4.2 0L4.8 11a3 3 0 0 0 4.2 4.2l.9-.9', (text) => void copyText(collectionUrl(collection.id).href, text));
+    if (collection.visibility !== 'private' || !shared.owner || collection.collaborators) tile('Copy position link', 'M3.5 3.5h13v13h-13zM3.5 10h13M10 3.5v13', () => positionLink(shared));
+    if (shared.canComment) tile('Feedback', 'M4.2 4.1h11.6a1.7 1.7 0 0 1 1.7 1.7v6.5a1.7 1.7 0 0 1-1.7 1.7H9l-4.4 3v-3.2a1.7 1.7 0 0 1-1.4-1.7V5.8a1.7 1.7 0 0 1 1-1.7Z', () => { shareDialog.close(); void feedback(shared); });
+    shareDialog.append(byline, ...(main ? [main] : []), tiles);
     if (shared.owner) {
       const [, who] = accessChoice(collection.visibility, (value) => void saveAccess(collection, value, status, () => tools(shared)));
       const part = section('Who can open it');
@@ -580,17 +574,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
         who.querySelector('input:checked')?.closest('.access-option')?.append(copy);
       }
     }
-    const extras = el('div', '', 'sharing-extras');
-    if (hasOpenLink(collection.visibility)) {
-      const copy = button('Copy link', () => void copyText(collectionUrl(collection.id).href, copy), 'quiet');
-      if (!shared.owner) extras.append(copy);
-    }
-    if (collection.visibility !== 'private' || !shared.owner || collection.collaborators) extras.append(button('Copy position link', () => positionLink(shared), 'quiet'));
-    extras.append(button('Report a bug', () => {
-      shareDialog.close();
-      document.dispatchEvent(new Event('prepcove:report'));
-    }, 'quiet'));
-    shareDialog.append(status, extras);
+    shareDialog.append(status);
   }
 
   function positionLink(shared: SharedCollection): void {

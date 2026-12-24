@@ -544,9 +544,8 @@ async function keepTogether(shared: SharedCollection, run: number): Promise<void
   let latest: LiveState | null = null;
   const paint = () => {
     toggle.hidden = false;
-    toggle.setAttribute('aria-pressed', String(following));
-    toggle.textContent = following ? 'Together' : 'On your own';
-    toggle.title = following ? 'Everyone here sees the same position. Click to look around by yourself.' : 'Click to go back to the shared position.';
+    toggle.querySelectorAll<HTMLButtonElement>('button').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.follow === 'true') === following)));
+    toggle.title = following ? 'Your board follows the shared position, live.' : 'You are looking around by yourself. Choose Follow live to rejoin.';
   };
   const lead = () => { driveLive(following && shared.canComment ? send : null); };
   let sending = false, again = false;
@@ -563,7 +562,9 @@ async function keepTogether(shared: SharedCollection, run: number): Promise<void
     } while (again);
     sending = false;
   }
-  toggle.onclick = () => {
+  toggle.onclick = (event) => {
+    const chosen = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-follow]');
+    if (!chosen || (chosen.dataset.follow === 'true') === following) return;
     following = !following;
     paint();
     if (following && latest) followLive(latest);
@@ -598,7 +599,7 @@ const quickTitle = quickForm.elements.namedItem('title') as HTMLInputElement;
 const quickFile = quickForm.elements.namedItem('files') as HTMLInputElement;
 const quickPgn = quickForm.elements.namedItem('pgn') as HTMLTextAreaElement;
 const quickStatus = $('quick-start-status');
-const quickCancel = $('quick-start-cancel');
+const quickCancel = $('quick-start-close');
 let droppedFiles: File[] = [];
 let quickBusy = false;
 
@@ -639,7 +640,6 @@ $('quick-start-close').addEventListener('click', () => { if (!quickBusy) quickDi
   });
 }
 quickPgn.addEventListener('input', paintQuickStart);
-quickCancel.addEventListener('click', () => { if (!quickBusy) quickDialog.close(); });
 quickDialog.addEventListener('cancel', (event) => { if (quickBusy) event.preventDefault(); });
 quickDialog.addEventListener('close', () => { droppedFiles = []; quickForm.reset(); });
 quickFile.addEventListener('change', () => {
@@ -793,7 +793,7 @@ function openCardMenu(anchor: HTMLElement, workspace: StoredWorkspace): void {
   popover.innerHTML = `
     <button data-action="open">${icon('M4 10h12M11 5l5 5-5 5')}Open</button>
     <button data-action="share">${icon('M10 13V3M6 7l4-4 4 4M4 12v5h12v-5')}Visibility</button>
-    <button data-action="settings">${icon('M4 6h12M4 14h12M8 3.8v4.4M12 11.8v4.4')}Collection settings</button>
+    <button data-action="settings">${icon('M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2ZM12.7 10a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0Z')}Collection settings</button>
     <button data-action="pin">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}${workspace.pinned ? 'Unpin' : 'Pin to top'}</button>
     <button data-action="cover">${icon('M10 2.8a7.2 7.2 0 0 0 0 14.4c1 0 1.6-.7 1.6-1.5 0-.4-.2-.8-.4-1-.3-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4h1.3a3.6 3.6 0 0 0 3.6-3.6c0-3.2-3.2-5.9-7.2-5.9Z')}Choose cover colour</button>
     <button data-action="duplicate">${icon('M7 6V4h8a1 1 0 0 1 1 1v8h-2M5 7h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z')}Duplicate</button>
