@@ -35,7 +35,16 @@ class Session {
   schedule(delay = PUSH_DELAY): void {
     if (this.stopped) return;
     window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => void this.serial(() => this.push()), delay);
+    this.timer = window.setTimeout(() => { this.timer = 0; void this.serial(() => this.push()); }, delay);
+  }
+
+  async flush(): Promise<void> {
+    if (this.timer) {
+      window.clearTimeout(this.timer);
+      this.timer = 0;
+      void this.serial(() => this.push());
+    }
+    await this.queue;
   }
 
   private serial<T>(work: () => Promise<T>): Promise<T | undefined> {
@@ -166,11 +175,14 @@ export function createLiveSync(request: Request, signedIn: () => boolean, report
     if (session && !session.stopped && session.localId === id) session.schedule();
   });
   window.addEventListener('online', () => session?.schedule(0));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void session?.flush(); });
 
   return {
     attach,
     refresh(localId: string) { session?.stop(); session = null; void attach(localId); },
     stop() { session?.stop(); session = null; report(null); },
+    flush: async () => { if (session && !session.stopped) await Promise.race([session.flush(), wait(1500)]); },
+    isLive: (localId: string) => session?.localId === localId && !session.stopped,
     onlineId: () => session && !session.stopped ? session.onlineId : null,
   };
 }

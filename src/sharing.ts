@@ -3,7 +3,7 @@ import { taggedOpening, tagOpening, currentSharedPosition, goToSharedPosition, o
 import { listWorkspaces, storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
 import { coveCover, defaultCover } from './cover.js';
-import { cardTags, linesText, openingAutocomplete } from './tag-ui.js';
+import { cardTagLine, factsText, openingAutocomplete } from './tag-ui.js';
 import { openingNamed } from '../server/tags.mjs';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
 
@@ -189,17 +189,17 @@ export function onlineCards(container: HTMLElement, collections: CollectionSumma
       by.append(author);
       copy.append(by);
     }
-    const lines = collection.lines ? ` · ${linesText(collection.lines)}` : '';
-    copy.append(el('small', `${collection.entries.toLocaleString()} ${collection.entries === 1 ? 'entry' : 'entries'}${lines}`));
+    const entries = `${collection.entries.toLocaleString()} ${collection.entries === 1 ? 'entry' : 'entries'}`;
     const side = collection.side === 'white' || collection.side === 'black' || collection.side === 'both' ? collection.side : undefined;
-    const tags = cardTags(side, collection.tags, collection.openings);
-    if (tags) copy.append(tags);
+    copy.append(el('small', factsText(side, collection.lines, ...(collection.lines ? [] : [collection.entries ? entries : 'No moves yet'])), 'card-facts'));
+    card.title = `${collection.title}\n${entries}`;
     const note = mine && collection.visibility !== 'public' ? accessOptions.find(([key]) => key === collection.visibility)![1]
       : !mine && collection.visibility === 'private' ? 'Shared with you' : '';
     if (note) copy.append(el('em', note));
     main.append(copy);
 
     const foot = el('div', '', 'collection-card-foot');
+    foot.append(cardTagLine(collection.tags, collection.openings) ?? el('span', '', 'card-tag-line'));
     const stars = () => collection.favourites ? collection.favourites.toLocaleString() : '';
     const starred = () => `${stars() || 'No'} ${collection.favourites === 1 ? 'favourite' : 'favourites'}`;
     if (actions.favourite && !mine && hasOpenLink(collection.visibility)) {

@@ -1,5 +1,6 @@
 import { setOnlineLink, storedSnapshot } from './main.js';
-import type { CollectionSummary, SharedCollection } from './sharing-types.js';
+import type { CollectionChanges, CollectionSummary, SharedCollection } from './sharing-types.js';
+import { metaSig, type SyncMeta } from './sync-sig.js';
 import { listDeletedWorkspaces, listWorkspaces, removeWorkspace, storeWorkspace, trashWorkspace } from './storage.js';
 
 type Request = <T>(path: string, body?: object) => Promise<T>;
@@ -25,7 +26,7 @@ export async function editableCopy(shared: SharedCollection, owner = shared.owne
   return id;
 }
 
-export function createAccountSync(request: Request, isOpen: (id: string) => boolean, changed: () => void, closed: (id: string) => void) {
+export function createAccountSync(request: Request, isOpen: (id: string) => boolean, changed: () => void, closed: (id: string) => void, isLive: (id: string) => boolean) {
   let running: Promise<void> | null = null;
   let again = false;
   let timer = 0;
@@ -50,6 +51,27 @@ export function createAccountSync(request: Request, isOpen: (id: string) => bool
       }
       else await setOnlineLink(workspace.id, undefined);
       touched = true;
+    }
+
+    for (const workspace of workspaces) {
+      const link = workspace.online;
+      const online = link && yours.get(link.id);
+      if (!link?.base || !online || isLive(workspace.id)) continue;
+      const meta: SyncMeta = {
+        name: workspace.name || online.title, groups: workspace.groups ?? [], coverColour: workspace.coverColour,
+        ...(workspace.side ? { side: workspace.side } : {}), tags: workspace.tags ?? [], openings: workspace.openings ?? [],
+      };
+      const sig = metaSig(meta);
+      if (sig === link.base.meta) continue;
+      try {
+        const now = await request<CollectionChanges>(`${link.id}/changes?since=${online.revision - 1}`);
+        const theirs = now.meta ? metaSig(now.meta) : '';
+        if (theirs !== sig && theirs !== link.base.meta) continue;
+        if (theirs !== sig) await request(link.id + '/patch', { since: now.revision, meta });
+        const latest = (await listWorkspaces()).find((other) => other.id === workspace.id)?.online;
+        if (latest?.base && latest.id === link.id && !isLive(workspace.id)) await setOnlineLink(workspace.id, { ...latest, base: { ...latest.base, meta: sig } });
+        touched = true;
+      } catch { }
     }
 
     let added = 0;

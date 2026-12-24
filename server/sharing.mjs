@@ -195,9 +195,11 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const used = db.prepare('SELECT coalesce(sum(bytes),0) AS bytes FROM shared_collections WHERE owner=? AND id<>?').get(row.owner, row.id).bytes;
     if (used + bytes > MAX_OWNER_BYTES) fail(413, 'The owner’s shared storage is full.');
     const mixed = data.chapters.some((chapter) => chapter.side);
-    const done = db.prepare(`UPDATE shared_collections SET payload=?,bytes=?,title=?,entries=?,side=?,revision=revision+1,updated_at=?,updated_by=?,cover=?,tags=?,lines=?
+    const named = (openings) => JSON.stringify(openings ?? []);
+    const opening = named(data.openings) === named(labelsFrom(row.tags).openings) ? row.opening : data.openings?.[0] ?? '';
+    const done = db.prepare(`UPDATE shared_collections SET payload=?,bytes=?,title=?,entries=?,side=?,revision=revision+1,updated_at=?,updated_by=?,cover=?,tags=?,lines=?,opening=?
                 WHERE id=? AND revision=?`).run(payload, bytes, data.name, data.chapters.length,
-      mixed ? 'both' : data.side ?? row.side, Date.now(), user.id, coverOf(data), labelsOf(data), linesOf(data), row.id, row.revision);
+      mixed ? 'both' : data.side ?? row.side, Date.now(), user.id, coverOf(data), labelsOf(data), linesOf(data), opening, row.id, row.revision);
     if (!done.changes) fail(409, 'Someone else changed it at the same moment. Try again.');
     changed(row.id);
   };
@@ -434,8 +436,8 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const since = Number(actionBody?.since);
       const order = actionBody?.order;
       const upserts = actionBody?.upsert ?? [];
-      if (!Number.isInteger(since) || since < 0 || since > row.revision || !Array.isArray(order) || order.length > 10000 ||
-          order.some((uid) => typeof uid !== 'string' || !uidPattern.test(uid)) || !Array.isArray(upserts) || upserts.length > 10000 ||
+      if (!Number.isInteger(since) || since < 0 || since > row.revision || (order !== undefined && !Array.isArray(order)) || order?.length > 10000 ||
+          order?.some((uid) => typeof uid !== 'string' || !uidPattern.test(uid)) || !Array.isArray(upserts) || upserts.length > 10000 ||
           upserts.some((entry) => typeof entry?.uid !== 'string' || !uidPattern.test(entry.uid))) fail(400, 'Invalid change.');
       const data = payloadOf(id);
       const rev = row.revision + 1;
@@ -451,7 +453,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
         byUid.set(next.uid, next);
         different = true;
       }
-      const wanted = [...new Set(order)].filter((uid) => byUid.has(uid));
+      const wanted = [...new Set(order ?? data.chapters.map((chapter) => chapter.uid))].filter((uid) => byUid.has(uid));
       const placed = new Set(wanted);
       const result = [...wanted];
       data.chapters.forEach((chapter, index) => {

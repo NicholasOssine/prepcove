@@ -9,7 +9,7 @@ import { createAccountSync, editableCopy } from './account-sync.js';
 import { createLiveSync, type SyncStatus } from './live-sync.js';
 import { COVER_COUNT, coveCover } from './cover.js';
 import { readCollection, readPgn, searchLibrary, sideOf, warmLibrarySearch } from './library-search.js';
-import { cardTagLine, linesText, tagEditor, type CardSide } from './tag-ui.js';
+import { cardTagLine, factsText, tagEditor, type CardSide } from './tag-ui.js';
 import { suggestedOpenings } from '../server/tags.mjs';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
@@ -94,7 +94,7 @@ const accountSync = createAccountSync(sharing.request, (id) => route === 'worksp
 }, () => {
   window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: 'This collection was deleted on another device. It is in Trash here.' }));
   navigate('library');
-});
+}, (id) => liveSync.isLive(id));
 document.addEventListener('prepcove:account-check', () => { if (account) void accountSync.run(); });
 const liveSync = createLiveSync(sharing.request, () => Boolean(account), (status, detail) => {
   syncStatus = status;
@@ -104,6 +104,7 @@ const liveSync = createLiveSync(sharing.request, () => Boolean(account), (status
 for (const name of ['prepcove:ready', 'prepcove:collection-opened']) {
   document.addEventListener(name, (event) => { openCollection = (event as CustomEvent<{ id: string }>).detail.id; });
 }
+document.addEventListener('prepcove:collection-opened', () => { if (account) accountSync.soon(); });
 document.addEventListener('prepcove:online-linked', (event) => {
   const { id } = (event as CustomEvent<{ id: string }>).detail;
   if (id === openCollection) liveSync.refresh(id);
@@ -182,6 +183,11 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     document.title = `${collectionName.textContent || 'Workspace'} - PrepCove`;
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     return;
+  }
+
+  if (['shared', 'discover', 'profile'].includes(next)) {
+    await liveSync.flush();
+    if (request !== sharingRequest) return;
   }
 
   if (next === 'library') {
@@ -1084,9 +1090,8 @@ function fillCard(card: HTMLElement, workspace: StoredWorkspace): void {
   const saved = cardFacts()[workspace.id];
   const fresh = saved?.stamp === stamp ? saved : undefined;
   const paint = (lines: number | undefined, side: CardSide) => {
-    const sideName = side === 'white' ? 'White' : side === 'black' ? 'Black' : side === 'both' ? 'Both sides' : '';
-    const size = !workspace.chapters.length ? 'No moves yet' : lines === undefined ? '' : lines ? linesText(lines) : 'No moves yet';
-    facts.textContent = [sideName, size, sortedDate(workspace)].filter(Boolean).join(' · ');
+    const empty = !workspace.chapters.length || lines === 0;
+    facts.textContent = factsText(side, empty ? 0 : lines, empty ? 'No moves yet' : '', sortedDate(workspace));
   };
   paint(fresh?.lines, known ?? fresh?.side);
   const tags = cardTagLine(workspace.tags, workspace.openings);

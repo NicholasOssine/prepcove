@@ -3804,11 +3804,13 @@ export function setOnlineLink(id: string, online: StoredWorkspace['online']): Pr
 }
 
 export async function taggedOpening(id: string): Promise<string> {
+  await workspaceTransition;
   if (id === collectionId && !sharedReadOnly) return collectionOpenings[0] ?? '';
   return (await loadWorkspace(id))?.openings?.[0] ?? '';
 }
 
 export async function tagOpening(id: string, typed: string, before: string): Promise<void> {
+  await workspaceTransition;
   const name = openingNamed(typed);
   if (name === openingNamed(before)) return;
   const change = (openings: string[]) =>
