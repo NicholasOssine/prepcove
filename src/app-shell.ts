@@ -391,6 +391,7 @@ const profileContext: ProfileContext = {
     if (!account) return;
     account = { ...account, name: profile.name, handle: profile.handle, avatar: profile.avatar };
     updateAccountUI();
+    if (route === 'settings') navigate('profile', profile.handle);
   },
 };
 
@@ -1053,7 +1054,7 @@ function collectionCard(workspace: StoredWorkspace): HTMLElement {
       ${coveCover(coverIndex(workspace))}
       <span class="collection-copy"><strong>${escapeHtml(title)}</strong><small class="card-facts"></small></span>
     </button>
-    <div class="collection-card-foot"><span class="card-tag-line"></span><span class="card-grip" aria-hidden="true" title="Drag to reorder">⠿</span><button class="card-pin${workspace.pinned ? ' active' : ''}" type="button" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? 'Unpin' : 'Pin'} ${escapeHtml(title)}" title="${workspace.pinned ? 'Unpin collection' : 'Pin collection'}">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}</button><button class="card-menu" type="button" aria-label="Options for ${escapeHtml(title)}">${icon('M4.5 10h.01M10 10h.01M15.5 10h.01')}</button></div>`;
+    <div class="collection-card-foot"><span class="card-tag-line"></span><span class="card-grip" aria-hidden="true" title="Drag to reorder">⠿</span><button class="card-pin${workspace.pinned ? ' active' : ''}" type="button" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? 'Unpin' : 'Pin'} ${escapeHtml(title)}" title="${workspace.pinned ? 'Pinned to the top' : 'Pin to the top'}">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}</button><button class="card-menu" type="button" aria-label="Options for ${escapeHtml(title)}">${icon('M4.5 10h.01M10 10h.01M15.5 10h.01')}</button></div>`;
   fillCard(card, workspace);
   card.querySelector('.collection-card-main')!.addEventListener('click', () => openWorkspace(workspace.id));
   card.querySelector('.card-pin')!.addEventListener('click', () => void togglePinned(workspace));

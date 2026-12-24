@@ -575,10 +575,6 @@ body.product-page.chapters-open { overflow: auto; }
   color: var(--quiet);
 }
 .card-pin:hover { background: var(--paper-2); color: var(--ink); }
-.card-pin.active {
-  color: var(--accent-ink);
-  background: color-mix(in srgb,var(--accent-soft) 24%,transparent);
-}
 .card-pin svg {
   width: 17px;
   height: 17px;
@@ -2376,6 +2372,10 @@ button.tag-chip.other { border-style: dashed; }
 .collection-card .card-tag-line .tag-chip:only-child { flex: 0 1 auto; min-width: 0; }
 .collection-card .card-grip { margin-left: 0; }
 .collection-card .card-pin { margin-left: 0; }
+.collection-card { position: relative; }
+.collection-card .card-pin.active { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; color: var(--quiet); }
+.card-pin.active svg { fill: currentColor; transform: rotate(35deg); }
+.collection-card[data-pinned="true"] .collection-copy { padding-right: 14px; }
 @media (max-width: 400px) {
   .collection-card .collection-card-main {
     grid-template-columns: 56px minmax(0, 1fr);
