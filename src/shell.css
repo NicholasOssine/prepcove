@@ -1963,25 +1963,43 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   line-height: 1.55;
   white-space: pre-line;
 }
-.profile-ratings { margin: 18px 0 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
-.rating-badge { padding: 9px 16px 10px; border-radius: 14px; background: var(--paper-2); }
-.rating-badge h3 {
-  margin: 0 0 3px;
-  color: var(--quiet);
-  font-size: var(--t1);
-  font-weight: 600;
-  line-height: 1.3;
+.profile-ratings { margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.rating {
+  --tint: var(--quiet);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 16px 8px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--paper);
 }
-.rating-badge dl { margin: 0; display: flex; gap: 18px; }
-.rating-badge dl div { display: flex; flex-direction: column; }
-.rating-badge dt {
+.rating[data-kind="classical"] { --tint: #e0457b; }
+.rating[data-kind="rapid"] { --tint: #16a34a; }
+.rating[data-kind="blitz"] { --tint: #e08a00; }
+.rating[data-kind="bullet"] { --tint: #3b82f6; }
+.rating-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--r-2) - 4px);
+  background: color-mix(in srgb, var(--tint) 13%, transparent);
+  color: var(--tint);
+}
+.rating-icon .i { width: 20px; height: 20px; }
+.rating-text { min-width: 0; display: grid; gap: 1px; }
+.rating strong {
+  color: var(--ink);
   font-size: var(--t4);
   font-weight: 700;
   letter-spacing: -.02em;
-  line-height: 1.2;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
-.rating-badge dd { margin: 0; color: var(--quiet); font-size: var(--t1); line-height: 1.3; }
+.rating small { color: var(--quiet); font-size: var(--t1); line-height: 1.3; white-space: nowrap; }
 .rating-fields { display: grid; gap: 12px; }
 .rating-row {
   min-width: 0;
@@ -2016,6 +2034,10 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
   .profile-head { grid-template-columns: auto 1fr; }
   .profile-actions { grid-column: 1 / -1; justify-content: start; }
   .profile-head > .avatar { --size: 72px !important; }
+  .profile-ratings, .profile-ratings + .profile-links { margin-left: -100px; }
+  .profile-ratings { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .rating { gap: 9px; padding: 7px 8px 7px 7px; }
+  .rating-icon { width: 32px; height: 32px; }
 }
 
 .profile-form { margin-top: 24px; display: grid; gap: 14px; max-width: 620px; }

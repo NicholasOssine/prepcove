@@ -19,6 +19,14 @@ const RATINGS: [string, [RatingKind, string][]][] = [
   ['Lichess', [['lichess_classical', 'Classical'], ['lichess_rapid', 'Rapid'], ['lichess_blitz', 'Blitz'], ['lichess_bullet', 'Bullet']]],
   ['Chess.com', [['chesscom_rapid', 'Rapid'], ['chesscom_blitz', 'Blitz'], ['chesscom_bullet', 'Bullet']]],
 ];
+const RATING_ICONS: Record<string, string> = {
+  fide: '<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.4 2 3.4 4.3 3.4 7s-1 5-3.4 7c-2.4-2-3.4-4.3-3.4-7S7.6 5 10 3Z"/>',
+  national: '<path d="M5 17.500v-15M5 3.500h10.500l-2.5 3.7 2.5 3.800H5"/>',
+  classical: '<path d="M5.5 2.500h9M5.5 17.500h9M6.5 2.500c0 4 7 4.5 7 7.500s-7 3.5-7 7.500M13.5 2.500c0 4-7 4.5-7 7.500s7 3.5 7 7.5"/>',
+  rapid: '<circle cx="10" cy="11" r="6.5"/><path d="M8 2h4M10 2v2.500M10 7.500V11l2.3 1.6"/>',
+  blitz: '<path d="M11.5 2 4.5 11.500H9.500L8.5 18l7-9.500h-5z"/>',
+  bullet: '<path d="M2.5 6.500h8.500c3.5 0 5.7 1.7 6.5 3.5-.8 1.8-3 3.5-6.5 3.500H2.500zM6 6.500v7"/>',
+};
 const LINKS: [LinkKind, string, string, (value: string) => string][] = [
   ['lichess', 'Lichess', 'Username', (value) => `https://lichess.org/@/${encodeURIComponent(value)}`],
   ['chesscom', 'Chess.com', 'Username', (value) => `https://www.chess.com/member/${encodeURIComponent(value)}`],
@@ -87,19 +95,20 @@ export async function renderProfilePage(view: HTMLElement, handle: string, conte
   if (profile.bio) id.append(el('p', profile.bio, 'profile-bio'));
   const groups = RATINGS.map(([site, kinds]) => [site, kinds.filter(([kind]) => profile.ratings[kind])] as const).filter(([, kinds]) => kinds.length);
   if (groups.length) {
-    const list = el('div', '', 'profile-ratings');
+    const list = el('ul', '', 'profile-ratings');
+    list.setAttribute('aria-label', 'Ratings');
     for (const [site, kinds] of groups) {
-      const badge = el('section', '', 'rating-badge');
-      badge.append(el('h3', site));
-      const values = el('dl');
       for (const [kind, label] of kinds) {
-        const item = el('div');
-        item.append(el('dt', String(profile.ratings[kind])));
-        if (kinds.length > 1 || label !== site) item.append(el('dd', label));
-        values.append(item);
+        const time = kind.split('_')[1];
+        const item = el('li', '', 'rating');
+        item.dataset.kind = time ?? 'board';
+        const icon = el('span', '', 'rating-icon');
+        icon.innerHTML = `<svg class="i" viewBox="0 0 20 20" aria-hidden="true">${RATING_ICONS[time ?? kind]}</svg>`;
+        const text = el('span', '', 'rating-text');
+        text.append(el('strong', String(profile.ratings[kind])), el('small', time ? `${site} ${label.toLowerCase()}` : label));
+        item.append(icon, text);
+        list.append(item);
       }
-      badge.append(values);
-      list.append(badge);
     }
     id.append(list);
   }
