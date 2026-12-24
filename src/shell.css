@@ -2173,6 +2173,48 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 .quick-start-dialog .quick-links { margin-right: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .quick-switch:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .quick-switch[hidden] { display: none; }
+.quick-lichess[hidden], .quick-drop .drop-zone[hidden], .quick-drop-label[hidden], .sharing-field[hidden], .lichess-results[hidden], .lichess-all[hidden] {
+  display: none;
+}
+.lichess-find { display: flex; gap: 6px; }
+.lichess-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 14px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line-2);
+  background-color: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t2);
+}
+.lichess-find input:focus { border-color: var(--ink); outline: none; }
+.lichess-hint { margin: 8px 0 0; color: var(--quiet); font-size: var(--t1); line-height: 1.45; }
+.lichess-results { display: grid; gap: 6px; margin-top: 10px; }
+.lichess-studies {
+  display: grid;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2, 8px);
+  background: var(--sunk, var(--paper-2));
+}
+.lichess-studies label { padding: 6px 8px; border-radius: var(--r-1, 6px); cursor: pointer; }
+.lichess-studies label:hover { background: var(--line-1); }
+.lichess-studies label span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lichess-studies small { flex: none; color: var(--quiet); font-size: var(--t1); }
+.lichess-all { padding: 0 12px; color: var(--quiet); font-weight: 600; }
+#lichess-private { justify-self: start; margin-top: 8px; padding: 0; }
 
 .tag-chip {
   --hue: #8a8f98;
@@ -2276,6 +2318,10 @@ button.tag-chip:focus-visible { outline: 2px solid var(--hue); outline-offset: 2
 .opening-suggest li strong { font-weight: 600; }
 .opening-suggest li span { color: var(--quiet); }
 .opening-suggest li[aria-selected="true"], .opening-suggest li:hover { background: var(--line-1); }
+.quick-drop > .quick-lichess { display: block; }
+.quick-drop > .quick-lichess[hidden] { display: none; }
+.quick-drop > .quick-lichess .lichess-find { display: flex; gap: 6px; }
+.lichess-find .btn { flex: none; white-space: nowrap; }
 button.tag-chip.other { border-style: dashed; }
 .opening-dialog { width: min(460px, calc(100vw - 32px)); overflow: visible; }
 .opening-dialog .opening-box { margin-top: 4px; }

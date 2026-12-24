@@ -16,7 +16,8 @@ import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
 import { mountHomeDemo } from './home-demo.js';
 import { renderProfilePage, renderProfileSettings, type ProfileContext } from './profile.js';
-import { connectLichess, disconnectLichess, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
+import { connectLichess, disconnectLichess, lichessCan, lichessLanding, lichessToken, signInWithLichess } from './lichess.js';
+import { isPlayableVariant, lichessUsername, listStudies, readStudyQuery, studyNameOf, studyPgn, type LichessStudy } from './lichess-studies.js';
 import type { CollectionChanges, CollectionSummary, CollectionVisibility, LiveState, Person, SharedCollection } from './sharing-types.js';
 
 import {
@@ -245,7 +246,7 @@ function lichessRow(): HTMLElement {
   const button = sharedAction(connected ? 'Disconnect' : 'Connect Lichess', () => {
     button.disabled = true;
     if (!connected) {
-      void flushLocalWorkspace().then(connectLichess).catch((error: Error) => { note.textContent = error.message; button.disabled = false; });
+      void flushLocalWorkspace().then(() => connectLichess()).catch((error: Error) => { note.textContent = error.message; button.disabled = false; });
       return;
     }
     void disconnectLichess().then((told) => {
@@ -610,6 +611,7 @@ function openQuickStart(files: File[] = []): void {
   if (!quickDialog.open) {
     quickForm.reset();
     droppedFiles = [];
+    resetLichessImport();
     resetAdvanced();
     quickDialog.showModal();
     quickTitle.focus();
@@ -624,9 +626,26 @@ function paintQuickStart(): void {
   const files = droppedFiles;
   $('quick-start-files').textContent = files.length > 3 ? `${files.length} files` : files.map((file) => file.name).join(', ');
   quickForm.querySelector('.drop-zone')!.classList.toggle('has-files', files.length > 0);
-  quickForm.querySelector<HTMLElement>('.quick-paste')!.hidden = files.length > 0;
-  advancedPanel.hidden = !advancedOpen;
-  quickClear.hidden = !files.length;
+  const fromLichess = lichessMode;
+  quickForm.querySelector<HTMLElement>('.quick-paste')!.hidden = files.length > 0 || fromLichess;
+  quickForm.querySelector<HTMLElement>('.drop-zone')!.hidden = fromLichess;
+  quickForm.querySelector<HTMLElement>('.quick-drop-label')!.hidden = fromLichess;
+  lichessDetails.hidden = !fromLichess;
+  lichessSwitch.hidden = files.length > 0 && !fromLichess;
+  lichessSwitch.textContent = fromLichess ? 'Use a PGN file instead' : 'Import from Lichess';
+  advancedSwitch.hidden = fromLichess;
+  advancedPanel.hidden = fromLichess || !advancedOpen;
+  quickClear.hidden = !files.length || fromLichess;
+  const submit = quickForm.querySelector<HTMLButtonElement>('[type=submit]')!;
+  if (fromLichess) {
+    const chosen = chosenStudies();
+    quickTitle.closest('label')!.hidden = chosen.length > 1;
+    quickTitle.placeholder = chosen[0]?.name || 'Untitled collection';
+    submit.textContent = chosen.length > 1 ? `Import ${chosen.length} studies` : 'Import study';
+    return;
+  }
+  quickTitle.closest('label')!.hidden = false;
+  submit.textContent = 'Create collection';
   quickTitle.placeholder = files[0]?.name.replace(/\.pgn$/i, '') || 'Untitled collection';
 }
 
@@ -717,9 +736,186 @@ advancedSwitch.addEventListener('click', () => {
   if (advancedOpen) advancedPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
 
+const lichessDetails = $('quick-lichess');
+const lichessSwitch = $<HTMLButtonElement>('quick-lichess-switch');
+let lichessMode = false;
+const lichessQuery = $<HTMLInputElement>('lichess-query');
+const lichessFind = $<HTMLButtonElement>('lichess-find');
+const lichessHint = $('lichess-hint');
+const lichessResults = $('lichess-results');
+const lichessList = $('lichess-studies');
+const lichessAll = $<HTMLInputElement>('lichess-all');
+const lichessPrivate = $<HTMLButtonElement>('lichess-private');
+const LICHESS_HINT = 'Each study becomes a collection, and its chapters become entries.';
+const STUDIES_RETURN = 'prepcove-lichess-studies';
+let foundStudies: LichessStudy[] = [];
+const studyText = new Map<string, string>();
+let lichessOwner: string | null | undefined;
+let lichessSearch = 0;
+
+function resetLichessImport(): void {
+  lichessMode = false;
+  foundStudies = [];
+  studyText.clear();
+  lichessList.replaceChildren();
+  lichessResults.hidden = true;
+  lichessPrivate.hidden = true;
+  lichessHint.textContent = LICHESS_HINT;
+}
+
+const chosenStudies = (): LichessStudy[] => foundStudies.filter((study) =>
+  lichessList.querySelector<HTMLInputElement>(`input[value="${study.id}"]`)?.checked);
+
+function paintStudies(): void {
+  lichessList.replaceChildren(...foundStudies.map((study) => {
+    const item = document.createElement('li');
+    const label = document.createElement('label');
+    label.className = 'sharing-check';
+    const box = document.createElement('input');
+    box.type = 'checkbox'; box.value = study.id; box.checked = foundStudies.length === 1;
+    const name = document.createElement('span');
+    name.textContent = study.name;
+    label.append(box, name);
+    if (study.updatedAt) {
+      const when = document.createElement('small');
+      when.textContent = new Date(study.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      label.append(when);
+    }
+    item.append(label);
+    return item;
+  }));
+  $('lichess-all-row').hidden = foundStudies.length < 2;
+  lichessAll.checked = foundStudies.length === 1;
+  lichessResults.hidden = !foundStudies.length;
+  paintQuickStart();
+}
+
+async function findStudies(): Promise<void> {
+  const query = readStudyQuery(lichessQuery.value);
+  if (!query) { lichessHint.textContent = 'Paste a Lichess study link, or type a Lichess username.'; return; }
+  const search = ++lichessSearch;
+  lichessFind.disabled = true;
+  lichessHint.textContent = 'Asking Lichess…';
+  try {
+    if (lichessOwner === undefined) lichessOwner = await lichessUsername();
+    let studies: LichessStudy[];
+    if ('study' in query) {
+      const pgn = studyText.get(query.study) ?? await studyPgn(query.study);
+      studyText.set(query.study, pgn);
+      studies = [{ id: query.study, name: studyNameOf(pgn) || 'Lichess study' }];
+    } else studies = await listStudies(query.user);
+    if (search !== lichessSearch) return;
+    foundStudies = studies;
+    const own = 'user' in query && lichessOwner?.toLowerCase() === query.user.toLowerCase();
+    lichessPrivate.hidden = !('user' in query) || lichessCan('study:read') || Boolean(lichessOwner && !own);
+    lichessHint.textContent = !studies.length
+      ? `${'user' in query ? query.user : 'This player'} has no ${own && lichessCan('study:read') ? '' : 'public '}studies on Lichess.`
+      : 'user' in query ? `Choose the studies to bring in. ${LICHESS_HINT}` : LICHESS_HINT;
+    paintStudies();
+  } catch (error) {
+    if (search !== lichessSearch) return;
+    foundStudies = []; paintStudies();
+    lichessHint.textContent = (error as Error).message;
+    lichessPrivate.hidden = !('study' in query) || lichessCan('study:read');
+  } finally { if (search === lichessSearch) lichessFind.disabled = false; }
+}
+
+function setLichessMode(on: boolean): void {
+  lichessMode = on;
+  quickStatus.textContent = '';
+  paintQuickStart();
+  if (!on) return;
+  lichessQuery.focus();
+  if (!lichessQuery.value && lichessToken()) {
+    void (async () => {
+      lichessOwner ??= await lichessUsername();
+      if (lichessOwner && !lichessQuery.value && lichessMode) { lichessQuery.value = lichessOwner; void findStudies(); }
+    })();
+  }
+}
+lichessSwitch.addEventListener('click', () => setLichessMode(!lichessMode));
+lichessFind.addEventListener('click', () => void findStudies());
+lichessQuery.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { event.preventDefault(); void findStudies(); }
+});
+lichessList.addEventListener('change', () => {
+  const boxes = [...lichessList.querySelectorAll<HTMLInputElement>('input')];
+  lichessAll.checked = boxes.every((box) => box.checked);
+  lichessAll.indeterminate = !lichessAll.checked && boxes.some((box) => box.checked);
+  paintQuickStart();
+});
+lichessAll.addEventListener('change', () => {
+  lichessList.querySelectorAll<HTMLInputElement>('input').forEach((box) => { box.checked = lichessAll.checked; });
+  lichessAll.indeterminate = false;
+  paintQuickStart();
+});
+lichessPrivate.addEventListener('click', () => {
+  lichessPrivate.disabled = true;
+  sessionStorage.setItem(STUDIES_RETURN, lichessQuery.value.trim());
+  void flushLocalWorkspace().then(() => connectLichess('study:read')).catch((error: Error) => {
+    sessionStorage.removeItem(STUDIES_RETURN);
+    lichessHint.textContent = error.message;
+    lichessPrivate.disabled = false;
+  });
+});
+
+async function importStudies(): Promise<void> {
+  const chosen = chosenStudies();
+  if (!chosen.length) { quickStatus.textContent = foundStudies.length ? 'Choose at least one study.' : 'Find a study first.'; return; }
+  quickBusy = true;
+  const initialRoute = route;
+  const submit = quickForm.querySelector<HTMLButtonElement>('[type=submit]')!;
+  submit.disabled = true; lichessFind.disabled = true;
+  quickCancel.setAttribute('disabled', '');
+  const made: string[] = [];
+  let skipped = 0;
+  const empty: string[] = [];
+  try {
+    for (const [n, study] of chosen.entries()) {
+      quickStatus.textContent = chosen.length > 1 ? `Bringing in ${n + 1} of ${chosen.length}: ${study.name}…` : 'Bringing in the study…';
+      const pgn = studyText.get(study.id) ?? await studyPgn(study.id);
+      const data = new TextEncoder().encode(pgn);
+      const games = scanGames(data);
+      const playable = games.filter((game) => isPlayableVariant(game.headers));
+      skipped += games.length - playable.length;
+      if (!playable.length) { empty.push(studyNameOf(pgn) || study.name); continue; }
+      const now = Date.now();
+      const sourceId = crypto.randomUUID();
+      const name = (chosen.length === 1 && quickTitle.value.trim()) || studyNameOf(pgn) || study.name;
+      const workspace: StoredWorkspace = {
+        id: crypto.randomUUID(), name: name.slice(0, 160),
+        chapters: playable.map((game) => {
+          const chapter = game.headers.ChapterName?.trim();
+          return { title: chapter || game.title, subtitle: chapter ? '' : game.subtitle, group: '', sourceId, entryIndex: game.index };
+        }),
+        currentIndex: 0, groups: [], createdAt: now, updatedAt: now, pinned: false,
+      };
+      workspace.coverColour = coverIndex(workspace);
+      await storeImportedCollection(workspace, [{ id: sourceId, name: `${name}.pgn`, size: data.byteLength, addedAt: now, data: data.buffer as ArrayBuffer }]);
+      made.push(workspace.id);
+    }
+    if (!made.length) throw new Error(empty.length ? `${chosen.length === 1 ? 'That study has' : 'Those studies have'} only chess variants PrepCove cannot show, such as crazyhouse.` : 'Nothing was brought in.');
+    localStorage.setItem(RETURNING_DEVICE, '1');
+    quickDialog.close();
+    const notes = empty.length
+      ? `Left out ${empty.map((name) => `“${name}”`).join(', ')}: only chess variants PrepCove cannot show.`
+      : skipped ? `${skipped} chapter${skipped === 1 ? '' : 's'} in other chess variants ${skipped === 1 ? 'was' : 'were'} left out.` : '';
+    if (made.length === 1) { if (initialRoute === route) openWorkspace(made[0]); }
+    else if (route === 'library') void renderRoute(); else navigate('library');
+    const done = made.length === 1 ? 'Study imported from Lichess.' : `${made.length} studies imported from Lichess. Each is its own collection.`;
+    window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: notes ? `${done} ${notes}` : done }));
+  } catch (error) { quickStatus.textContent = (error as Error).message; }
+  finally {
+    quickBusy = false;
+    submit.disabled = false; lichessFind.disabled = false;
+    quickCancel.removeAttribute('disabled');
+  }
+}
+
 quickForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (quickBusy) return;
+  if (lichessMode) { await importStudies(); return; }
   quickBusy = true;
   const initialRoute = route;
   const submit = quickForm.querySelector<HTMLButtonElement>('[type=submit]')!;
@@ -1763,6 +1959,16 @@ void lichessLanding?.then((landing) => {
       navigate('login', undefined, true);
       $('auth-message').textContent = landing.message;
     }
+    return;
+  }
+  const studies = sessionStorage.getItem(STUDIES_RETURN);
+  if (studies !== null) {
+    sessionStorage.removeItem(STUDIES_RETURN);
+    openQuickStart();
+    lichessQuery.value = studies;
+    setLichessMode(true);
+    if (!landing.connected) lichessHint.textContent = landing.message;
+    else if (studies) void findStudies();
     return;
   }
   if (route === 'settings' && document.querySelector('.settings-nav .active')?.getAttribute('data-settings') === 'account') void renderSettings('account');

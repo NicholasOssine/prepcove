@@ -156,11 +156,24 @@
         </label>
         <button id="quick-start-clear" type="button" class="text-btn" hidden>Remove files</button>
         <textarea class="quick-paste" name="pgn" rows="5" spellcheck="false" aria-label="PGN" placeholder="Or paste PGN here&#10;1. e4 e5 2. Nf3 …"></textarea>
+        <div class="quick-lichess" id="quick-lichess" hidden>
+          <div class="lichess-find">
+            <input id="lichess-query" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Study link or Lichess username" aria-label="Study link or Lichess username">
+            <button type="button" class="btn" id="lichess-find">Find studies</button>
+          </div>
+          <p id="lichess-hint" class="lichess-hint">Each study becomes a collection, and its chapters become entries.</p>
+          <div id="lichess-results" class="lichess-results" hidden>
+            <label class="sharing-check lichess-all" id="lichess-all-row"><input type="checkbox" id="lichess-all">All studies</label>
+            <ul id="lichess-studies" class="lichess-studies"></ul>
+          </div>
+          <button type="button" class="text-btn" id="lichess-private" hidden>Show my private studies too</button>
+        </div>
       </div>
       <div id="quick-advanced" class="quick-advanced" hidden></div>
       <p id="quick-start-status" class="sharing-status" role="status"></p>
       <div class="sharing-actions">
         <span class="quick-links">
+          <button id="quick-lichess-switch" type="button" class="text-btn quick-switch">Import from Lichess</button>
           <button id="quick-advanced-switch" type="button" class="text-btn quick-switch" aria-expanded="false" aria-controls="quick-advanced">Advanced settings</button>
         </span>
         <button type="submit" class="btn primary">Create collection</button>

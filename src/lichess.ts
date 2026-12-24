@@ -1,11 +1,12 @@
 const TOKEN = 'pgnreader-lichess-token';
 const PENDING = 'prepcove-lichess-signin';
+const SCOPES = 'prepcove-lichess-scopes';
 const LICHESS = 'https://lichess.org';
 const CLIENT_ID = 'prepcove';
 const RETURN_PATH = '/lichess';
 const API_URL = (import.meta.env.VITE_PREPCOVE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api';
 
-interface Pending { verifier: string; state: string; from: string; signin?: boolean }
+interface Pending { verifier: string; state: string; from: string; signin?: boolean; scope?: string }
 export interface LichessUser { name?: string; email: string; handle?: string; avatar?: string }
 
 const base64url = (bytes: Uint8Array): string =>
@@ -20,16 +21,20 @@ export function lichessToken(): string | null {
   try { return localStorage.getItem(TOKEN); } catch { return null; }
 }
 
-function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN, token);
-  else localStorage.removeItem(TOKEN);
+export function lichessCan(scope: string): boolean {
+  try { return Boolean(lichessToken()) && (localStorage.getItem(SCOPES) ?? '').split(' ').includes(scope); } catch { return false; }
+}
+
+function setToken(token: string | null, scope = ''): void {
+  if (token) { localStorage.setItem(TOKEN, token); localStorage.setItem(SCOPES, scope); }
+  else { localStorage.removeItem(TOKEN); localStorage.removeItem(SCOPES); }
   document.dispatchEvent(new Event('prepcove:lichess-changed'));
 }
 
-export const forgetLichess = (): void => localStorage.removeItem(TOKEN);
+export const forgetLichess = (): void => { localStorage.removeItem(TOKEN); localStorage.removeItem(SCOPES); };
 
-export async function connectLichess(): Promise<void> {
-  await leaveFor({ verifier: random(), state: random(), from: location.pathname + location.search + location.hash });
+export async function connectLichess(scope?: string): Promise<void> {
+  await leaveFor({ verifier: random(), state: random(), from: location.pathname + location.search + location.hash, ...(scope ? { scope } : {}) });
 }
 
 export async function signInWithLichess(next: string): Promise<void> {
@@ -42,7 +47,7 @@ async function leaveFor(pending: Pending): Promise<void> {
   location.assign(`${LICHESS}/oauth?${new URLSearchParams({
     response_type: 'code', client_id: CLIENT_ID, redirect_uri: location.origin + RETURN_PATH,
     code_challenge_method: 'S256', code_challenge: await challengeFor(pending.verifier), state: pending.state,
-    ...(pending.signin ? { scope: 'email:read' } : {}),
+    ...(pending.signin || pending.scope ? { scope: [pending.signin ? 'email:read' : '', pending.scope ?? ''].filter(Boolean).join(' ') } : {}),
   })}`);
 }
 
@@ -80,10 +85,10 @@ async function finish(answer: URLSearchParams, pending: Pending | null): Promise
       const answer = await account.json().catch(() => null) as { user?: LichessUser; message?: string } | null;
       if (account.status === 404) return failed('This PrepCove server cannot sign in with Lichess yet. Restart its account service, then try again.');
       if (!account.ok || !answer?.user) return failed(answer?.message || 'Could not sign in with Lichess. Try again.');
-      setToken(data.access_token);
+      setToken(data.access_token, 'email:read');
       return { connected: true, message: 'Signed in with Lichess', user: answer.user, signin: true };
     }
-    setToken(data.access_token);
+    setToken(data.access_token, pending.scope ?? '');
     const imported = await fetch(`${API_URL}/auth/lichess/connect`, {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: data.access_token }),
     }).catch(() => null);
