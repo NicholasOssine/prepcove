@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createSharingRoutes, SHARE_BODY_LIMIT } from './sharing.mjs';
 import { createPeopleRoutes, freeHandle, HANDLE, migrateUsers } from './people.mjs';
 import { mailConfigured, sendMail } from './mail.mjs';
+import { createPageRoutes } from './pages.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const configuredDatabase = process.env.PREPCOVE_DB_PATH;
@@ -156,6 +157,7 @@ function currentUser(request) {
 
 const share = createSharingRoutes(database);
 const people = createPeopleRoutes(database);
+const pages = createPageRoutes(database, { template: resolve(root, 'dist', 'index.html') });
 
 function importLichess(id, lichess, rated) {
   const row = database.prepare('SELECT ratings, links FROM users WHERE id=?').get(id);
@@ -251,6 +253,21 @@ const server = createServer(async (request, response) => {
     return response.end();
   }
   const path = new URL(request.url || '/', 'http://localhost').pathname;
+  if (!path.startsWith('/api/') && (request.method === 'GET' || request.method === 'HEAD')) {
+    try {
+      const page = await pages(path, siteOrigin(request));
+      if (page) {
+        response.writeHead(page.status, {
+          'Cache-Control': page.cache, 'Content-Length': Buffer.byteLength(page.body),
+          ...(page.type ? { 'Content-Type': page.type } : {}), ...(page.location ? { Location: page.location } : {}),
+        });
+        return response.end(page.body);
+      }
+    } catch (error) {
+      console.error('Could not serve a page:', error.message);
+      return request.socket.destroy();
+    }
+  }
   database.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
   try {
     if (path === '/api/backup' || path === '/api/backup/status' || path === '/api/backup/delete') {
