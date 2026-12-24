@@ -7,7 +7,7 @@ import { parseGame, scanGames } from './parser.js';
 import { avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
 import { createAccountSync, editableCopy } from './account-sync.js';
 import { createLiveSync, type SyncStatus } from './live-sync.js';
-import { coveCover } from './cover.js';
+import { COVER_COUNT, coveCover } from './cover.js';
 import { searchLibrary, warmLibrarySearch } from './library-search.js';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
@@ -166,6 +166,7 @@ async function renderRoute(next = pathRoute().route, id = pathRoute().id): Promi
     views.workspace.hidden = false;
     $('shared-tools').hidden = true;
     $('live-toggle').hidden = true;
+    $('shared-star').hidden = true;
     paintSaved(liveSync.onlineId() ? syncStatus : null);
     const activeId = localStorage.getItem(ACTIVE_COLLECTION);
     if (id && (id !== activeId || fromShared)) {
@@ -274,6 +275,7 @@ async function renderDiscover(): Promise<void> {
   const side = form.get('side') as string || '';
   const sort = form.get('sort') as string || '';
   const filtered = Boolean(words || side);
+  (discoverFilters.elements.namedItem('sort') as HTMLSelectElement).options[0].text = words ? 'Best match' : 'Most popular';
   $('discover-clear').hidden = !filtered;
   history.replaceState({}, '', '/discover' + (words ? '?q=' + encodeURIComponent(words) : ''));
   if (!grid.children.length) status.textContent = 'Loading public collections…';
@@ -460,6 +462,7 @@ async function renderShared(id: string, run: number): Promise<void> {
     const tools = $('shared-tools');
     tools.textContent = shared.canComment ? 'Feedback' : 'Details';
     tools.hidden = false;
+    paintStar(shared);
     $('workspace-save-state').textContent = '';
     views.shared.hidden = true;
     views.workspace.hidden = false;
@@ -480,6 +483,27 @@ async function renderShared(id: string, run: number): Promise<void> {
       })));
     }
   }
+}
+
+function paintStar(shared: SharedCollection): void {
+  const star = $<HTMLButtonElement>('shared-star');
+  const { collection } = shared;
+  star.hidden = Boolean(shared.owner) || !(collection.visibility === 'public' || collection.visibility === 'unlisted');
+  if (star.hidden) return;
+  star.setAttribute('aria-pressed', String(Boolean(shared.saved)));
+  star.querySelector('span')!.textContent = collection.favourites ? collection.favourites.toLocaleString() : '';
+  const label = shared.saved ? 'Remove from favourites' : 'Add to favourites';
+  star.setAttribute('aria-label', label);
+  star.title = label;
+  star.onclick = async () => {
+    star.disabled = true;
+    try {
+      collection.saved = Boolean(shared.saved);
+      const saved = await sharing.cardActions(account?.handle).favourite!(collection);
+      if (saved !== undefined) shared.saved = saved;
+      paintStar(shared);
+    } finally { star.disabled = false; }
+  };
 }
 
 async function followEdits(shared: SharedCollection, run: number): Promise<void> {
@@ -731,7 +755,7 @@ async function togglePinned(workspace: StoredWorkspace): Promise<void> {
 }
 
 function coverIndex(workspace: StoredWorkspace): number {
-  if (Number.isInteger(workspace.coverColour)) return Math.max(0, Math.min(5, workspace.coverColour!));
+  if (Number.isInteger(workspace.coverColour)) return Math.max(0, Math.min(COVER_COUNT - 1, workspace.coverColour!));
   return [...`${workspace.id}${workspace.name ?? ''}`].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 6;
 }
 
@@ -816,7 +840,7 @@ function openCoverPicker(anchor: HTMLElement, workspace: StoredWorkspace): void 
   document.querySelector('.product-popover')?.remove();
   const picker = document.createElement('div');
   picker.className = 'product-popover cover-picker';
-  picker.innerHTML = `<strong>Collection cover</strong><div>${Array.from({ length: 6 }, (_, colour) => `<button type="button" data-cover-colour="${colour}" aria-label="Choose cover colour ${colour + 1}" aria-pressed="${coverIndex(workspace) === colour}">${coveCover(colour, 'mini')}</button>`).join('')}</div><small>The cover identifies this collection. Group colours inside it stay unchanged.</small>`;
+  picker.innerHTML = `<strong>Collection cover</strong><div>${Array.from({ length: COVER_COUNT }, (_, colour) => `<button type="button" data-cover-colour="${colour}" aria-label="Choose cover colour ${colour + 1}" aria-pressed="${coverIndex(workspace) === colour}">${coveCover(colour, 'mini')}</button>`).join('')}</div><small>The cover identifies this collection. Group colours inside it stay unchanged.</small>`;
   document.body.appendChild(picker);
   const rect = anchor.getBoundingClientRect();
   picker.style.top = `${Math.min(innerHeight - picker.offsetHeight - 12, rect.bottom + 7)}px`;
@@ -918,12 +942,20 @@ async function renderOnlineLibrary(): Promise<void> {
         return saved;
       },
     };
+    const head = document.createElement('header');
+    head.className = 'favourites-head';
     const heading = document.createElement('h2');
     heading.textContent = 'Favourites';
+    const more = document.createElement('a');
+    more.className = 'favourites-more';
+    more.href = '/discover';
+    more.dataset.route = 'discover';
+    more.textContent = 'Find more in Discover';
+    head.append(heading, more);
     const grid = document.createElement('div');
     grid.className = 'collection-grid';
     onlineCards(grid, starred, actions);
-    section.replaceChildren(heading, grid);
+    section.replaceChildren(head, grid);
     section.hidden = false;
   } catch {}
 }

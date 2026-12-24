@@ -155,13 +155,14 @@ export function createPeopleRoutes(db) {
     const collections = db.prepare(`
       SELECT s.id,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,s.allow_copy,s.live,s.updated_at,
              u.name AS author, u.handle AS author_handle,
+             (SELECT count(*) FROM collection_saves c WHERE c.collection_id=s.id AND c.user_id<>s.owner) AS favourites,
              EXISTS (SELECT 1 FROM collection_saves b WHERE b.collection_id=s.id AND b.user_id=?) AS saved
       FROM shared_collections s JOIN users u ON u.id=s.owner
       WHERE s.owner=? AND s.visibility IN (${shown.map(() => '?').join(',')})
       ORDER BY s.updated_at DESC LIMIT 100`).all(user?.id ?? '', them.id, ...shown).map((row) => ({
       id: row.id, title: row.title, author: row.author, authorHandle: row.author_handle, opening: row.opening, side: row.side,
       purpose: row.purpose, entries: row.entries, visibility: row.visibility, revision: row.revision,
-      allowCopy: Boolean(row.allow_copy), live: Boolean(row.live), updatedAt: row.updated_at, saved: Boolean(row.saved),
+      allowCopy: Boolean(row.allow_copy), live: Boolean(row.live), updatedAt: row.updated_at, saved: Boolean(row.saved), favourites: row.favourites,
       ...(row.cover >= 0 ? { coverColour: row.cover } : {}),
     }));
     return { profile: profileOf(them), relation: rel, friends: friendsOf(them.id), collections };

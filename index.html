@@ -131,7 +131,7 @@
     <form id="discover-filters" class="library-toolbar discover-filters" role="search">
       <label class="library-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.6 3.6"/></svg><input name="q" type="search" maxlength="120" placeholder="Search openings, moves, titles or people" aria-label="Search openings, moves, titles or people" autocomplete="off"></label>
       <div class="side-chips" role="radiogroup" aria-label="Side"><label><input type="radio" name="side" value="" checked><span>Any side</span></label><label><input type="radio" name="side" value="white"><span>White</span></label><label><input type="radio" name="side" value="black"><span>Black</span></label></div>
-      <select name="sort" class="discover-sort" aria-label="Sort collections"><option value="">Recommended</option><option value="saved">Most saved</option><option value="entries">Most entries</option></select>
+      <select name="sort" class="discover-sort" aria-label="Sort collections"><option value="">Most popular</option><option value="recommended">Recommended for you</option><option value="entries">Most entries</option></select>
     </form>
     <section id="discover-people" class="discover-people" hidden><h2>People</h2><div class="people-row"></div></section>
     <div class="discover-summary"><p id="discover-status" role="status"></p><button id="discover-clear" class="text-btn" type="button" hidden>Clear search</button></div>
@@ -254,6 +254,7 @@
         <button id="workspace-library" type="button">My Cove</button><b aria-hidden="true">/</b>
         <button id="workspace-collection" type="button" aria-haspopup="menu" title="Visibility and collection options"><strong id="workspace-collection-name">My collection</strong><svg class="i chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.5 10 12.5 14 8.5"/></svg></button>
       </nav>
+      <button id="shared-star" class="star-btn" type="button" hidden aria-pressed="false"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.9 2.1 4.4 4.8.6-3.5 3.3.9 4.8L10 13.7 5.7 16l.9-4.8-3.5-3.3 4.8-.6Z"/></svg><span></span></button>
       <button id="live-toggle" class="btn" type="button" hidden aria-pressed="true">Together</button>
       <button id="shared-tools" class="btn" type="button" hidden>Details</button>
       <span id="workspace-save-state" class="save-state"></span>

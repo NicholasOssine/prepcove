@@ -214,7 +214,7 @@ test('live editing merges entries by id and tells everyone watching', async () =
 
     await post(id + '/cover', student, { coverColour: 4 });
     assert.equal((await get(id, coach)).collection.coverColour, 4);
-    await assert.rejects(post(id + '/cover', coach, { coverColour: 9 }), { status: 400 });
+    await assert.rejects(post(id + '/cover', coach, { coverColour: 8 }), { status: 400 });
     await assert.rejects(post(id + '/cover', other, { coverColour: 1 }), { status: 403 });
 
     const { collection: blank } = await post('publish', coach, { localId: 'empty', visibility: 'private', side: 'white', snapshot: { name: 'Empty', chapters: [] } });

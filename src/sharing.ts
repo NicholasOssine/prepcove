@@ -195,6 +195,8 @@ export function onlineCards(container: HTMLElement, collections: CollectionSumma
     main.append(copy);
 
     const foot = el('div', '', 'collection-card-foot');
+    const stars = () => collection.favourites ? collection.favourites.toLocaleString() : '';
+    const starred = () => `${stars() || 'No'} ${collection.favourites === 1 ? 'favourite' : 'favourites'}`;
     if (actions.favourite && !mine && hasOpenLink(collection.visibility)) {
       const star = el('button', '', 'card-star');
       star.type = 'button';
@@ -202,10 +204,11 @@ export function onlineCards(container: HTMLElement, collections: CollectionSumma
         star.classList.toggle('active', Boolean(collection.saved));
         star.setAttribute('aria-pressed', String(Boolean(collection.saved)));
         const label = collection.saved ? 'Remove from favourites' : 'Add to favourites';
-        star.setAttribute('aria-label', `${label}: ${collection.title}`);
+        star.setAttribute('aria-label', `${label}: ${collection.title}. ${starred()}`);
         star.title = label;
+        star.lastElementChild!.textContent = stars();
       };
-      star.innerHTML = svg(STAR);
+      star.innerHTML = svg(STAR) + '<span></span>';
       paint();
       star.addEventListener('click', async () => {
         star.disabled = true;
@@ -215,6 +218,15 @@ export function onlineCards(container: HTMLElement, collections: CollectionSumma
         } finally { star.disabled = false; }
       });
       foot.append(star);
+    }
+    if (mine && collection.favourites) {
+      const total = el('span', '', 'card-star card-stars');
+      total.innerHTML = svg(STAR) + '<span></span>';
+      total.lastElementChild!.textContent = stars();
+      total.title = starred();
+      total.setAttribute('role', 'img');
+      total.setAttribute('aria-label', starred());
+      foot.append(total);
     }
     const more = el('button', '', 'card-menu');
     more.type = 'button';
@@ -647,7 +659,8 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     const next = !collection.saved;
     if (!requireAccount(() => void request(collection.id + '/save', { saved: true }).then(() => location.reload()))) return undefined;
     try {
-      const { saved } = await request<{ saved: boolean }>(collection.id + '/save', { saved: next });
+      const { saved, favourites } = await request<{ saved: boolean; favourites?: number }>(collection.id + '/save', { saved: next });
+      collection.favourites = favourites;
       notice(saved ? 'Added to favourites. Find it in My Cove, under Favourites.' : 'Removed from favourites');
       return saved;
     } catch (error) { notice(errorText(error)); return undefined; }

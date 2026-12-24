@@ -44,7 +44,7 @@ function meta(value, previous) {
   return {
     name: trim(value?.name, 160) || previous?.name || 'Untitled collection',
     groups: Array.isArray(value?.groups) ? value.groups.slice(0, 10000).map((name) => trim(name, 160)).filter(Boolean) : previous?.groups ?? [],
-    coverColour: Math.min(5, Math.max(0, Number.isInteger(value?.coverColour) ? value.coverColour : previous?.coverColour ?? 0)),
+    coverColour: Math.min(7, Math.max(0, Number.isInteger(value?.coverColour) ? value.coverColour : previous?.coverColour ?? 0)),
     ...sideOf(value?.side ?? previous?.side),
   };
 }
@@ -173,7 +173,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       chapters: data.chapters.filter((chapter) => (chapter.rev ?? 0) > from || from === 0),
     };
   };
-  const coverOf = (data) => Number.isInteger(data.coverColour) && data.coverColour >= 0 && data.coverColour < 6 ? data.coverColour : -1;
+  const coverOf = (data) => Number.isInteger(data.coverColour) && data.coverColour >= 0 && data.coverColour < 8 ? data.coverColour : -1;
   const store = (row, data, user) => {
     const payload = JSON.stringify(data);
     const bytes = Buffer.byteLength(payload);
@@ -187,11 +187,13 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     changed(row.id);
   };
 
+  const FAVOURITES = '(SELECT count(*) FROM collection_saves b WHERE b.collection_id=s.id AND b.user_id<>s.owner) AS favourites';
   const get = db.prepare(`
     SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
            s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
            (SELECT name FROM users e WHERE e.id=s.updated_by) AS editor,
-           (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators
+           (SELECT count(*) FROM collection_members m WHERE m.collection_id=s.id) AS collaborators,
+           ${FAVOURITES}
     FROM shared_collections s JOIN users u ON u.id=s.owner WHERE s.id=?
   `);
   const getMine = db.prepare(`
@@ -206,6 +208,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     purpose: row.purpose, entries: row.entries, visibility: row.visibility, revision: row.revision,
     allowCopy: Boolean(row.allow_copy), live: Boolean(row.live), updatedAt: row.updated_at,
     ...(row.cover >= 0 ? { coverColour: row.cover } : {}),
+    ...(row.favourites !== undefined ? { favourites: row.favourites } : {}),
     ...(row.author_handle ? { authorHandle: row.author_handle } : {}),
     ...(row.editor ? { editor: row.editor } : {}),
     ...(row.collaborators !== undefined ? { collaborators: row.collaborators } : {}),
@@ -215,7 +218,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     return (row) => ({ ...summary(row), saved: saved.has(row.id) });
   };
   const LIST = `SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
-           s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle
+           s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,${FAVOURITES}
     FROM shared_collections s JOIN users u ON s.owner=u.id`;
   const membersOf = (id) => db.prepare(`
     SELECT u.id, u.name, u.handle, u.avatar FROM collection_members m JOIN users u ON u.id=m.user_id
@@ -245,7 +248,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     const taste = tasteOf(user);
     const now = Date.now();
     const scored = found.map(({ row, match }) => {
-      const quality = Math.log1p(row.saves) * 3 + Math.log1p(row.entries) - (row.entries < 3 ? 3 : 0);
+      const quality = Math.log1p(row.favourites) * 3 + Math.log1p(row.entries) - (row.entries < 3 ? 3 : 0);
       const affinity = Math.min(3, tokens(`${row.title} ${row.opening}`).reduce((sum, word) => sum + (taste.has(word) ? 1 : 0), 0)) * 1.5 +
         (lean && (row.side === lean || row.side === 'both') ? 1.5 : 0);
       const fresh = 1.5 * Math.exp(-(now - row.updated_at) / (60 * 86400000));
@@ -253,9 +256,9 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       return { row, score: searching ? match * 4 + quality / 3 + affinity / 3 + fresh / 3 : quality + affinity + fresh + own };
     });
     const by = {
-      saved: (a, b) => b.row.saves - a.row.saves || b.score - a.score,
+      popular: (a, b) => b.row.favourites - a.row.favourites || b.score - a.score,
       entries: (a, b) => b.row.entries - a.row.entries || b.score - a.score,
-    }[sort] ?? ((a, b) => b.score - a.score);
+    }[sort || (searching ? '' : 'popular')] ?? ((a, b) => b.score - a.score);
     return scored.sort(by).map(({ row }) => row);
   }
 
@@ -270,7 +273,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const rows = db.prepare(`
         SELECT s.id,s.owner,s.cover,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
                s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
-               (SELECT count(*) FROM collection_saves b WHERE b.collection_id=s.id) AS saves
+               ${FAVOURITES}
         FROM shared_collections s JOIN users u ON s.owner=u.id
         WHERE s.visibility='public' AND s.entries>0 AND (?='' OR s.side=? OR s.side='both') AND (?='' OR s.purpose=?)
         ORDER BY s.updated_at DESC LIMIT 2000
@@ -397,7 +400,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     if (method === 'POST' && action === 'cover') {
       if (!canComment) fail(discoverableByLink ? 403 : 404, discoverableByLink ? 'Only the owner and collaborators can change this collection.' : 'Collection not available.');
       const colour = actionBody?.coverColour;
-      if (!Number.isInteger(colour) || colour < 0 || colour > 5) fail(400, 'Choose a cover.');
+      if (!Number.isInteger(colour) || colour < 0 || colour > 7) fail(400, 'Choose a cover.');
       const data = payloadOf(id);
       if (data.coverColour !== colour) store(row, { ...data, coverColour: colour }, user);
       return { collection: summary(get.get(id)) };
@@ -505,7 +508,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       if (typeof saved !== 'boolean') fail(400, 'Choose whether to save this collection.');
       if (saved) db.prepare('INSERT OR IGNORE INTO collection_saves VALUES(?,?)').run(id, user.id);
       else db.prepare('DELETE FROM collection_saves WHERE collection_id=? AND user_id=?').run(id, user.id);
-      return { saved };
+      return { saved, favourites: get.get(id).favourites };
     }
     if (action === 'live') {
       if (!row.live) return { live: false };

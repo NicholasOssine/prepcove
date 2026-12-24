@@ -19,6 +19,7 @@ export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 export interface CollectionSummary {
   id: string;
   saved?: boolean;
+  favourites?: number;
   coverColour?: number;
   role?: 'owner' | 'collaborator' | 'favourite';
   title: string;

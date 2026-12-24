@@ -1,3 +1,4 @@
+import { COVER_COUNT, coverColourVar } from './cover.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -2306,11 +2307,11 @@ el.collectionBrowser.addEventListener('click', () => void openCollectionBrowser(
 
 function collectionCoverDialog(): void {
   const wrap = mk('div', 'collection-cover-chooser');
-  wrap.appendChild(mk('p', 'dialog-text', 'Choose one of the six PrepCove colours. This changes the library cover only.'));
+  wrap.appendChild(mk('p', 'dialog-text', 'This changes the library cover only.'));
   const choices = mk('div', 'collection-cover-choices');
-  for (let colour = 0; colour < 6; colour++) {
+  for (let colour = 0; colour < COVER_COUNT; colour++) {
     const button = rowButton(colour === collectionCoverColour ? 'selected' : '');
-    button.style.setProperty('--choice-colour', `var(--g${colour})`);
+    button.style.setProperty('--choice-colour', coverColourVar(colour));
     button.setAttribute('aria-label', `Cover colour ${colour + 1}`);
     button.setAttribute('aria-pressed', String(colour === collectionCoverColour));
     button.innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><path class="cove" d="M6 23.5c4.7-1.1 7.1-5.6 8.6-11.8 4.1 4.1 8.6 6.2 15.4 6.3-2.9 7.2-8.2 11-15.2 11C10.9 29 7.9 27.2 6 23.5Z"/><path class="wave" d="M8 19.5c4.4.2 7.8 2 10.1 5.3"/></svg>';
