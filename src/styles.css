@@ -916,11 +916,12 @@ cg-board square.move-dest:hover { background: rgb(107 120 147 / .3); }
   border-bottom: 1px solid var(--line);
 }
 .explorer-move { transition: background .12s var(--ease); }
-.explorer-move:nth-child(odd) { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+:is(.explorer-move, .explorer-line):nth-child(odd) { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 .explorer-move:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .explorer-san { font-size: var(--t3); font-weight: 500; }
 .in-entry { box-shadow: inset 3px 0 0 var(--accent); }
 .in-entry .explorer-san { font-weight: 700; }
+.explorer-line.in-entry:nth-child(n) { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .explorer-share, .explorer-number {
   text-align: right;
   color: var(--quiet);

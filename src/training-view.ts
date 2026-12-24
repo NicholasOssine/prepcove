@@ -37,6 +37,17 @@ interface Deps {
   hold: (held: boolean) => void;
   title: (chapter: Chapter | null) => void;
   show: (chapter: Chapter, path: string) => void;
+  focus: { on: () => boolean; set: (on: boolean) => void };
+  stats: {
+    element: HTMLElement;
+    on: () => boolean;
+    set: (on: boolean) => void;
+    connected: () => boolean;
+    connect: () => Promise<void>;
+    database: () => HTMLElement;
+    wait: () => void;
+    show: (position: Chess, marked: string[]) => void;
+  };
 }
 
 type ScopeId = 'selected' | 'entry' | 'group' | 'file' | 'all';
@@ -83,6 +94,7 @@ export function createTrainer(deps: Deps) {
   let asking: (Question & { hinted: boolean }) | null = null;
   let introduced = new WeakSet<GameTree>();
   let clock = 0;
+  let statsButton: HTMLButtonElement | null = null;
   let reviews: Map<string, Review> | null = null;
   const owner = new WeakMap<GameTree, Chapter>();
 
@@ -127,6 +139,51 @@ export function createTrainer(deps: Deps) {
     mark.setAttribute('aria-label', text);
     mark.dataset.tip = text;
     return mark;
+  }
+
+  function toggle(name: string, about: string, on: boolean, set: (on: boolean) => void): HTMLElement {
+    const row = mk('div', 'train-option');
+    const text = mk('span');
+    const cut = name.lastIndexOf(' ') + 1;
+    const end = mk('strong', 'train-option-end', name.slice(cut));
+    end.append(tip(about));
+    text.append(mk('strong', '', name.slice(0, cut)), end);
+    const knob = mk('button', 'engine-switch') as HTMLButtonElement;
+    knob.type = 'button';
+    knob.setAttribute('role', 'switch');
+    knob.setAttribute('aria-label', name);
+    knob.setAttribute('aria-checked', String(on));
+    knob.append(mk('span'));
+    knob.addEventListener('click', () => {
+      const next = knob.getAttribute('aria-checked') !== 'true';
+      knob.setAttribute('aria-checked', String(next));
+      set(next);
+    });
+    row.append(text, knob);
+    return row;
+  }
+
+  function options(): HTMLElement {
+    const box = mk('div', 'train-options');
+    const entries = toggle('Hide left entries panel', 'More room for the board during a session.', deps.focus.on(), deps.focus.set);
+    entries.classList.add('train-option-entries');
+    box.append(entries);
+    const connect = mk('div', 'train-connect');
+    const why = mk('p', '', 'Lichess asks for an account to use its opening statistics.');
+    const go = deps.button('Connect Lichess');
+    go.addEventListener('click', () => {
+      go.disabled = true;
+      void deps.stats.connect().catch((error: Error) => { why.textContent = error.message; go.disabled = false; });
+    });
+    connect.append(why, go);
+    const database = deps.stats.database();
+    const offer = () => {
+      connect.hidden = !deps.stats.on() || deps.stats.connected();
+      database.hidden = !deps.stats.on() || !deps.stats.connected();
+    };
+    offer();
+    box.append(toggle('Show opening statistics during training', 'See the lines you learn in the context of what people actually play.', deps.stats.on(), (on) => { deps.stats.set(on); offer(); }), database, connect);
+    return box;
   }
 
   async function setup(): Promise<void> {
@@ -176,7 +233,7 @@ export function createTrainer(deps: Deps) {
     const list = mk('div', 'train-choices');
     list.append(...choices.map(({ choice }) => choice));
     const empty = mk('p', 'train-empty');
-    body.append(list, empty);
+    body.append(list, empty, options());
     panel.replaceChildren(body);
 
     const paint = () => {
@@ -365,6 +422,7 @@ export function createTrainer(deps: Deps) {
       const part = mk('section', 'train-part');
       part.append(mk('h2', '', card.title), mk('p', 'train-note', words));
       frame(s, [part]);
+      deps.stats.element.remove();
       board.setAutoShapes([]);
       cut(rootPosition(card.tree.startFen));
       await new Promise<void>((resolve) => {
@@ -395,6 +453,7 @@ export function createTrainer(deps: Deps) {
     const others = card.replies.filter((other) => other !== reply).map((other) => other.san);
     if (others.length) yours.append(mk('p', 'train-aside', `Also in this entry: ${others.join(', ')}`));
     frame(s, opponent ? [opponent, yours] : [yours]);
+    deps.stats.show(card.position, [reply.san]);
     yours.scrollIntoView({ block: 'nearest' });
     const next = deps.button('Next', 'primary');
     proceed = () => void advance(s, 'next');
@@ -418,7 +477,9 @@ export function createTrainer(deps: Deps) {
       : learning && rep === 1 ? 'Make the move you were just shown.' : 'Now the whole line from memory.'));
     frame(s, [part]);
     message('');
-    if (await arrive(question, again, mine)) ask(s, question);
+    if (!await arrive(question, again, mine)) return;
+    deps.stats.show(card.position, []);
+    ask(s, question);
   }
 
   function ask(s: Session, question: Question, left = TIME): void {
@@ -543,6 +604,7 @@ export function createTrainer(deps: Deps) {
     if (missed.length) part.append(mk('p', 'train-aside', `Missed: ${missed.map(({ card, reply }) => `${moveLabel(card.tree.ply[reply.node], true)} ${reply.san}`).join(', ')}`));
     else if (s.run.mode !== 'learn' || !moves) part.append(mk('p', 'train-aside', 'Nothing missed.'));
     frame(s, [part]);
+    deps.stats.element.remove();
     const next = deps.button('Next line', 'primary');
     proceed = () => void advance(s, 'next');
     next.addEventListener('click', () => proceed?.());
@@ -592,7 +654,18 @@ export function createTrainer(deps: Deps) {
     const end = deps.button('End', 'quiet');
     end.title = 'End session';
     end.addEventListener('click', leave);
-    head.append(mk('span', '', progressText(s)), skip, end);
+    const stats = mk('button', 'icon-btn') as HTMLButtonElement;
+    stats.type = 'button';
+    stats.title = 'Show opening statistics (s)';
+    stats.setAttribute('aria-label', 'Show opening statistics');
+    stats.setAttribute('aria-pressed', String(deps.stats.on()));
+    stats.innerHTML = '<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h8M4 15h4.5"/></svg>';
+    stats.addEventListener('click', () => {
+      deps.stats.set(!deps.stats.on());
+      stats.setAttribute('aria-pressed', String(deps.stats.on()));
+    });
+    statsButton = stats;
+    head.append(mk('span', '', progressText(s)), stats, skip, end);
     const bar = mk('div', 'train-progress');
     const fill = mk('i');
     fill.style.width = `${Number.isFinite(s.total) && s.total ? Math.min(100, (s.run.settled + s.run.skipped) / s.total * 100) : 0}%`;
@@ -600,7 +673,8 @@ export function createTrainer(deps: Deps) {
     const body = mk('div', 'train-body');
     body.setAttribute('aria-live', 'polite');
     body.append(...parts);
-    panel.replaceChildren(head, bar, body);
+    deps.stats.wait();
+    panel.replaceChildren(head, bar, body, deps.stats.element);
   }
 
   function heading(who: string, number: string, san: string, white: boolean): HTMLElement {
@@ -676,6 +750,7 @@ export function createTrainer(deps: Deps) {
         event.preventDefault();
         proceed?.();
       } else if (event.key === 'h') { event.preventDefault(); help(); }
+      else if (event.key === 's') { event.preventDefault(); statsButton?.click(); }
     },
   };
 }

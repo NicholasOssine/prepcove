@@ -402,6 +402,19 @@ function onBoardMove(from: Key, to: Key): void {
   playMove(f, t, promotion);
 }
 
+const kept = (key: string): boolean => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+const keep = (key: string, on: boolean): void => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { } };
+const KEEP_ENTRIES_KEY = 'prepcove-train-entries';
+const keepEntries = (): boolean => kept(KEEP_ENTRIES_KEY);
+const setKeepEntries = (on: boolean): void => keep(KEEP_ENTRIES_KEY, on);
+let reopenEntries = false;
+const TRAIN_STATS_KEY = 'prepcove-train-stats';
+const trainStats = mk('section', 'train-stats waiting');
+trainStats.setAttribute('aria-label', 'Opening statistics');
+trainStats.hidden = !kept(TRAIN_STATS_KEY);
+let trainStatsFor: { fen: string; white: boolean; marked: string[] } | null = null;
+let trainStatsRequest: AbortController | null = null;
+
 const trainer = createTrainer({
   board, panel: el.trainView, strip: $('train-strip'),
   chapters: () => chapters, current: () => current, selected: () => pickedChapters(),
@@ -426,12 +439,47 @@ const trainer = createTrainer({
       window.clearTimeout(explorerTimer);
       explorerRequest?.abort();
       localEngine.stop();
+      if (chaptersOpen && !narrow() && !keepEntries()) { setChaptersOpen(false); reopenEntries = true; }
     } else {
+      trainStatsRequest?.abort();
+      if (reopenEntries && !narrow()) setChaptersOpen(true);
+      reopenEntries = false;
       showEntryIdentity(current);
       render();
     }
   },
   show: (chapter, path) => goToCollectionPosition({ entry: chapters.indexOf(chapter), path }),
+  focus: {
+    on: () => !keepEntries(),
+    set: (on) => setKeepEntries(!on),
+  },
+  stats: {
+    element: trainStats,
+    on: () => kept(TRAIN_STATS_KEY),
+    set: (on) => {
+      keep(TRAIN_STATS_KEY, on);
+      trainStats.hidden = !on;
+      if (on && trainStatsFor) void showTrainStats(); else trainStatsRequest?.abort();
+    },
+    connected: () => Boolean(lichessToken()),
+    connect: () => connectForExplorer('train'),
+    database: () => {
+      const box = mk('div', 'train-database');
+      const more = mk('button', 'train-tip', 'i') as HTMLButtonElement;
+      more.type = 'button';
+      more.dataset.tip = 'Choose which speeds and ratings to include in the Explorer tab.';
+      more.setAttribute('aria-label', more.dataset.tip);
+      const offer = () => { more.hidden = explorerSettings.source === 'masters'; };
+      offer();
+      box.append(databasePicker(offer), more);
+      return box;
+    },
+    wait: () => { trainStatsRequest?.abort(); trainStatsFor = null; trainStats.classList.add('waiting'); },
+    show: (position, marked) => {
+      trainStatsFor = { fen: makeFen(position.toSetup()), white: position.turn === 'white', marked };
+      if (!trainStats.hidden) void showTrainStats();
+    },
+  },
 });
 
 export function stopTraining(): void { trainer.stop(); }
@@ -1611,7 +1659,13 @@ function setChaptersOpen(open: boolean): void {
   el.chapToggle.setAttribute('aria-expanded', String(open));
   requestAnimationFrame(sizeBoard);
 }
-el.chapToggle.addEventListener('click', () => setChaptersOpen(!chaptersOpen));
+function toggleEntries(): void {
+  setChaptersOpen(!chaptersOpen);
+  if (!trainer.holding || narrow()) return;
+  setKeepEntries(chaptersOpen);
+  reopenEntries = !chaptersOpen;
+}
+el.chapToggle.addEventListener('click', toggleEntries);
 el.chapClose.addEventListener('click', () => setChaptersOpen(false));
 el.scrim.addEventListener('click', () => setChaptersOpen(false));
 
@@ -2597,6 +2651,7 @@ function openShortcuts(): void {
     ['Undo the last edit', ['Ctrl', 'Z']],
     ['Next (in Train)', ['Space', 'N']],
     ['Hint (in Train)', ['h']],
+    ['Show opening statistics (in Train)', ['s']],
     ['Show these shortcuts', ['?']],
     ['Rename the focused entry', ['F2']],
     ['Delete selected entries', ['Delete']],
@@ -3198,25 +3253,32 @@ function renderExplorer(data: ExplorerResponse): void {
     el.explorerResults.replaceChildren(mk('p', 'explorer-empty', 'No games here.'));
     return;
   }
-  const white = nav!.position.turn === 'white';
+  const frag = explorerTable(data, nav!.position.turn === 'white', (move) => explorerMoveIsLocal(move.uci), (move) => {
+    const from = parseSquare(move.uci.slice(0, 2) as Key);
+    const to = parseSquare(move.uci.slice(2, 4) as Key);
+    if (from === undefined || to === undefined) return;
+    const promotion = ({ n: 'knight', b: 'bishop', r: 'rook', q: 'queen' } as const)[move.uci[4] as 'n' | 'b' | 'r' | 'q'];
+    playMove(from, to, promotion);
+  });
+  if (data.topGames?.length) frag.appendChild(explorerGames('Top games', data.topGames));
+  if (data.recentGames?.length) frag.appendChild(explorerGames('Recent games', data.recentGames));
+  el.explorerResults.replaceChildren(frag);
+}
+
+function explorerTable(data: ExplorerResponse, white: boolean, marked: (move: ExplorerMove) => boolean, pick?: (move: ExplorerMove) => void): DocumentFragment {
+  const total = data.white + data.draws + data.black;
   const frag = document.createDocumentFragment();
   const head = mk('div', 'explorer-row explorer-columns');
   head.append(mk('span', '', 'Move'), mk('span', 'explorer-count', 'Games'), mk('span', '', 'White / Draw / Black'));
   frag.appendChild(head);
   for (const move of data.moves) {
     const games = move.white + move.draws + move.black;
-    const row = rowButton('explorer-row explorer-move');
+    const row = pick ? rowButton('explorer-row explorer-move') : mk('div', 'explorer-row explorer-line');
     const name = mk('span', 'explorer-san');
     name.appendChild(sanNode(move.san, white));
-    if (explorerMoveIsLocal(move.uci)) { row.classList.add('in-entry'); row.title = 'In this entry'; }
+    if (marked(move)) { row.classList.add('in-entry'); row.title = 'In this entry'; }
     row.append(name, mk('span', 'explorer-share', `${Math.round(games / total * 100)}%`), mk('span', 'explorer-number', countText(games)), resultBar(move));
-    row.addEventListener('click', () => {
-      const from = parseSquare(move.uci.slice(0, 2) as Key);
-      const to = parseSquare(move.uci.slice(2, 4) as Key);
-      if (from === undefined || to === undefined) return;
-      const promotion = ({ n: 'knight', b: 'bishop', r: 'rook', q: 'queen' } as const)[move.uci[4] as 'n' | 'b' | 'r' | 'q'];
-      playMove(from, to, promotion);
-    });
+    if (pick) row.addEventListener('click', () => pick(move));
     frag.appendChild(row);
   }
   const sum = mk('div', 'explorer-row explorer-sum');
@@ -3224,9 +3286,7 @@ function renderExplorer(data: ExplorerResponse): void {
   sigma.title = 'All games from this position';
   sum.append(sigma, mk('span', 'explorer-share', '100%'), mk('span', 'explorer-number', countText(total)), resultBar(data));
   frag.appendChild(sum);
-  if (data.topGames?.length) frag.appendChild(explorerGames('Top games', data.topGames));
-  if (data.recentGames?.length) frag.appendChild(explorerGames('Recent games', data.recentGames));
-  el.explorerResults.replaceChildren(frag);
+  return frag;
 }
 
 function offerLichess(message = 'Lichess asks for an account to use its opening statistics.'): void {
@@ -3239,17 +3299,97 @@ function offerLichess(message = 'Lichess asks for an account to use its opening 
   const button = actionButton('Connect Lichess', 'btn primary');
   button.addEventListener('click', () => {
     button.disabled = true;
-    void flushLocalWorkspace().then(() => {
-      sessionStorage.setItem(EXPLORER_RETURN, '1');
-      return connectLichess();
-    }).catch((error: Error) => { text.textContent = error.message; button.disabled = false; });
+    void connectForExplorer('explorer').catch((error: Error) => { text.textContent = error.message; button.disabled = false; });
   });
   const offer = mk('div', 'explorer-connect');
   offer.append(text, button, mk('small', '', 'PrepCove asks for no permissions on your Lichess account.'));
   el.explorerResults.replaceChildren(offer);
 }
 const EXPLORER_RETURN = 'prepcove-explorer-return';
+async function connectForExplorer(pane: 'explorer' | 'train'): Promise<void> {
+  await flushLocalWorkspace();
+  sessionStorage.setItem(EXPLORER_RETURN, pane);
+  await connectLichess();
+}
 document.addEventListener('prepcove:lichess-changed', () => scheduleExplorer(true));
+
+function explorerUrl(fen: string): URL {
+  const url = new URL(`https://explorer.lichess.org/${explorerSettings.source}`);
+  url.searchParams.set('variant', 'standard');
+  url.searchParams.set('fen', fen);
+  if (explorerSettings.source === 'lichess') {
+    url.searchParams.set('speeds', explorerSettings.speeds.join(','));
+    url.searchParams.set('ratings', explorerSettings.ratings.join(','));
+  }
+  return url;
+}
+
+function databasePicker(changed: () => void): HTMLElement {
+  const group = mk('div', 'database-picker');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Database');
+  for (const [source, name] of [['masters', 'Masters'], ['lichess', 'Lichess']] as const) {
+    const button = mk('button', '', name) as HTMLButtonElement;
+    button.type = 'button';
+    button.dataset.source = source;
+    button.addEventListener('click', () => {
+      explorerSettings.source = source;
+      showExplorerSettings();
+      paint();
+      changed();
+    });
+    group.append(button);
+  }
+  const paint = () => group.querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.source === explorerSettings.source)));
+  paint();
+  return group;
+}
+
+let trainStatsResume = 0;
+async function showTrainStats(): Promise<void> {
+  const wanted = trainStatsFor;
+  if (!wanted) return;
+  trainStatsRequest?.abort();
+  const request = trainStatsRequest = new AbortController();
+  const plain = (san: string) => san.replace(/[+#]/g, '');
+  const marked = new Set(wanted.marked.map(plain));
+  const paint = (title: string, content: Node) => {
+    const head = mk('header');
+    const name = mk('h3', '', title);
+    name.title = title;
+    const held = trainStats.querySelector('.database-picker')?.contains(document.activeElement);
+    head.append(name, databasePicker(() => void showTrainStats()));
+    const rows = mk('div', 'train-stats-rows');
+    rows.append(content);
+    trainStats.replaceChildren(head, rows);
+    if (held) head.querySelector<HTMLElement>('[aria-pressed="true"]')!.focus();
+    trainStats.classList.remove('waiting');
+  };
+  const say = (text: string) => paint('Opening statistics', mk('p', 'explorer-empty', text));
+  const show = (data: ExplorerResponse) => {
+    if (!data.white && !data.draws && !data.black) { say('No games here.'); return; }
+    paint(data.opening?.name ?? 'Opening statistics', explorerTable(data, wanted.white, (move) => marked.has(plain(move.san))));
+  };
+  const url = explorerUrl(wanted.fen);
+  const cached = explorerCache.get(url.toString());
+  if (cached) { show(cached); return; }
+  const token = lichessToken();
+  if (!token) { say('End the session and connect Lichess to see these.'); return; }
+  if (Date.now() < trainStatsResume) { say('Lichess is busy. These come back in a minute.'); return; }
+  if (!trainStats.childElementCount) say('Loading…');
+  trainStats.classList.add('waiting');
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  if (request.signal.aborted) return;
+  try {
+    const response = await fetch(url, { signal: request.signal, headers: { Authorization: `Bearer ${token}` } });
+    if (response.status === 401) { forgetLichess(); say('Your Lichess connection has ended. End the session to connect again.'); return; }
+    if (response.status === 429) { trainStatsResume = Date.now() + 60_000; say('Lichess is busy. These come back in a minute.'); return; }
+    if (!response.ok) throw new Error();
+    const data = await response.json() as ExplorerResponse;
+    explorerCache.set(url.toString(), data);
+    if (!request.signal.aborted) show(data);
+  } catch { if (!request.signal.aborted) say('Statistics are not available right now.'); }
+}
 
 async function loadExplorer(): Promise<void> {
   if (!nav || activePane !== 'explorer') return;
@@ -3257,14 +3397,7 @@ async function loadExplorer(): Promise<void> {
   if (!token) { offerLichess(); return; }
   el.explorerTabs.hidden = false;
   $('explorer-privacy').hidden = false;
-  const { source } = explorerSettings;
-  const url = new URL(`https://explorer.lichess.org/${source}`);
-  url.searchParams.set('variant', 'standard');
-  url.searchParams.set('fen', makeFen(nav.position.toSetup()));
-  if (source === 'lichess') {
-    url.searchParams.set('speeds', explorerSettings.speeds.join(','));
-    url.searchParams.set('ratings', explorerSettings.ratings.join(','));
-  }
+  const url = explorerUrl(makeFen(nav.position.toSetup()));
   const key = url.toString();
   const cached = explorerCache.get(key);
   if (cached) { renderExplorer(cached); return; }
@@ -3502,7 +3635,8 @@ document.addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement;
   if (e.defaultPrevented || t.closest('.sharing-dialog') || (sharedReadOnly && $('workspace-view').hidden)) return;
   if (trainer.holding && el.modal.hidden && el.menu.hidden) {
-    if (!t.matches('input, textarea, select') && !e.ctrlKey && !e.metaKey && !e.altKey) trainer.key(e);
+    if (t.matches('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'c') { e.preventDefault(); toggleEntries(); } else trainer.key(e);
     return;
   }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
@@ -3528,7 +3662,7 @@ document.addEventListener('keydown', (e) => {
     case 'End': nav.toEnd(); break;
     case 'f': glance(); break;
     case '?': openShortcuts(); handled = false; break;
-    case 'c': setChaptersOpen(!chaptersOpen); break;
+    case 'c': toggleEntries(); break;
     case 'Escape': closeMenu(); setChaptersOpen(false); handled = false; break;
     default: handled = false;
   }
@@ -3545,7 +3679,7 @@ void lichessLanding?.then(async ({ connected, message }) => {
   await localReady;
   const toExplorer = sessionStorage.getItem(EXPLORER_RETURN);
   sessionStorage.removeItem(EXPLORER_RETURN);
-  if (toExplorer) setPositionPane('explorer');
+  if (toExplorer) setPositionPane(toExplorer === 'train' ? 'train' : 'explorer');
   toast(connected ? `${message}.` : message);
 });
 
