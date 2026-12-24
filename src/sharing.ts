@@ -358,6 +358,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       who.placeholder = 'Email or username';
       who.setAttribute('aria-label', 'Email or username');
       who.autocomplete = 'off';
+      who.setAttribute('autocorrect', 'off');
       const add = el('button', 'Add collaborator', 'btn');
       add.type = 'submit';
       form.append(who, add);
@@ -617,6 +618,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     const form = el('form', '', 'sharing-form');
     const body = el('textarea');
     body.maxLength = 2000;
+    body.spellcheck = true;
     body.required = true;
     body.rows = 3;
     const kind = select([['comment', 'Comment'], ['suggestion', 'Suggestion']], 'comment');

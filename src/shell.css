@@ -2258,6 +2258,7 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 .tag-chip[data-group="opening"] { --hue: #e0457b; }
 .tag-chip[data-group="type"] { --hue: #3b82f6; }
+.tag-chip[data-group="focus"] { --hue: #a0673b; }
 .tag-chip[data-group="level"] { --hue: #16a34a; }
 .tag-chip[data-group="style"] { --hue: #9b5de5; }
 .tag-chip[data-group="time"] { --hue: #0e9aa7; }

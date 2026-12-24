@@ -353,6 +353,7 @@ const input = (value = '', placeholder = ''): HTMLInputElement => {
   const e = document.createElement('input');
   e.value = value;
   e.placeholder = placeholder;
+  e.setAttribute('autocorrect', 'off');
   return e;
 };
 

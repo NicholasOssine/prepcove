@@ -70,7 +70,7 @@ export function openingAutocomplete(input: HTMLInputElement, pick: (name: string
   input.setAttribute('aria-autocomplete', 'list');
   input.setAttribute('aria-expanded', 'false');
   input.autocomplete = 'off';
-  input.spellcheck = false;
+  input.setAttribute('autocorrect', 'off');
   let matches: string[] = [], active = 0;
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); };
   const paint = () => {

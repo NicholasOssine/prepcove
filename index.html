@@ -32,7 +32,7 @@
     } catch {}
   </script>
 </head>
-<body>
+<body spellcheck="false">
   <header id="site-header" class="site-chrome">
     <a class="brand" href="/" data-route="home" aria-label="PrepCove home">
       <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true"><path class="cove" d="M6 23.5c4.7-1.1 7.1-5.6 8.6-11.8 4.1 4.1 8.6 6.2 15.4 6.3-2.9 7.2-8.2 11-15.2 11C10.9 29 7.9 27.2 6 23.5Z"/><path class="wave" d="M8 19.5c4.4.2 7.8 2 10.1 5.3"/></svg>
@@ -128,7 +128,7 @@
       <button id="library-continue" class="btn primary" type="button">Continue</button>
     </section>
     <div class="library-toolbar">
-      <label class="library-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.6 3.6"/></svg><input id="library-filter" type="search" placeholder="Search titles, entries, openings or moves" aria-label="Search your collections"></label>
+      <label class="library-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.6 3.6"/></svg><input id="library-filter" type="search" autocorrect="off" placeholder="Search titles, entries, openings or moves" aria-label="Search your collections"></label>
       <select id="library-sort" aria-label="Sort collections"><option value="recent">Recently opened</option><option value="newest">Newest created</option><option value="oldest">Oldest created</option><option value="name">Name (A–Z)</option><option value="name-desc">Name (Z–A)</option><option value="size">Most entries</option><option value="size-asc">Fewest entries</option><option value="custom">Your order</option></select>
     </div>
     <div id="library-grid" class="collection-grid" aria-live="polite"></div>
@@ -141,7 +141,7 @@
   <section id="discover-view" class="site-view page-view" hidden>
     <header class="page-head"><div><h1>Discover</h1><p>Explore polished repertoires from others and make them your own.</p></div><a class="btn" href="/library" data-route="library">My Cove</a></header>
     <form id="discover-filters" class="library-toolbar discover-filters" role="search">
-      <label class="library-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.6 3.6"/></svg><input name="q" type="search" maxlength="120" placeholder="Search openings, moves, titles or people" aria-label="Search openings, moves, titles or people" autocomplete="off"></label>
+      <label class="library-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.6 3.6"/></svg><input name="q" type="search" autocorrect="off" maxlength="120" placeholder="Search openings, moves, titles or people" aria-label="Search openings, moves, titles or people" autocomplete="off"></label>
       <div class="side-chips" role="radiogroup" aria-label="Side"><label><input type="radio" name="side" value="" checked><span>Any side</span></label><label><input type="radio" name="side" value="white"><span>White</span></label><label><input type="radio" name="side" value="black"><span>Black</span></label></div>
       <select name="sort" class="discover-sort" aria-label="Sort collections"><option value="">Most popular</option><option value="recommended">Recommended for you</option><option value="entries">Most entries</option></select>
     </form>
@@ -158,7 +158,7 @@
   <dialog id="quick-start-dialog" class="sharing-dialog quick-start-dialog" aria-labelledby="quick-start-title">
     <header class="sharing-dialog-head"><h2 id="quick-start-title">New collection</h2><button type="button" class="icon-btn" id="quick-start-close" aria-label="Close"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg></button></header>
     <form id="quick-start-form" class="sharing-form">
-      <label class="sharing-field">Name<input name="title" maxlength="160" placeholder="Untitled collection" autocomplete="off"></label>
+      <label class="sharing-field">Name<input name="title" maxlength="160" autocorrect="off" placeholder="Untitled collection" autocomplete="off"></label>
       <div class="quick-drop">
         <span class="quick-drop-label">PGN <small>Optional. You can add it later.</small></span>
         <label class="drop-zone">
@@ -195,9 +195,9 @@
   <dialog id="report-dialog" class="sharing-dialog" aria-labelledby="report-title">
     <header class="sharing-dialog-head"><h2 id="report-title">Report a bug</h2><button type="button" class="icon-btn" id="report-close" aria-label="Close"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg></button></header>
     <form id="report-form" class="sharing-form">
-      <label class="sharing-field">What happened?<textarea name="actual" maxlength="3000" rows="2" required></textarea></label>
-      <label class="sharing-field">What did you expect?<textarea name="expected" maxlength="3000" rows="2"></textarea></label>
-      <label class="sharing-field">How can we reproduce it?<textarea name="steps" maxlength="4000" rows="3" required></textarea></label>
+      <label class="sharing-field">What happened?<textarea name="actual" spellcheck="true" maxlength="3000" rows="2" required></textarea></label>
+      <label class="sharing-field">What did you expect?<textarea name="expected" spellcheck="true" maxlength="3000" rows="2"></textarea></label>
+      <label class="sharing-field">How can we reproduce it?<textarea name="steps" spellcheck="true" maxlength="4000" rows="3" required></textarea></label>
       <label class="sharing-field">Reply email (optional)<input name="email" type="email" autocomplete="email" maxlength="254"></label>
       <label class="sharing-check"><input type="checkbox" id="report-diagnostics">Include technical details</label>
       <output id="report-preview" hidden></output>
@@ -309,7 +309,7 @@
       <div class="pane-tools">
         <div class="search">
           <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.1"/><path d="M12.6 12.6 16.4 16.4"/></svg>
-          <input id="chapter-filter" type="search" placeholder="Search" autocomplete="off" aria-label="Search entries">
+          <input id="chapter-filter" type="search" autocorrect="off" placeholder="Search" autocomplete="off" aria-label="Search entries">
         </div>
         <button id="add-entry" class="btn primary" type="button" aria-haspopup="menu" title="Add entries">
           <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.8v10.4M4.8 10h10.4"/></svg>
@@ -360,7 +360,7 @@
             <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.8 5.8 8.4 8.4M14.2 5.8l-8.4 8.4"/></svg>
           </button>
         </header>
-        <textarea id="comment-text" rows="6" aria-label="Comment" placeholder="Add a comment…"></textarea>
+        <textarea id="comment-text" spellcheck="true" rows="6" aria-label="Comment" placeholder="Add a comment…"></textarea>
         <footer class="comment-actions">
           <button id="comment-remove" class="btn" type="button">Remove</button>
           <span></span>

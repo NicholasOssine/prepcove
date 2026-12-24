@@ -4,12 +4,16 @@ export const TAG_GROUPS = [
   { key: 'type', label: 'Type', one: true, tags: [
     ['repertoire', 'Repertoire'], ['games', 'Game collection'], ['endgames', 'Endgames'], ['puzzles', 'Puzzles'],
   ] },
+  { key: 'focus', label: 'Focus', one: false, tags: [
+    ['refutation', 'Refutation', 'How to punish a dubious opening'], ['novelties', 'Novelties', 'New or rarely played ideas'],
+  ] },
   { key: 'level', label: 'Level', one: true, tags: [
     ['beginner', 'Beginner', 'About 0–1200'], ['intermediate', 'Intermediate', 'About 1200–1800'],
     ['advanced', 'Advanced', 'About 1800–2200'], ['master', 'Master', 'About 2200 and up'],
   ] },
   { key: 'style', label: 'Style', one: false, tags: [
-    ['solid', 'Solid'], ['main-lines', 'Main lines'], ['gambits', 'Gambits'], ['tricky', 'Tricky'], ['offbeat', 'Offbeat'],
+    ['solid', 'Solid'], ['sharp', 'Sharp', 'Risky, tactical positions'], ['main-lines', 'Main lines'],
+    ['low-theory', 'Low theory', 'Little to memorise'], ['gambits', 'Gambits'], ['traps', 'Traps'], ['offbeat', 'Offbeat'],
   ] },
   { key: 'time', label: 'Time control', one: false, tags: [
     ['blitz', 'Blitz/bullet'], ['rapid', 'Rapid'], ['classical', 'Classical'],
@@ -18,6 +22,8 @@ export const TAG_GROUPS = [
     ['in-progress', 'In progress'], ['complete', 'Complete'],
   ] },
 ];
+
+const RENAMED = { tricky: 'traps' };
 
 const byId = new Map(TAG_GROUPS.flatMap((group) => group.tags.map(([id, label, hint]) => [id, { id, label, hint, group }])));
 export const tagLabel = (id) => byId.get(id)?.label ?? '';
@@ -28,7 +34,8 @@ export const MAX_OPENINGS = 6;
 export function cleanTags(value) {
   if (!Array.isArray(value)) return [];
   const chosen = new Map();
-  for (const id of value) {
+  for (const given of value) {
+    const id = Object.hasOwn(RENAMED, given) ? RENAMED[given] : given;
     const tag = typeof id === 'string' ? byId.get(id) : undefined;
     if (!tag) continue;
     if (tag.group.one) for (const [other] of tag.group.tags) chosen.delete(other);

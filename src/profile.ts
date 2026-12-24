@@ -259,6 +259,7 @@ export async function renderProfileSettings(content: HTMLElement, context: Profi
   const text = (label: string, value: string, attributes: Record<string, string | number | boolean> = {}): readonly [HTMLInputElement, HTMLLabelElement] => {
     const input: HTMLInputElement = el('input');
     input.value = value;
+    input.setAttribute('autocorrect', 'off');
     for (const [key, setting] of Object.entries(attributes)) (input as unknown as Record<string, unknown>)[key] = setting;
     const wrap = el('label', label, 'sharing-field');
     wrap.append(input);
@@ -270,6 +271,7 @@ export async function renderProfileSettings(content: HTMLElement, context: Profi
   const bio = el('textarea');
   bio.maxLength = 600;
   bio.rows = 3;
+  bio.spellcheck = true;
   bio.value = profile.bio;
   bio.placeholder = 'What you play, what you are preparing';
   const bioField = el('label', 'About', 'sharing-field');
