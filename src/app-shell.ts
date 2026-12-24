@@ -4,11 +4,13 @@ import { currentSharedPosition, displaySharedSnapshot, driveLive, flushLocalWork
 import { makeLibraryArchive, restoreArchive } from './backup.js';
 import { download } from './export.js';
 import { parseGame, scanGames } from './parser.js';
-import { avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
+import { accessChoice, avatarOf, createSharing, onlineCards, profileUrl } from './sharing.js';
 import { createAccountSync, editableCopy } from './account-sync.js';
 import { createLiveSync, type SyncStatus } from './live-sync.js';
 import { COVER_COUNT, coveCover } from './cover.js';
-import { searchLibrary, warmLibrarySearch } from './library-search.js';
+import { readCollection, readPgn, searchLibrary, sideOf, warmLibrarySearch } from './library-search.js';
+import { cardTagLine, linesText, tagEditor, type CardSide } from './tag-ui.js';
+import { suggestedOpenings } from '../server/tags.mjs';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
 import { inOrder, placeBeside } from './library-order.js';
@@ -608,12 +610,14 @@ function openQuickStart(files: File[] = []): void {
   if (!quickDialog.open) {
     quickForm.reset();
     droppedFiles = [];
+    resetAdvanced();
     quickDialog.showModal();
     quickTitle.focus();
   }
   quickStatus.textContent = '';
   if (files.length) droppedFiles = files;
   paintQuickStart();
+  inferAdvanced();
 }
 
 function paintQuickStart(): void {
@@ -621,12 +625,13 @@ function paintQuickStart(): void {
   $('quick-start-files').textContent = files.length > 3 ? `${files.length} files` : files.map((file) => file.name).join(', ');
   quickForm.querySelector('.drop-zone')!.classList.toggle('has-files', files.length > 0);
   quickForm.querySelector<HTMLElement>('.quick-paste')!.hidden = files.length > 0;
+  advancedPanel.hidden = !advancedOpen;
   quickClear.hidden = !files.length;
   quickTitle.placeholder = files[0]?.name.replace(/\.pgn$/i, '') || 'Untitled collection';
 }
 
 const quickClear = $('quick-start-clear');
-quickClear.addEventListener('click', () => { droppedFiles = []; quickFile.value = ''; paintQuickStart(); });
+quickClear.addEventListener('click', () => { droppedFiles = []; quickFile.value = ''; paintQuickStart(); inferAdvanced(); });
 $('quick-start-close').addEventListener('click', () => { if (!quickBusy) quickDialog.close(); });
 {
   const zone = quickForm.querySelector<HTMLElement>('.drop-zone')!;
@@ -639,11 +644,77 @@ $('quick-start-close').addEventListener('click', () => { if (!quickBusy) quickDi
     if (files.length) openQuickStart(files);
   });
 }
-quickPgn.addEventListener('input', paintQuickStart);
+quickPgn.addEventListener('input', () => { paintQuickStart(); inferAdvanced(); });
 quickDialog.addEventListener('cancel', (event) => { if (quickBusy) event.preventDefault(); });
 quickDialog.addEventListener('close', () => { droppedFiles = []; quickForm.reset(); });
 quickFile.addEventListener('change', () => {
   if (quickFile.files?.length) openQuickStart([...quickFile.files]);
+});
+
+const advancedPanel = $('quick-advanced');
+const advancedSwitch = $<HTMLButtonElement>('quick-advanced-switch');
+let advancedOpen = false;
+let advanced: {
+  value: () => { side?: 'white' | 'black'; tags: string[]; openings: string[]; visibility: CollectionVisibility };
+  inferred: (side: 'white' | 'black' | undefined, openings: string[]) => void;
+} | null = null;
+let inferTimer = 0, inferRun = 0;
+
+function inferAdvanced(): void {
+  window.clearTimeout(inferTimer);
+  if (!advanced) return;
+  const run = ++inferRun;
+  inferTimer = window.setTimeout(async () => {
+    const files = droppedFiles.length ? await Promise.all(droppedFiles.map(async (file) => new Uint8Array(await file.arrayBuffer())))
+      : quickPgn.value.trim() ? [new TextEncoder().encode(quickPgn.value)] : [];
+    const index = files.length ? await readPgn(files).catch(() => undefined) : undefined;
+    if (run === inferRun) advanced?.inferred(sideOf(index), suggestedOpenings(index));
+  }, droppedFiles.length ? 0 : 350);
+}
+
+function resetAdvanced(): void {
+  advancedOpen = false;
+  advanced = null;
+  advancedPanel.replaceChildren();
+  advancedSwitch.setAttribute('aria-expanded', 'false');
+  advancedSwitch.textContent = 'Advanced settings';
+}
+
+function buildAdvanced(): void {
+  const part = (label: string, control: HTMLElement) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'quick-advanced-part';
+    const title = document.createElement('span');
+    title.className = 'quick-advanced-label';
+    title.textContent = label;
+    wrap.append(title, control);
+    return wrap;
+  };
+  const side = document.createElement('select');
+  side.setAttribute('aria-label', 'Board side');
+  for (const [value, label] of [['', 'Not set'], ['white', 'White'], ['black', 'Black']]) side.add(new Option(label, value));
+  let sideChosen = false, sideGuess = '';
+  side.addEventListener('change', () => { sideChosen = true; });
+  const tagging = tagEditor({}, Promise.resolve([]));
+  const [visibility, who] = accessChoice('private');
+  advancedPanel.replaceChildren(part('Board side', side), part('Tags', tagging.element), part('Who can open it', who));
+  advanced = {
+    value: () => ({ side: (side.value || undefined) as 'white' | 'black' | undefined, ...tagging.value(), visibility: visibility() }),
+    inferred: (guess, openings) => {
+      if (!sideChosen && side.value === sideGuess) side.value = sideGuess = guess ?? '';
+      tagging.suggest(openings);
+    },
+  };
+  inferAdvanced();
+}
+
+advancedSwitch.addEventListener('click', () => {
+  advancedOpen = !advancedOpen;
+  if (advancedOpen && !advanced) buildAdvanced();
+  advancedSwitch.setAttribute('aria-expanded', String(advancedOpen));
+  advancedSwitch.textContent = advancedOpen ? 'Hide advanced settings' : 'Advanced settings';
+  paintQuickStart();
+  if (advancedOpen) advancedPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
 
 quickForm.addEventListener('submit', async (event) => {
@@ -686,10 +757,15 @@ quickForm.addEventListener('submit', async (event) => {
       createdAt: now, updatedAt: now, pinned: false,
     };
     workspace.coverColour = coverIndex(workspace);
+    const extra = advanced?.value();
+    if (extra?.side) workspace.side = extra.side;
+    if (extra?.tags.length) workspace.tags = extra.tags;
+    if (extra?.openings.length) workspace.openings = extra.openings;
     await storeImportedCollection(workspace, sources);
     localStorage.setItem(RETURNING_DEVICE, '1');
     quickDialog.close();
-    if (initialRoute === route) openWorkspace(workspace.id);
+    if (extra && extra.visibility !== 'private') void openVisibility(workspace.id, extra.visibility);
+    else if (initialRoute === route) openWorkspace(workspace.id);
   } catch (error) { quickStatus.textContent = sharing.errorText(error); }
   finally {
     quickBusy = false;
@@ -766,18 +842,70 @@ function collectionCard(workspace: StoredWorkspace): HTMLElement {
   card.dataset.id = workspace.id;
   card.dataset.name = workspace.name || 'Untitled collection';
   card.dataset.pinned = String(Boolean(workspace.pinned));
-  const groups = new Set(workspace.chapters.map((chapter) => chapter.group).filter(Boolean));
   const title = workspace.name || 'Untitled collection';
+  card.title = [title, `${creationDate(workspace)} · ${relativeTime(workspace.openedAt)}`,
+    `${workspace.chapters.length.toLocaleString()} ${workspace.chapters.length === 1 ? 'entry' : 'entries'}`,
+    workspace.attribution ? `From ${workspace.attribution.title} by ${workspace.attribution.author} · rev. ${workspace.attribution.revision}` : ''].filter(Boolean).join('\n');
   card.innerHTML = `
     <button class="collection-card-main" type="button" aria-label="Open ${escapeHtml(title)}">
       ${coveCover(coverIndex(workspace))}
-      <span class="collection-copy"><strong>${escapeHtml(title)}</strong><small>${workspace.chapters.length.toLocaleString()} ${workspace.chapters.length === 1 ? 'entry' : 'entries'}${groups.size ? ` · ${groups.size} ${groups.size === 1 ? 'group' : 'groups'}` : ''}</small><em>${creationDate(workspace)} · ${relativeTime(workspace.openedAt)}</em>${workspace.attribution ? `<small>From ${escapeHtml(workspace.attribution.title)} by ${escapeHtml(workspace.attribution.author)} · rev. ${workspace.attribution.revision}</small>` : ''}</span>
+      <span class="collection-copy"><strong>${escapeHtml(title)}</strong><small class="card-facts"></small></span>
     </button>
-    <div class="collection-card-foot"><button class="card-pin${workspace.pinned ? ' active' : ''}" type="button" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? 'Unpin' : 'Pin'} ${escapeHtml(title)}" title="${workspace.pinned ? 'Unpin collection' : 'Pin collection'}">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}</button><span class="card-grip" aria-hidden="true" title="Drag to reorder">⠿</span><button class="card-menu" type="button" aria-label="Options for ${escapeHtml(title)}">${icon('M4.5 10h.01M10 10h.01M15.5 10h.01')}</button></div>`;
+    <div class="collection-card-foot"><span class="card-tag-line"></span><span class="card-grip" aria-hidden="true" title="Drag to reorder">⠿</span><button class="card-pin${workspace.pinned ? ' active' : ''}" type="button" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? 'Unpin' : 'Pin'} ${escapeHtml(title)}" title="${workspace.pinned ? 'Unpin collection' : 'Pin collection'}">${icon('M7 3h6l-.8 4 2.8 3v1H5v-1l2.8-3L7 3Zm3 8v6')}</button><button class="card-menu" type="button" aria-label="Options for ${escapeHtml(title)}">${icon('M4.5 10h.01M10 10h.01M15.5 10h.01')}</button></div>`;
+  fillCard(card, workspace);
   card.querySelector('.collection-card-main')!.addEventListener('click', () => openWorkspace(workspace.id));
   card.querySelector('.card-pin')!.addEventListener('click', () => void togglePinned(workspace));
   card.querySelector('.card-menu')!.addEventListener('click', (event) => openCardMenu(event.currentTarget as HTMLElement, workspace));
   return card;
+}
+
+const CARD_FACTS = 'prepcove-card-facts';
+type CardFacts = Record<string, { stamp: string; lines: number; side?: CardSide }>;
+function cardFacts(): CardFacts {
+  try { return JSON.parse(localStorage.getItem(CARD_FACTS) ?? '{}') as CardFacts; } catch { return {}; }
+}
+const factsStamp = (workspace: StoredWorkspace): string =>
+  [workspace.updatedAt, workspace.chapters.length, workspace.chapters.reduce((sum, chapter) => sum + (chapter.pgn?.length ?? 0), 0)].join();
+
+function sortedDate(workspace: StoredWorkspace): string {
+  const sort = librarySort.value;
+  if (sort === 'recent') return relativeTime(workspace.openedAt);
+  if (sort === 'newest' || sort === 'oldest') {
+    const timestamp = workspace.createdAt ?? workspace.updatedAt;
+    if (!timestamp) return '';
+    const date = new Date(timestamp);
+    return `Created ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}`;
+  }
+  return '';
+}
+
+function fillCard(card: HTMLElement, workspace: StoredWorkspace): void {
+  const facts = card.querySelector<HTMLElement>('.card-facts')!;
+  const tagLine = card.querySelector<HTMLElement>('.card-tag-line')!;
+  const chapterSides = new Set(workspace.chapters.map((chapter) => chapter.side).filter(Boolean));
+  const known: CardSide = chapterSides.size > 1 ? 'both' : workspace.side ?? [...chapterSides][0];
+  const stamp = factsStamp(workspace);
+  const saved = cardFacts()[workspace.id];
+  const fresh = saved?.stamp === stamp ? saved : undefined;
+  const paint = (lines: number | undefined, side: CardSide) => {
+    const sideName = side === 'white' ? 'White' : side === 'black' ? 'Black' : side === 'both' ? 'Both sides' : '';
+    const size = !workspace.chapters.length ? 'No moves yet' : lines === undefined ? '' : lines ? linesText(lines) : 'No moves yet';
+    facts.textContent = [sideName, size, sortedDate(workspace)].filter(Boolean).join(' · ');
+  };
+  paint(fresh?.lines, known ?? fresh?.side);
+  const tags = cardTagLine(workspace.tags, workspace.openings);
+  if (tags) tagLine.replaceWith(tags);
+  if (!workspace.chapters.length || fresh) return;
+  void readCollection(workspace).then((index) => {
+    if (!index) return;
+    const { white = 0, black = 0 } = index.sides ?? {};
+    const voted = white + black;
+    const guessed: CardSide = voted ? (white >= voted * .7 ? 'white' : black >= voted * .7 ? 'black' : 'both') : undefined;
+    const all = cardFacts();
+    all[workspace.id] = { stamp, lines: index.lines ?? 0, ...(guessed ? { side: guessed } : {}) };
+    localStorage.setItem(CARD_FACTS, JSON.stringify(all));
+    if (card.isConnected) paint(index.lines ?? 0, known ?? guessed);
+  });
 }
 
 function escapeHtml(value: string): string {

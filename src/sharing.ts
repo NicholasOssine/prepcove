@@ -83,7 +83,7 @@ function section(title: string, tip?: string): HTMLElement {
   return part;
 }
 
-function accessChoice(value: CollectionVisibility, change?: (value: CollectionVisibility) => void): [() => CollectionVisibility, HTMLElement] {
+export function accessChoice(value: CollectionVisibility, change?: (value: CollectionVisibility) => void): [() => CollectionVisibility, HTMLElement] {
   const group = el('div', '', 'access-choice');
   group.setAttribute('role', 'radiogroup');
   group.setAttribute('aria-label', 'Who can open it');

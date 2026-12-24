@@ -27,6 +27,19 @@ async function readMoves(workspace: StoredWorkspace): Promise<SearchIndex> {
   });
 }
 
+export function readPgn(files: Uint8Array[]): Promise<SearchIndex> {
+  const chapters = files.flatMap((data) => scanGames(data).map((game) => ({
+    get pgn() { return decoder.decode(data.subarray(game.start, game.end)); },
+  })));
+  return indexCollection({ chapters });
+}
+
+export function sideOf(index: SearchIndex | undefined): 'white' | 'black' | undefined {
+  const white = index?.sides?.white ?? 0, black = index?.sides?.black ?? 0;
+  if (white + black === 0) return undefined;
+  return white / (white + black) >= .7 ? 'white' : black / (white + black) >= .7 ? 'black' : undefined;
+}
+
 function reading(workspace: StoredWorkspace): Reading {
   const size = workspace.chapters.reduce((sum, chapter) => sum + (chapter.pgn?.length ?? 0), 0);
   const stamp = [workspace.updatedAt, workspace.chapters.length, size].join();

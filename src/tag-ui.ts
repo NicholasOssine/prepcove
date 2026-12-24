@@ -41,6 +41,41 @@ export function cardTags(side: CardSide, tags: string[] = [], openings: string[]
   return row;
 }
 
+export function cardTagLine(tags: string[] = [], openings: string[] = []): HTMLElement | null {
+  const chips: [string, string, string][] = [
+    ...openings.map((name): [string, string, string] => [shortOpening(name), name, 'opening']),
+    ...cleanTags(tags).map((id): [string, string, string] => [tagLabel(id), tagLabel(id), tagGroup(id)]),
+  ];
+  if (!chips.length) return null;
+  const row = document.createElement('span');
+  row.className = 'card-tag-line';
+  row.title = chips.map(([, full]) => full).join(' · ');
+  const all = chips.map(([label, , group]) => chip(label, group));
+  const more = chip('', 'more');
+  const GAP = 4;
+  const fit = () => {
+    row.replaceChildren(...all);
+    if (row.scrollWidth <= row.clientWidth + 1) return;
+    more.textContent = `+${all.length}`;
+    row.append(more);
+    const room = row.clientWidth - more.offsetWidth - GAP;
+    const widths = all.map((item) => item.offsetWidth);
+    let used = 0;
+    const kept = all.filter((_, n) => {
+      if (used + widths[n] > room) return false;
+      used += widths[n] + GAP;
+      return true;
+    });
+    const shown = kept.length ? kept : all.slice(0, 1);
+    more.textContent = `+${all.length - shown.length}`;
+    row.replaceChildren(...shown, more);
+  };
+  let width = -1;
+  new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; fit(); } }).observe(row);
+  row.append(...all);
+  return row;
+}
+
 export function openingAutocomplete(input: HTMLInputElement, pick: (name: string) => void): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'opening-box';

@@ -2170,6 +2170,10 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 .look-more-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
+.quick-start-dialog .quick-links { margin-right: auto; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.quick-switch:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.quick-switch[hidden] { display: none; }
+
 .tag-chip {
   --hue: #8a8f98;
   display: inline-flex;
@@ -2277,11 +2281,43 @@ button.tag-chip.other { border-style: dashed; }
 .opening-dialog .opening-box { margin-top: 4px; }
 .opening-dialog .opening-suggest { position: static; margin-top: 6px; box-shadow: none; }
 .opening-dialog .opening-suggest[hidden] { display: none; }
+.quick-start-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.quick-advanced { display: grid; gap: 18px; padding-top: 16px; border-top: 1px solid var(--line-1); }
+.quick-advanced[hidden] { display: none; }
+.quick-advanced-part { display: grid; gap: 8px; }
+.quick-advanced-label { color: var(--quiet); font-size: var(--t2); font-weight: 600; }
+.quick-advanced select { justify-self: start; min-width: 160px; }
+.quick-switch[aria-expanded="true"] { color: var(--ink); }
 :root { --cv6: #14a3a3; --cv7: #5f7186; }
 .collection-cover.cover-6 { --cover: var(--cv6); }
 .collection-cover.cover-7 { --cover: var(--cv7); }
 .cover-picker > div { grid-template-columns: repeat(4, 1fr); }
 .collection-cover-choices { grid-template-columns: repeat(4, 1fr); }
+#library-grid .collection-copy { gap: 6px; }
+#library-grid .card-facts { font-size: var(--t2); }
+#library-grid .collection-card-foot { gap: 2px; padding-left: 14px; }
+#library-grid .card-tag-line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+}
+#library-grid .card-tag-line .tag-chip { flex: none; }
+#library-grid .card-tag-line .tag-chip:only-child { flex: 0 1 auto; min-width: 0; }
+#library-grid .card-grip { margin-left: 0; }
+#library-grid .card-pin { margin-left: 0; }
+@media (max-width: 400px) {
+  #library-grid .collection-card-main {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+  #library-grid .collection-cover { width: 56px; height: 56px; border-radius: 14px; }
+  #library-grid .collection-cover svg { width: 42px; height: 42px; }
+}
 #workspace-header .shared-details { min-height: 34px; padding: 0 14px; font-size: var(--t2); }
 .star-btn {
   height: 34px;
