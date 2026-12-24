@@ -44,6 +44,12 @@ export function cleanTags(value) {
   return [...byId.keys()].filter((id) => chosen.has(id));
 }
 
+export function tagsMatch(tags, wanted) {
+  const known = wanted.filter((id) => byId.has(id));
+  const has = cleanTags(tags);
+  return [...new Set(known.map(tagGroup))].every((group) => known.some((id) => tagGroup(id) === group && has.includes(id)));
+}
+
 const comparable = (text) => String(text ?? '').normalize('NFKD').replace(/[\u0300-\u036f'’`]/g, '').toLowerCase()
   .replace(/defence/g, 'defense').replace(/centre/g, 'center').replace(/[^a-z0-9]+/g, ' ').trim();
 const shown = (name) => name.replace(/Defense/g, 'Defence').replace(/'/g, '’');

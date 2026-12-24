@@ -2059,6 +2059,14 @@ cg-board square.train-hint { background: rgb(240 178 50 / .65); }
 }
 .sharing-dialog .sharing-about a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .discover-sort { margin-left: auto; }
+.tag-filter-button { min-height: 42px; padding: 0 12px 0 17px; display: inline-flex; align-items: center; justify-content: space-between; gap: 4px; }
+.tag-filter-button svg { width: 17px; height: 17px; transition: transform .15s ease; }
+.tag-filter-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.library-toolbar > .tag-filter { flex: 1 0 100%; height: auto; min-height: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.library-toolbar > .tag-filter[hidden] { display: none; }
+.library-toolbar > .tag-filter.open { padding: 16px 18px; display: grid; gap: 11px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--paper); }
+.tag-filter-label { width: 104px; flex: none; color: var(--quiet); font-size: var(--t2); }
+@media (max-width: 560px) { .tag-filter-label { width: 100%; } }
 .account-row { padding-block: 14px; }
 .account-row > .avatar { flex: none; }
 .account-row > span:not(.avatar) { min-width: 0; }

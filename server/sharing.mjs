@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { INDEX_VERSION, indexCollection, plain, searchRows } from './search.mjs';
-import { cleanOpenings, cleanTags, linesIn, tagWords } from './tags.mjs';
+import { cleanOpenings, cleanTags, linesIn, tagsMatch, tagWords } from './tags.mjs';
 
 export const SHARE_BODY_LIMIT = 24 * 1024 * 1024;
 const MAX_OWNER_BYTES = 96 * 1024 * 1024;
@@ -295,6 +295,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const purpose = trim(url.searchParams.get('purpose'), 20);
       const sort = trim(url.searchParams.get('sort'), 12);
       const lean = trim(url.searchParams.get('lean'), 8);
+      const wanted = trim(url.searchParams.get('tags'), 400).split(',').filter(Boolean);
       const rows = db.prepare(`
         SELECT s.id,s.owner,s.cover,s.tags,s.lines,s.title,s.opening,s.side,s.purpose,s.entries,s.visibility,s.revision,
                s.allow_copy,s.live,s.updated_at,u.name AS author,u.handle AS author_handle,
@@ -305,7 +306,7 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       `).all(side, side, purpose, purpose);
       if (search) await Promise.race([refreshIndex(), new Promise((go) => { setTimeout(go, 1500).unref?.(); })]);
       for (const row of rows) { const { tags, openings } = labelsFrom(row.tags); row.tags = tagWords(tags, openings); row.labels = { tags, openings }; }
-      const found = searchRows(search, rows, (key) => indexes.get(key));
+      const found = searchRows(search, rows.filter((row) => tagsMatch(row.labels.tags, wanted)), (key) => indexes.get(key));
       return { collections: rank(found, Boolean(search), user, lean, sort).slice(0, 60).map(markSaved(user)), total: found.length };
     }
 

@@ -9,7 +9,7 @@ import { createAccountSync, editableCopy } from './account-sync.js';
 import { createLiveSync, type SyncStatus } from './live-sync.js';
 import { COVER_COUNT, coveCover } from './cover.js';
 import { readCollection, readPgn, searchLibrary, sideOf, warmLibrarySearch } from './library-search.js';
-import { cardTagLine, factsText, tagEditor, type CardSide } from './tag-ui.js';
+import { cardTagLine, factsText, tagEditor, tagFilter, type CardSide } from './tag-ui.js';
 import { suggestedOpenings } from '../server/tags.mjs';
 import { renderSoundSettings } from './sound-settings.js';
 import { createArranger } from './library-arrange.js';
@@ -283,12 +283,14 @@ async function renderDiscover(): Promise<void> {
   const form = new FormData(discoverFilters);
   const side = form.get('side') as string || '';
   const sort = form.get('sort') as string || '';
-  const filtered = Boolean(words || side);
+  const tags = discoverTags.value();
+  const filtered = Boolean(words || side || tags.length);
   (discoverFilters.elements.namedItem('sort') as HTMLSelectElement).options[0].text = words ? 'Best match' : 'Most popular';
   $('discover-clear').hidden = !filtered;
-  history.replaceState({}, '', '/discover' + (words ? '?q=' + encodeURIComponent(words) : ''));
+  const address = [words && 'q=' + encodeURIComponent(words), tags.length && 'tags=' + tags.join(',')].filter(Boolean).join('&');
+  history.replaceState({}, '', '/discover' + (address ? '?' + address : ''));
   if (!grid.children.length) status.textContent = 'Loading public collections…';
-  const query = new URLSearchParams({ q: words, side, sort, lean: await leaning() });
+  const query = new URLSearchParams({ q: words, side, sort, tags: tags.join(','), lean: await leaning() });
   const people = words.length >= 2
     ? apiRequest<{ people: Person[] }>('people?' + new URLSearchParams({ q: words })).catch(() => ({ people: [] as Person[] }))
     : Promise.resolve({ people: [] as Person[] });
@@ -305,8 +307,8 @@ async function renderDiscover(): Promise<void> {
       const empty = document.createElement('div');
       empty.className = 'library-empty';
       if (filtered) {
-        const what = `${side ? `${side[0].toUpperCase()}${side.slice(1)} ` : ''}collections${words ? ` matching “${words}”` : ''}`;
-        empty.innerHTML = `<h2>No ${escapeHtml(what)}</h2><p>${words ? 'Try an opening, such as Sicilian, or its moves, such as 1. e4 c5. ' : ''}${side ? 'Any side shows both colours.' : ''}</p><button class="btn" type="button">Clear search</button>`;
+        const what = `${side ? `${side[0].toUpperCase()}${side.slice(1)} ` : ''}collections${words ? ` matching “${words}”` : ''}${tags.length ? ` with ${tags.length === 1 ? 'that tag' : 'those tags'}` : ''}`;
+        empty.innerHTML = `<h2>No ${escapeHtml(what)}</h2><p>${words ? 'Try an opening, such as Sicilian, or its moves, such as 1. e4 c5. ' : ''}${side ? 'Any side shows both colours. ' : ''}${tags.length ? 'Try removing a tag.' : ''}</p><button class="btn" type="button">Clear search</button>`;
         empty.querySelector('button')!.addEventListener('click', clearDiscover);
       } else empty.innerHTML = `${coveCover(0, 'empty-cove')}<h2>No public collections yet</h2><p>Make one of yours public and it will appear here.</p>`;
       grid.append(empty);
@@ -315,6 +317,7 @@ async function renderDiscover(): Promise<void> {
 }
 function clearDiscover(): void {
   discoverFilters.reset();
+  discoverTags.clear();
   void renderDiscover();
   discoverSearch.focus();
 }
@@ -322,6 +325,9 @@ discoverFilters.addEventListener('submit', (event) => { event.preventDefault(); 
 discoverSearch.addEventListener('input', () => { window.clearTimeout(discoverTimer); discoverTimer = window.setTimeout(() => void renderDiscover(), 250); });
 discoverFilters.addEventListener('change', (event) => { if (['side', 'sort'].includes((event.target as HTMLInputElement).name)) void renderDiscover(); });
 $('discover-clear').addEventListener('click', clearDiscover);
+const discoverTags = tagFilter(pathRoute().route === 'discover' ? (new URLSearchParams(location.search).get('tags') ?? '').split(',') : [], () => void renderDiscover());
+discoverFilters.querySelector('.side-chips')!.after(discoverTags.button);
+discoverFilters.append(discoverTags.panel);
 discoverSearch.value = pathRoute().route === 'discover' ? new URLSearchParams(location.search).get('q') ?? '' : '';
 
 async function apiRequest<T>(path: string, body?: object): Promise<T> {

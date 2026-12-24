@@ -59,6 +59,64 @@ export function cardTagLine(tags: string[] = [], openings: string[] = []): HTMLE
   return row;
 }
 
+export function tagFilter(initial: string[], change: () => void): { button: HTMLButtonElement; panel: HTMLElement; value: () => string[]; clear: () => void } {
+  let chosen = cleanChoice(initial);
+  let open = false;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn tag-filter-button';
+  button.setAttribute('aria-controls', 'discover-tags');
+  const panel = document.createElement('div');
+  panel.className = 'tag-filter';
+  panel.id = 'discover-tags';
+  const paint = () => {
+    button.innerHTML = '<span></span><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.5 10 12.5 14 8.5"/></svg>';
+    button.firstElementChild!.textContent = chosen.length ? `Tags (${chosen.length})` : 'Tags';
+    button.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open && !chosen.length;
+    panel.classList.toggle('open', open);
+    panel.replaceChildren(...(open ? TAG_GROUPS.map((group) => {
+      const row = document.createElement('div');
+      row.className = 'tag-row';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', group.label);
+      const label = document.createElement('span');
+      label.className = 'tag-filter-label';
+      label.textContent = group.label;
+      row.append(label, ...group.tags.map(([id]) => {
+        const item = chip(tagLabel(id), group.key, 'button') as HTMLButtonElement;
+        item.type = 'button';
+        item.dataset.tag = id;
+        item.title = tagHint(id);
+        item.setAttribute('aria-pressed', String(chosen.includes(id)));
+        item.addEventListener('click', () => toggle(id));
+        return item;
+      }));
+      return row;
+    }) : chosen.map((id) => {
+      const item = chip(tagLabel(id), tagGroup(id));
+      item.classList.add('chosen');
+      const drop = document.createElement('button');
+      drop.type = 'button';
+      drop.textContent = '×';
+      drop.setAttribute('aria-label', `Remove ${tagLabel(id)}`);
+      drop.addEventListener('click', () => { toggle(id); (panel.querySelector('button') ?? button).focus(); });
+      item.append(drop);
+      return item;
+    })));
+  };
+  const toggle = (id: string) => {
+    chosen = chosen.includes(id) ? chosen.filter((other) => other !== id) : cleanChoice([...chosen, id]);
+    paint();
+    if (open) panel.querySelector<HTMLElement>(`[data-tag="${id}"]`)?.focus();
+    change();
+  };
+  button.addEventListener('click', () => { open = !open; paint(); });
+  paint();
+  return { button, panel, value: () => [...chosen], clear: () => { chosen = []; paint(); } };
+}
+const cleanChoice = (ids: string[]): string[] => TAG_GROUPS.flatMap((group) => group.tags.map(([id]) => id)).filter((id) => ids.includes(id));
+
 export function openingAutocomplete(input: HTMLInputElement, pick: (name: string) => void): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'opening-box';
