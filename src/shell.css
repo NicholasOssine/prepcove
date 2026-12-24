@@ -2561,3 +2561,22 @@ button.tag-chip.other { border-style: dashed; }
 }
 .favourites-more:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .online-library:not([hidden]) + .discover-library-link { display: none; }
+
+.delete-account, .delete-account-dialog { --danger: light-dark(#c62828, #ff6b6b); --on-danger: light-dark(#fff, #1a0d0d); }
+.delete-account { margin-top: 28px; padding: 18px 20px 20px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line-2)); border-radius: var(--r-3, 12px); }
+.delete-account h3 { margin: 0 0 6px; font-size: 15px; }
+.delete-account p { max-width: 62ch; margin: 0 0 12px; color: var(--quiet); font-size: 13.5px; line-height: 1.5; }
+.delete-account label { display: block; margin-bottom: 8px; font-size: 13.5px; }
+.delete-account-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.delete-account-row input { min-width: 0; flex: 1 1 200px; max-width: 280px; height: 36px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r-2, 8px); background: var(--paper); color: var(--ink); font: inherit; }
+.delete-account [role="status"] { margin: 8px 0 0; color: var(--ink); }
+body :is(.delete-account, .delete-account-dialog) .btn.btn.danger { border: 1px solid var(--line-2); background: var(--paper); color: var(--danger); box-shadow: none; }
+body :is(.delete-account, .delete-account-dialog) .btn.btn.danger:hover:not(:disabled),
+body .delete-account-row .btn.btn.danger:not(:disabled) { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
+body .delete-account-row .btn.btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, #000); }
+body :is(.delete-account, .delete-account-dialog) .btn.btn.danger:disabled { opacity: .5; cursor: not-allowed; }
+.delete-account-dialog { max-width: 460px; }
+.delete-account-dialog h2 { display: flex; align-items: center; gap: 10px; }
+.delete-account-dialog h2 .i { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--danger); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.delete-account-dialog ul { margin: 0; padding-left: 1.2em; color: var(--ink); font-size: var(--t2); line-height: 1.6; }
+.delete-account-dialog .sharing-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }

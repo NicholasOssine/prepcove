@@ -31,6 +31,7 @@ import {
   restoreDeletedWorkspace,
   storeWorkspace,
   useProfile,
+  removeProfile,
   storeImportedCollection,
   trashWorkspace,
   type StoredChapter,
@@ -1654,6 +1655,7 @@ async function renderSettings(section: SettingsSection): Promise<void> {
       : `<div class="setting-head"><h2>Account</h2><p>Log in to put collections online, collaborate and add friends.</p></div><div class="account-callout"><div><strong>Your collections are ready.</strong><p>You can keep editing and exporting collections in this browser as a guest.</p></div><a class="btn primary" href="/signup" data-settings-signup>Create account</a><a class="btn" href="/login" data-settings-login>Log in</a></div>`;
     if (account) content.querySelector('.account-face')!.replaceWith(avatarOf({ name: account.name || account.handle || '?', avatar: account.avatar ?? '' }, 44));
     content.append(lichessRow());
+    if (account) content.append(deleteAccountPanel());
     content.querySelector('[data-settings-signup]')?.addEventListener('click', (event) => { event.preventDefault(); navigate('signup'); });
     content.querySelector('[data-settings-login]')?.addEventListener('click', (event) => { event.preventDefault(); navigate('login'); });
     content.querySelector<HTMLButtonElement>('#logout')?.addEventListener('click', async (event) => {
@@ -1676,6 +1678,59 @@ async function renderSettings(section: SettingsSection): Promise<void> {
     await accountReady;
     await renderProfileSettings(content, profileContext);
   }
+}
+
+function deleteAccountPanel(): HTMLElement {
+  const panel = document.createElement('section');
+  panel.className = 'delete-account';
+  const handle = account?.handle ?? '';
+  panel.innerHTML = `<h3>Delete account</h3>
+    <p>This permanently deletes your account, your profile and every collection in it, including the ones you made public. Comments you left on others' collections, your favourites and your friends go too. Collections on this device are removed as well. This cannot be undone, so export anything you want to keep first.</p>
+    <button class="btn danger" type="button" data-start>Delete account…</button>
+    <form hidden>
+      <label for="delete-confirm">Type your username, <strong>${escapeHtml(handle)}</strong>, to confirm</label>
+      <div class="delete-account-row"><input id="delete-confirm" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="btn danger" type="submit" disabled>Delete my account</button><button class="btn quiet" type="button" data-cancel>Cancel</button></div>
+      <p role="status"></p>
+    </form>`;
+  const start = panel.querySelector<HTMLButtonElement>('[data-start]')!;
+  const form = panel.querySelector('form')!;
+  const input = form.querySelector('input')!;
+  const submit = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  const status = form.querySelector<HTMLElement>('[role="status"]')!;
+  const matches = () => input.value.trim().replace(/^@/, '').toLowerCase() === handle.toLowerCase();
+  const warning = document.createElement('dialog');
+  warning.className = 'sharing-dialog delete-account-dialog';
+  warning.setAttribute('aria-labelledby', 'delete-dialog-title');
+  warning.innerHTML = `<header class="sharing-dialog-head"><h2 id="delete-dialog-title"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2 18 16.8H2zM10 8.4v3.8M10 14.3v.2"/></svg>Delete your account?</h2></header>
+    <p>Everything below is deleted for good. Nobody, including PrepCove, can bring it back.</p>
+    <ul><li>Your account, profile and username</li><li>Every collection in your account, including public ones others have saved</li><li>Your comments, favourites and friends</li><li>The collections from this account on this device</li></ul>
+    <p>If you want a copy, export your collections from Settings &gt; Storage first.</p>
+    <div class="sharing-actions"><button class="btn" type="button" data-keep autofocus>Keep my account</button><button class="btn danger" type="button" data-go>Continue</button></div>`;
+  panel.append(warning);
+  warning.querySelector('[data-keep]')!.addEventListener('click', () => warning.close());
+  warning.querySelector('[data-go]')!.addEventListener('click', () => { warning.close(); start.hidden = true; form.hidden = false; input.focus(); });
+  start.addEventListener('click', () => warning.showModal());
+  form.querySelector('[data-cancel]')!.addEventListener('click', () => { form.hidden = true; start.hidden = false; input.value = ''; submit.disabled = true; status.textContent = ''; });
+  input.addEventListener('input', () => { submit.disabled = !matches(); });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!matches() || !account) return;
+    submit.disabled = true;
+    status.textContent = 'Deleting…';
+    try {
+      const response = await fetch(`${API_URL}/auth/delete`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handle: input.value }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Could not delete your account. Try again.');
+      const profile = account.id || account.email;
+      await removeProfile(profile);
+      account = null; updateAccountUI();
+      navigate('home');
+      window.dispatchEvent(new CustomEvent('prepcove:sharing-notice', { detail: 'Your account has been deleted.' }));
+    } catch (error) {
+      status.textContent = error instanceof Error && error.message ? error.message : 'Could not delete your account. Check your connection and try again.';
+      submit.disabled = !matches();
+    }
+  });
+  return panel;
 }
 
 function mountBackupSettings(content: HTMLElement): void {

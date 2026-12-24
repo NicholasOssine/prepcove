@@ -182,6 +182,23 @@ function providerUser(column, subject, { email = '', name, handle, links = {}, r
   return id;
 }
 
+function deleteAccount(id) {
+  const user = database.prepare('SELECT email FROM users WHERE id=?').get(id);
+  if (!user) return;
+  database.exec('BEGIN');
+  try {
+    for (const sql of [
+      'DELETE FROM collection_feedback WHERE author=?',
+      'DELETE FROM collection_members WHERE user_id=?',
+      'DELETE FROM collection_saves WHERE user_id=?',
+      'DELETE FROM shared_collections WHERE owner=?',
+    ]) database.prepare(sql).run(id);
+    database.prepare('DELETE FROM support_reports WHERE email=?').run(user.email);
+    database.prepare('DELETE FROM users WHERE id=?').run(id);
+    database.exec('COMMIT');
+  } catch (error) { database.exec('ROLLBACK'); throw error; }
+}
+
 function userByLogin(login) {
   const value = String(login || '').trim();
   if (!value) return undefined;
@@ -417,6 +434,17 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET' && path === '/api/auth/me') {
       const user = currentUser(request);
       return user ? send(response, 200, { user: publicUser(user) }, origin) : send(response, 401, { message: 'Not signed in.' }, origin);
+    }
+    if (request.method === 'POST' && path === '/api/auth/delete') {
+      const user = currentUser(request);
+      if (!user) return send(response, 401, { message: 'Not signed in.' }, origin);
+      const body = await readBody(request);
+      if (String(body.handle || '').trim().replace(/^@/, '').toLowerCase() !== String(user.handle).toLowerCase()) {
+        return send(response, 400, { message: 'Type your username exactly to confirm.' }, origin);
+      }
+      deleteAccount(user.id);
+      response.setHeader('Set-Cookie', `prepcove_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${production ? '; Secure' : ''}`);
+      return send(response, 200, { ok: true }, origin);
     }
     if (request.method === 'POST' && path === '/api/auth/logout') {
       const token = parseCookies(request.headers.cookie).prepcove_session;

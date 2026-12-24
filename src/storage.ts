@@ -343,3 +343,13 @@ export async function useProfile(profile: string): Promise<'same' | 'moved' | 's
   DB = databaseFor(profile);
   return moved ? 'moved' : 'switched';
 }
+
+export async function removeProfile(profile: string): Promise<void> {
+  try { localStorage.removeItem(PROFILE_KEY); } catch { }
+  DB = GUEST_DB;
+  if (!profile) return;
+  await new Promise<void>((resolve) => {
+    const r = indexedDB.deleteDatabase(databaseFor(profile));
+    r.onsuccess = r.onerror = r.onblocked = () => resolve();
+  });
+}
