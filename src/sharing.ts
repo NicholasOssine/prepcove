@@ -1,9 +1,10 @@
 import { download, safeName } from './export.js';
-import { commonOpening, currentSharedPosition, goToSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
+import { taggedOpening, tagOpening, currentSharedPosition, goToSharedPosition, onlineLink, setOnlineLink, sharingSnapshot } from './main.js';
 import { listWorkspaces, storeWorkspace, type StoredWorkspace } from './storage.js';
 import { infoTip } from './tip.js';
 import { coveCover, defaultCover } from './cover.js';
-import { cardTags, linesText } from './tag-ui.js';
+import { cardTags, linesText, openingAutocomplete } from './tag-ui.js';
+import { openingNamed } from '../server/tags.mjs';
 import type { CollectionSnapshot, CollectionSummary, CollectionVisibility, Person, SharedCollection, SharedPosition } from './sharing-types.js';
 
 const accessOptions: [CollectionVisibility, string, string][] = [
@@ -425,8 +426,11 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     const opening = el('input');
     opening.placeholder = 'For example, Sicilian Defence';
     opening.maxLength = 120;
-    opening.value = existing?.opening ?? '';
-    const openingField = field('Opening', opening);
+    opening.value = openingNamed(existing?.opening ?? '') || '';
+    const openingField = field('Opening (optional)', opening);
+    let named = opening.value;
+    void taggedOpening(localId).then((name) => { if (name && opening.value === named) opening.value = named = name; }).catch(() => undefined);
+    openingAutocomplete(opening, (name) => { opening.value = name; opening.setCustomValidity(''); });
     const [allowCopy, copyLabel] = checkbox('Let others download the PGN or save their own copy',
       existing && existing.visibility !== 'private' ? existing.allowCopy : true);
     const [live, liveLabel] = checkbox('Keep everyone on the same position', existing?.live ?? false,
@@ -439,9 +443,7 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     let who: HTMLElement;
     const arrange = (value: CollectionVisibility) => {
       openingField.hidden = value !== 'public';
-      opening.required = value === 'public';
       copyLabel.hidden = value === 'private';
-      if (!openingField.hidden && !opening.value) opening.value = commonOpening();
       if (existing && hasOpenLink(value) && value === existing.visibility) who?.querySelector('input:checked')?.closest('.access-option')?.append(viewLink);
       else viewLink.remove();
       submit.textContent = logIn && value !== 'private' ? 'Log in to save' : 'Save';
@@ -454,10 +456,19 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     form.append(who, options);
     arrange(visibility());
 
-    const settings = () => ({ visibility: visibility(), allowCopy: allowCopy.checked, live: live.checked, opening: opening.value });
+    const settings = () => ({ visibility: visibility(), allowCopy: allowCopy.checked, live: live.checked, opening: openingNamed(opening.value) || opening.value });
+    const checkOpening = () => {
+      opening.setCustomValidity(visibility() === 'public' && opening.value.trim() && !openingNamed(opening.value) ? 'Choose an opening from the list.' : '');
+    };
+    opening.addEventListener('input', () => opening.setCustomValidity(''));
     const firstCopy = async () => {
-      if (!form.reportValidity()) throw new Error('Name the opening first, so people can find it in Discover.');
-      const collection = await publish(localId, settings());
+      checkOpening();
+      if (!form.reportValidity()) throw new Error('Choose an opening from the list, or leave it empty.');
+      const { collection: online } = await request<{ collection: CollectionSummary | null }>('mine?' + new URLSearchParams({ local: localId }));
+      const collection = online
+        ? (await request<{ collection: CollectionSummary }>(online.id + '/settings', settings())).collection
+        : await publish(localId, settings());
+      if (online) await linkTo(localId, collection);
       existing = collection;
       document.dispatchEvent(new Event('prepcove:online-library-changed'));
       return collection;
@@ -467,6 +478,9 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
       const value = visibility();
       if (!existing && value === 'private') { shareDialog.close(); return; }
       if (logIn) { shareDialog.close(); logIn(value); return; }
+      checkOpening();
+      if (!form.reportValidity()) return;
+      if (value === 'public') await tagOpening(localId, opening.value, named).then(() => { named = opening.value; }).catch(() => undefined);
       submit.disabled = true;
       status.textContent = 'Saving…';
       try {

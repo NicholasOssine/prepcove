@@ -219,8 +219,9 @@ test('live editing merges entries by id and tells everyone watching', async () =
 
     const { collection: blank } = await post('publish', coach, { localId: 'empty', visibility: 'private', side: 'white', snapshot: { name: 'Empty', chapters: [] } });
     assert.equal(blank.entries, 0);
-    await assert.rejects(post(blank.id + '/settings', coach, { visibility: 'public' }), { status: 400 });
-    await post(blank.id + '/settings', coach, { visibility: 'public', opening: 'London System' });
+    const { collection: open } = await post(blank.id + '/settings', coach, { visibility: 'public' });
+    assert.equal(open.opening, '');
+    assert.equal(open.openings, undefined);
     assert.ok(!(await get('discover')).collections.some((collection) => collection.id === blank.id));
   } finally { db.close(); }
 });

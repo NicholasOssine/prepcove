@@ -161,7 +161,6 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
     .catch((error) => { if (db.isOpen !== false) console.error('Search could not be brought up to date:', error.message); })
     .finally(() => { indexing = undefined; });
   void refreshIndex();
-  const OPENING_NEEDED = 'Name the opening, so people can find it in Discover.';
 
   const rooms = new Map();
   const wake = (id) => { for (const go of [...(rooms.get(id)?.waiters ?? [])]) go(); };
@@ -339,7 +338,6 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const localId = trim(body?.localId, 80);
       if (!localId || !visibilityOptions.includes(body.visibility) ||
           !sideOptions.includes(body.side) || (body.purpose !== undefined && !purposeOptions.includes(body.purpose))) fail(400, 'Choose valid sharing settings.');
-      if (body.visibility === 'public' && !trim(body.opening, 120)) fail(400, OPENING_NEEDED);
       const current = getMine.get(user.id, localId);
       const data = snapshot(body.snapshot, (current?.revision ?? 0) + 1);
       const opening = trim(body.opening, 120) || data.openings?.[0] || '';
@@ -500,7 +498,6 @@ export function createSharingRoutes(db, { liveWait = 25000 } = {}) {
       const { visibility = row.visibility, allowCopy = Boolean(row.allow_copy), live = Boolean(row.live), opening = row.opening } = actionBody ?? {};
       if (!visibilityOptions.includes(visibility)) fail(400, 'Choose a visibility.');
       if (typeof allowCopy !== 'boolean' || typeof live !== 'boolean') fail(400, 'Choose valid settings.');
-      if (visibility === 'public' && !trim(opening, 120)) fail(400, OPENING_NEEDED);
       db.prepare('UPDATE shared_collections SET visibility=?,allow_copy=?,live=?,opening=? WHERE id=?')
         .run(visibility, Number(allowCopy), Number(live), trim(opening, 120), id);
       wake(id); changed(id);

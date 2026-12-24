@@ -32,7 +32,6 @@ import { LocalEngine, type EngineLine, type EngineScore, type EngineUpdate } fro
 import type { CollectionChanges, CollectionSnapshot, LiveState, SharedPosition } from './sharing-types.js';
 import { createTrainer } from './training-view.js';
 import { moveSound, warmSounds } from './sounds.js';
-import { openingOf } from './openings.js';
 import { agreedSide, voteOf, type Side, type SideVote } from './side.js';
 import { advanceSelection, draggedIds, moveEntriesBeside, moveEntriesToGroup, moveGroup } from './entry-actions.js';
 import {
@@ -44,6 +43,9 @@ import {
   type StoredChapter,
   type StoredWorkspace,
 } from './storage.js';
+import { tagEditor } from './tag-ui.js';
+import { readCollection } from './library-search.js';
+import { MAX_OPENINGS, openingNamed, suggestedOpenings } from '../server/tags.mjs';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = {
@@ -2248,17 +2250,23 @@ async function collectionSettingsDialog(): Promise<void> {
   };
   side.addEventListener('change', describe);
   describe();
+  const suggested = loadWorkspace(collectionId).then((saved) => saved ? readCollection(saved) : undefined)
+    .then((index) => suggestedOpenings(index));
+  const tagging = tagEditor({ tags: collectionTags, openings: collectionOpenings }, suggested);
+  const tagsField = mk('div', 'field tags-field');
+  tagsField.append(mk('span', 'field-label', 'Tags'), tagging.element);
   const actions = mk('div', 'dialog-actions');
   const cancel = actionButton('Cancel');
   const save = actionButton('Save', 'primary');
   cancel.addEventListener('click', closeModal);
   save.type = 'submit'; actions.append(cancel, save);
-  form.append(field('Name', name), sideField, actions);
+  form.append(field('Name', name), sideField, tagsField, actions);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     rememberUndo('collection settings');
     collectionName = name.value.trim() || 'Untitled collection';
     if (side.value !== now) setSide(null, side.value as Side);
+    ({ tags: collectionTags, openings: collectionOpenings } = tagging.value());
     closeModal(); showEntryIdentity(current); await persistWorkspace(); await refreshCollectionPicker();
   });
   openModal('Collection settings', form);
@@ -3795,10 +3803,26 @@ export function setOnlineLink(id: string, online: StoredWorkspace['online']): Pr
   return workspaceTransition;
 }
 
-export function commonOpening(): string {
-  const step = Math.max(1, Math.ceil(chapters.length / 200));
-  return openingOf(chapters.filter((_, i) => i % step === 0)
-    .map((chapter) => chapter.tree ?? (chapter.source && chapter.entry ? parseGame(chapter.source, chapter.entry).tree : treeOf(chapter))));
+export async function taggedOpening(id: string): Promise<string> {
+  if (id === collectionId && !sharedReadOnly) return collectionOpenings[0] ?? '';
+  return (await loadWorkspace(id))?.openings?.[0] ?? '';
+}
+
+export async function tagOpening(id: string, typed: string, before: string): Promise<void> {
+  const name = openingNamed(typed);
+  if (name === openingNamed(before)) return;
+  const change = (openings: string[]) =>
+    [...(name ? [name] : []), ...openings.filter((one) => one !== name && one !== openingNamed(before))].slice(0, MAX_OPENINGS);
+  if (id === collectionId && !sharedReadOnly) {
+    collectionOpenings = change(collectionOpenings);
+    await persistWorkspace();
+    return;
+  }
+  const saved = await loadWorkspace(id);
+  if (!saved) return;
+  const { openings = [], ...rest } = saved;
+  const next = change(openings);
+  await storeWorkspace({ ...rest, ...(next.length ? { openings: next } : {}), updatedAt: Date.now() });
 }
 
 function serialiseSharedChapter(chapter: Chapter): string {

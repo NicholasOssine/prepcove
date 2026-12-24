@@ -38,6 +38,12 @@ function reading(workspace: StoredWorkspace): Reading {
   return next;
 }
 
+export async function readCollection(workspace: StoredWorkspace): Promise<SearchIndex | undefined> {
+  const known = reading(workspace);
+  await known.done;
+  return known.full;
+}
+
 export function warmLibrarySearch(workspaces: StoredWorkspace[]): void {
   workspaces.forEach(reading);
 }

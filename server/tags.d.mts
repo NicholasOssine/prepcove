@@ -9,4 +9,6 @@ export function openingNamed(text: string): string;
 export function cleanOpenings(value: unknown): string[];
 export function linesIn(pgn: string): number;
 export function tagWords(tags?: string[], openings?: string[]): string;
+export function suggestedOpenings(index: { openings: Record<string, number> } | undefined, limit?: number): string[];
+export function openingMatches(text: string, limit?: number): string[];
 export function tagGroup(id: string): string;

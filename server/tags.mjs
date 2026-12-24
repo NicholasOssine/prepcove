@@ -82,3 +82,20 @@ export function linesIn(pgn) {
 }
 
 export const tagWords = (tags, openings) => [...cleanTags(tags).map(tagLabel), ...cleanOpenings(openings)].join('\n');
+
+export function suggestedOpenings(index, limit = 4) {
+  const shares = new Map();
+  for (const [id, share] of Object.entries(index?.openings ?? {})) {
+    const name = openingNamed(OPENINGS[Number(id)]?.name ?? '');
+    if (name && share >= .25) shares.set(name, Math.max(shares.get(name) ?? 0, share));
+  }
+  return [...shares].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, limit).map(([name]) => name);
+}
+
+export function openingMatches(text, limit = 8) {
+  const words = comparable(text).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  return OPENING_NAMES
+    .filter(({ name, also }) => { const all = comparable([name, ...also].join(' ')).split(' '); return words.every((word) => all.some((part) => part.startsWith(word))); })
+    .sort((a, b) => a.name.length - b.name.length).slice(0, limit).map(({ name }) => name);
+}
