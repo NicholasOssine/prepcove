@@ -24,6 +24,7 @@ import { Chess } from 'chessops/chess';
 import { FLAG_FORCE_VARIATION, GameTree, NONE, moveFrom, moveTo, movePromo, promoCode } from './store.js';
 import { scanGames, parseGame, parseComment, formatCp, type Annotation } from './parser.js';
 import { Navigator, rootPosition, nodeMove, isNullMove, sanOf, applyNode, moveLabel, isWhitePly } from './position.js';
+import { buildBook, checkGame, missingReplies, movesOfPgn, opponentPositions, type Book, type Outcome, type Spot } from './repertoire-check.js';
 import { VirtualList } from './virtual-list.js';
 import { chaptersFrom, makeChapter, newUid, treeOf, splitBranchesAt, type Chapter } from './library.js';
 import { chapterSig, metaSig, type MergePlan, type SyncChapter, type SyncMeta } from './sync-sig.js';
@@ -686,8 +687,31 @@ function moveEl(node: number, before: Chess, white: boolean): HTMLElement {
   const a = annotationOf(node);
   if (a.cp !== undefined) m.appendChild(mk('span', 'ev' + (a.cp > 30 ? ' up' : a.cp < -30 ? ' down' : ''), formatCp(a.cp)));
   else if (a.mate !== undefined) m.appendChild(mk('span', 'ev' + (a.mate > 0 ? ' up' : ' down'), `#${a.mate}`));
+  const skipped = untrainedFrom(node);
+  if (skipped !== NONE) {
+    m.classList.add('no-train');
+    if (skipped === node) m.classList.add('no-train-start');
+    m.title = skipped === node ? 'Never trained from this move' : 'Not trained: an earlier move is set never to train';
+  }
   elOfNode.set(node, m);
   return m;
+}
+
+function untrainedFrom(node: number): number {
+  if (!tree) return NONE;
+  for (let at = node; at > 0 && at !== NONE; at = tree.parent[at]) if (annotationOf(at).notrain) return at;
+  return NONE;
+}
+
+function setNeverTrain(node: number, never: boolean): void {
+  if (!tree || !nav) return;
+  const raw = rawNoteFor(tree, node).replace(/\s*\[%notrain[^\]]*\]/g, '').trim();
+  const text = never ? [raw, '[%notrain]'].filter(Boolean).join(' ') : raw;
+  rememberUndo(never ? 'never train' : 'train again', true);
+  tree.comments.delete(node);
+  if (text) tree.textComments.set(node, [text]);
+  else tree.textComments.delete(node);
+  commitTreeEdit(never ? 'This line won’t come up in training' : 'This line is trained again');
 }
 
 function noteEl(text: string, cls: string): HTMLElement {
@@ -1086,9 +1110,21 @@ function openMoveMenu(x: number, y: number, node: number): void {
       () => openSplitDialog(node),
       { icon: 'scissors', disabled: branches < 2, tooltip: branches < 2 ? 'No branches to split' : undefined },
     ),
+    neverTrainItem(node),
     menuSep(),
     menuItem('Delete from here…', () => requestMoveDeletion(node), { icon: 'trash', danger: true }),
   ]);
+}
+
+function neverTrainItem(node: number): HTMLElement {
+  const skipped = untrainedFrom(node);
+  if (skipped === node) return menuItem('Train this line again', () => setNeverTrain(node, false), { icon: 'train' });
+  if (skipped !== NONE) {
+    return menuItem('Train this line again', () => setNeverTrain(skipped, false), {
+      icon: 'train', tooltip: 'An earlier move is set never to train: this brings back that whole line',
+    });
+  }
+  return menuItem('Never train this line', () => setNeverTrain(node, true), { icon: 'train', tooltip: 'Leaves this move, and everything after it, out of training' });
 }
 const closeMenu = () => { el.menu.hidden = true; };
 document.addEventListener('click', closeMenu);
@@ -2682,6 +2718,9 @@ function openCollectionMenu(e: Event): void {
     menuItem('Collection settings…', () => void collectionSettingsDialog(), { icon: 'gear' }),
     menuItem('Choose cover colour…', collectionCoverDialog, { icon: 'palette' }),
     menuSep(),
+    menuItem('Check my games…', checkGamesDialog, { icon: 'train', disabled: !chapters.length }),
+    menuItem('Find gaps in my repertoire…', findGapsDialog, { icon: 'branch', disabled: !chapters.length }),
+    menuSep(),
     menuItem('Export collection PGN', () => void exportEntries(chapters), { icon: 'download', disabled: !chapters.length }),
     menuItem('Manage groups…', openGroupColours, { icon: 'palette' }),
     menuItem('Keyboard shortcuts', openShortcuts, { icon: 'keyboard' }),
@@ -3114,6 +3153,8 @@ interface ExplorerMove {
   draws: number;
   black: number;
   averageRating?: number;
+  averageOpponentRating?: number;
+  performance?: number;
 }
 
 interface ExplorerGame {
@@ -3299,14 +3340,13 @@ if (matchMedia('(hover: hover)').matches) {
 function paintEngine(update: EngineUpdate): void {
   const first = update.lines[0];
   updateEvalBar(first, update.state);
-  el.engineStatus.textContent = update.state === 'loading' ? 'Loading locally…'
+  el.engineStatus.textContent = !engineEnabled ? 'Off' : update.state === 'loading' ? 'Loading locally…'
     : update.state === 'analysing' ? (first ? `Depth ${first.depth}` : 'Analysing…')
       : update.state === 'error' ? (update.message ?? 'Engine unavailable')
         : first ? `Depth ${first.depth}` : 'Ready';
 
   const frag = document.createDocumentFragment();
   if (!engineEnabled) {
-    frag.appendChild(mk('p', 'engine-empty', 'Turn the engine on to analyse this position.'));
   } else if (!update.lines.length) {
     frag.appendChild(mk('p', 'engine-empty', update.message ?? (update.state === 'loading' ? 'Loading Stockfish…' : 'Analysing…')));
   } else {
@@ -3424,21 +3464,27 @@ function sizeExplorer(height: number | null, keep = false): void {
   });
 }
 
+function ratingTipText(move: ExplorerMove): string {
+  if (move.averageOpponentRating) {
+    return `Average opponent rating ${move.averageOpponentRating.toLocaleString()}${move.performance ? ` · Performance ${move.performance.toLocaleString()}` : ''}`;
+  }
+  return move.averageRating ? `Average rating ${move.averageRating.toLocaleString()}` : '';
+}
 const ratingTip = document.createElement('div');
 ratingTip.className = 'explorer-tip';
 ratingTip.hidden = true;
 document.body.append(ratingTip);
-el.explorerResults.addEventListener('pointerover', (event) => {
-  const share = (event.target as HTMLElement).closest<HTMLElement>('.explorer-share[data-rating]');
-  if (!share) { ratingTip.hidden = true; return; }
-  ratingTip.textContent = `Average rating ${Number(share.dataset.rating).toLocaleString()}`;
+document.addEventListener('pointerover', (event) => {
+  const row = (event.target as HTMLElement).closest?.<HTMLElement>('.explorer-row[data-rating-tip]');
+  if (!row) { ratingTip.hidden = true; return; }
+  ratingTip.textContent = row.dataset.ratingTip!;
   ratingTip.hidden = false;
-  const box = share.getBoundingClientRect();
-  ratingTip.style.left = `${Math.round(box.left + box.width / 2)}px`;
-  ratingTip.style.top = `${Math.round(box.top - 6)}px`;
+  const target = event.target as HTMLElement;
+  const anchor = (target.closest('.result-bar') ?? row.querySelector('.explorer-share') ?? row).getBoundingClientRect();
+  ratingTip.style.left = `${Math.round(anchor.left + anchor.width / 2)}px`;
+  ratingTip.style.top = `${Math.round(row.getBoundingClientRect().top - 6)}px`;
 });
-el.explorerResults.addEventListener('pointerleave', () => { ratingTip.hidden = true; });
-el.explorerResults.addEventListener('scroll', () => { ratingTip.hidden = true; }, { passive: true });
+document.addEventListener('scroll', () => { ratingTip.hidden = true; }, { capture: true, passive: true });
 
 function showTool(tool: PositionTool): void {
   setPositionPane('moves');
@@ -3654,8 +3700,10 @@ function explorerTable(data: ExplorerResponse, white: boolean, marked: (move: Ex
     name.appendChild(sanNode(move.san, white));
     if (marked(move)) { row.classList.add('in-entry'); row.title = 'In this entry'; }
     const share = mk('span', 'explorer-share', `${Math.round(games / total * 100)}%`);
-    if (move.averageRating) share.dataset.rating = String(move.averageRating);
-    row.append(name, share, mk('span', 'explorer-number', countText(games)), resultBar(move));
+    const tip = ratingTipText(move);
+    const bar = resultBar(move);
+    if (tip) { row.dataset.ratingTip = tip; bar.removeAttribute('title'); }
+    row.append(name, share, mk('span', 'explorer-number', countText(games)), bar);
     if (pick) row.addEventListener('click', () => pick(move));
     frag.appendChild(row);
   }
@@ -3800,6 +3848,262 @@ async function loadExplorer(): Promise<void> {
     el.openingName.textContent = 'Explorer unavailable';
     el.explorerResults.replaceChildren(mk('p', 'explorer-error', error instanceof Error ? error.message : 'Could not reach Lichess.'));
   }
+}
+
+const repertoireOf = (side: Side, only?: Chapter): Book<Chapter> =>
+  buildBook((only ? [only] : chapters.filter((chapter) => sideOf(chapter) === side)).map((chapter) => ({ tree: treeOf(chapter), ref: chapter })));
+
+function positionAt(t: GameTree, node: number): Chess {
+  let position = rootPosition(t.startFen);
+  const path = t.pathTo(node);
+  for (let i = 1; i < path.length; i++) position = applyNode(t, path[i], position);
+  return position;
+}
+
+function lineTo(t: GameTree, node: number, most = 8): string {
+  const path = t.pathTo(node);
+  let position = rootPosition(t.startFen);
+  const words: string[] = [];
+  for (let i = 1; i < path.length; i++) {
+    const at = path[i];
+    const label = moveLabel(t.ply[at], i === 1 || i === path.length - most);
+    words.push(`${label ? label + ' ' : ''}${sanOf(t, at, position)}`.replace('… ', '…'));
+    position = applyNode(t, at, position);
+  }
+  const shown = words.slice(-most).join(' ');
+  return words.length > most ? `… ${shown}` : shown || 'The starting position';
+}
+
+const plyLabel = (ply: number, san: string): string => `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'} ${san}`;
+
+function openSpot(spot: Spot<Chapter>): void {
+  closeModal();
+  if (!chapters.includes(spot.ref)) return;
+  openChapter(spot.ref);
+  nav?.goTo(spot.node);
+  showTool('explorer');
+  render();
+}
+
+interface PlayedGame { sans: string[]; side: Side; url: string; opponent: string; when: number }
+type GameSite = 'lichess' | 'chesscom';
+const GAME_CHECK_KEY = 'prepcove-game-check';
+
+async function recentGames(site: GameSite, name: string, count: number): Promise<PlayedGame[]> {
+  const me = name.toLowerCase();
+  if (site === 'lichess') {
+    const url = new URL(`https://lichess.org/api/games/user/${encodeURIComponent(name)}`);
+    for (const [key, value] of Object.entries({ max: String(count), moves: 'true', opening: 'false', clocks: 'false', evals: 'false' })) url.searchParams.set(key, value);
+    const response = await fetch(url, { headers: { Accept: 'application/x-ndjson' } });
+    if (response.status === 404) throw new Error(`Lichess has no player called ${name}.`);
+    if (response.status === 429) throw new Error('Lichess asked us to slow down. Try again in a minute.');
+    if (!response.ok) throw new Error(`Lichess didn’t answer (${response.status}).`);
+    const games: PlayedGame[] = [];
+    for (const line of (await response.text()).split('\n')) {
+      if (!line.trim()) continue;
+      const game = JSON.parse(line) as { id: string; variant: string; initialFen?: string; moves?: string; createdAt: number;
+        players: Record<'white' | 'black', { user?: { name: string }; aiLevel?: number }> };
+      if (game.variant !== 'standard' || game.initialFen || !game.moves) continue;
+      const side: Side = game.players.white.user?.name.toLowerCase() === me ? 'white' : 'black';
+      const other = game.players[side === 'white' ? 'black' : 'white'];
+      games.push({ sans: game.moves.split(' '), side, url: `https://lichess.org/${game.id}${side === 'black' ? '/black' : ''}`, when: game.createdAt,
+        opponent: other.user?.name ?? (other.aiLevel ? `Stockfish level ${other.aiLevel}` : 'Anonymous') });
+    }
+    return games;
+  }
+  const archives = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(me)}/games/archives`);
+  if (archives.status === 404) throw new Error(`Chess.com has no player called ${name}.`);
+  if (!archives.ok) throw new Error(`Chess.com didn’t answer (${archives.status}).`);
+  const months = ((await archives.json()) as { archives: string[] }).archives.slice(-3).reverse();
+  const games: PlayedGame[] = [];
+  for (const month of months) {
+    const response = await fetch(month);
+    if (!response.ok) break;
+    const list = ((await response.json()) as { games: { url: string; pgn?: string; rules: string; initial_setup?: string; end_time: number;
+      white: { username: string }; black: { username: string } }[] }).games;
+    for (const game of list.reverse()) {
+      if (game.rules !== 'chess' || !game.pgn || (game.initial_setup && !game.initial_setup.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w'))) continue;
+      const side: Side = game.white.username.toLowerCase() === me ? 'white' : 'black';
+      games.push({ sans: movesOfPgn(game.pgn), side, url: game.url, when: game.end_time * 1000,
+        opponent: (side === 'white' ? game.black : game.white).username });
+      if (games.length >= count) return games;
+    }
+  }
+  return games;
+}
+
+function checkGamesDialog(): void {
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(GAME_CHECK_KEY) ?? '{}') as { site?: GameSite; name?: string; count?: number }; } catch { return {}; } })();
+  const form = mk('form', 'form-grid game-check') as HTMLFormElement;
+  const site = document.createElement('select');
+  for (const [value, label] of [['lichess', 'Lichess'], ['chesscom', 'Chess.com']]) site.append(new Option(label, value, false, saved.site === value));
+  const name = input(saved.name ?? '', 'Your username');
+  name.required = true;
+  name.autocomplete = 'username';
+  const count = document.createElement('select');
+  for (const n of [20, 50, 100]) count.append(new Option(`${n} games`, String(n), false, (saved.count ?? 50) === n));
+  const row = mk('div', 'game-check-fields');
+  row.append(field('Site', site), field('Username', name), field('Games', count));
+  const hint = mk('p', 'form-hint', 'Compares your recent games with this collection’s White and Black entries, and shows where you or your opponent left them.');
+  const results = mk('div', 'check-results');
+  const actions = mk('div', 'dialog-actions');
+  const go = actionButton('Check games', 'primary');
+  go.type = 'submit';
+  actions.append(go);
+  form.append(row, hint, actions, results);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const choice = { site: site.value as GameSite, name: name.value.trim(), count: Number(count.value) };
+    if (!choice.name) return;
+    localStorage.setItem(GAME_CHECK_KEY, JSON.stringify(choice));
+    go.disabled = true;
+    results.replaceChildren(mk('p', 'form-hint', `Fetching your games from ${choice.site === 'lichess' ? 'Lichess' : 'Chess.com'}…`));
+    void recentGames(choice.site, choice.name, choice.count).then((games) => {
+      showGameCheck(results, games);
+    }).catch((error: Error) => {
+      results.replaceChildren(mk('p', 'explorer-error', error.message || 'Couldn’t fetch the games.'));
+    }).finally(() => { go.disabled = false; });
+  });
+  openModal('Check my games', form);
+}
+
+function showGameCheck(results: HTMLElement, games: PlayedGame[]): void {
+  if (!games.length) { results.replaceChildren(mk('p', 'form-hint', 'No standard games found for that player.')); return; }
+  const books: Partial<Record<Side, Book<Chapter>>> = {};
+  const groups = new Map<string, { outcome: Extract<Outcome<Chapter>, { kind: 'deviated' | 'surprised' }>; games: PlayedGame[] }>();
+  let followed = 0, outside = 0, sum = 0;
+  for (const game of games) {
+    const book = books[game.side] ??= repertoireOf(game.side);
+    const outcome = checkGame(book, game.sans, game.side);
+    if (outcome.kind === 'outside') { outside++; continue; }
+    if (outcome.kind === 'followed') { followed++; sum += outcome.plies; continue; }
+    const key = `${outcome.kind}|${outcome.key}|${outcome.played}`;
+    const group = groups.get(key) ?? { outcome, games: [] };
+    group.games.push(game);
+    groups.set(key, group);
+  }
+  const yours = [...groups.values()].filter((group) => group.outcome.kind === 'deviated');
+  const theirs = [...groups.values()].filter((group) => group.outcome.kind === 'surprised');
+  const count = (list: typeof yours) => list.reduce((total, group) => total + group.games.length, 0);
+  const times = (n: number) => (n === 1 ? 'Once' : n === 2 ? 'Twice' : `${n} times`);
+  const games_ = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`;
+  const summary = mk('p', 'check-summary');
+  summary.textContent = [
+    `${games_(games.length)} checked.`,
+    followed ? `${games_(followed)} followed your repertoire to its end (${Math.round(sum / followed / 2)} moves on average).` : '',
+    count(yours) ? `${times(count(yours))} you left it.` : '',
+    count(theirs) ? `${times(count(theirs))} your opponent played something you haven’t prepared.` : '',
+    outside ? `${games_(outside)} didn’t reach any of your entries.` : '',
+  ].filter(Boolean).join(' ');
+  const out: HTMLElement[] = [summary];
+  const section = (title: string, list: typeof yours) => {
+    if (!list.length) return;
+    out.push(mk('h3', 'check-heading', title));
+    for (const { outcome, games: played } of list.sort((a, b) => b.games.length - a.games.length)) {
+      const item = mk('div', 'check-item');
+      const text = mk('div', 'check-text');
+      text.append(mk('span', 'check-line', lineTo(outcome.spot.tree, outcome.spot.node)));
+      text.append(mk('span', 'check-what', outcome.kind === 'deviated'
+        ? `You played ${plyLabel(outcome.ply, outcome.played)}. Your repertoire has ${outcome.expected.join(', ')}.`
+        : `${plyLabel(outcome.ply, outcome.played)} isn’t in your repertoire. You’ve prepared ${outcome.expected.join(', ')}.`));
+      const tools = mk('div', 'check-tools');
+      if (played.length > 1) tools.append(mk('span', 'check-count', `×${played.length}`));
+      const latest = played.reduce((a, b) => (b.when > a.when ? b : a));
+      const link = mk('a', 'btn', 'Game') as HTMLAnchorElement;
+      link.href = latest.url; link.target = '_blank'; link.rel = 'noopener';
+      link.title = `Against ${latest.opponent}, ${new Date(latest.when).toLocaleDateString()}`;
+      const open = actionButton('Open');
+      open.title = `Open ${outcome.spot.ref.title} at this position`;
+      open.addEventListener('click', () => { openSpot(outcome.spot); });
+      tools.append(link, open);
+      item.append(text, tools);
+      out.push(item);
+    }
+  };
+  section('Where you left your repertoire', yours);
+  section('Moves you haven’t prepared for', theirs);
+  results.replaceChildren(...out);
+}
+
+function findGapsDialog(): void {
+  const form = mk('form', 'form-grid gap-check') as HTMLFormElement;
+  const side = document.createElement('select');
+  const mine = current ? sideOf(current) : 'white';
+  for (const [value, label] of [['white', 'My White repertoire'], ['black', 'My Black repertoire']]) side.append(new Option(label, value, false, value === mine));
+  const scope = document.createElement('select');
+  scope.append(new Option('All entries for that colour', 'all'));
+  if (current) scope.append(new Option(`Only “${current.title}”`, 'entry'));
+  const row = mk('div', 'game-check-fields');
+  row.append(field('Repertoire', side), field('Entries', scope));
+  const hint = mk('p', 'form-hint', '');
+  const paintHint = () => { hint.textContent = `Looks up the ${explorerSettings.source === 'masters' ? 'Masters' : 'Lichess'} database for positions where your opponent moves, and lists common replies you haven’t prepared. The database and ratings are the ones set in the opening explorer.`; };
+  paintHint();
+  const results = mk('div', 'check-results');
+  const actions = mk('div', 'dialog-actions');
+  const go = actionButton('Find gaps', 'primary');
+  go.type = 'submit';
+  actions.append(go);
+  form.append(row, hint, actions, results);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const token = lichessToken();
+    if (!token) {
+      const connect = actionButton('Connect Lichess', 'primary');
+      connect.addEventListener('click', () => void connectForExplorer('explorer'));
+      results.replaceChildren(mk('p', 'form-hint', 'The opening statistics come from Lichess, which asks for an account.'), connect);
+      return;
+    }
+    const chosen = side.value as Side;
+    const book = repertoireOf(chosen, scope.value === 'entry' && current ? current : undefined);
+    void findGaps(results, go, book, chosen, token, form);
+  });
+  openModal('Find gaps in my repertoire', form);
+}
+
+async function findGaps(results: HTMLElement, go: HTMLButtonElement, book: Book<Chapter>, side: Side, token: string, form: HTMLElement): Promise<void> {
+  const positions = opponentPositions(book, side, 40);
+  if (!positions.length) { results.replaceChildren(mk('p', 'form-hint', 'There are no positions in these entries where your opponent moves.')); return; }
+  go.disabled = true;
+  const progress = mk('p', 'form-hint', '');
+  const list = mk('div', 'check-list');
+  results.replaceChildren(progress, list);
+  let found = 0, stopped = '';
+  for (let i = 0; i < positions.length; i++) {
+    if (!form.isConnected) return;
+    progress.textContent = `Checking position ${i + 1} of ${positions.length}…`;
+    const { here } = positions[i];
+    const position = positionAt(here.spot.tree, here.spot.node);
+    const url = explorerUrl(makeFen(position.toSetup()));
+    let data = explorerCache.get(url.toString());
+    if (!data) {
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+      if (!response || !response.ok) {
+        stopped = response?.status === 429 ? 'Lichess asked us to slow down, so the check stopped here. Try again in a minute.' : response?.status === 401 ? 'Your Lichess connection has ended. Connect again in the opening explorer.' : 'Lichess didn’t answer, so the check stopped here.';
+        break;
+      }
+      data = await response.json() as ExplorerResponse;
+      explorerCache.set(url.toString(), data);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+    const missing = missingReplies(here, position, data.moves);
+    if (!missing.length) continue;
+    found += missing.length;
+    const item = mk('div', 'check-item');
+    const text = mk('div', 'check-text');
+    text.append(mk('span', 'check-line', lineTo(here.spot.tree, here.spot.node)));
+    text.append(mk('span', 'check-what', `Not prepared: ${missing.map((move) => `${plyLabel(here.ply, move.san)} (${Math.round(move.share * 100)}%)`).join(', ')}`));
+    const tools = mk('div', 'check-tools');
+    const open = actionButton('Open');
+    open.title = `Open ${here.spot.ref.title} here, to add a reply`;
+    open.addEventListener('click', () => { openSpot(here.spot); });
+    tools.append(open);
+    item.append(text, tools);
+    list.append(item);
+  }
+  go.disabled = false;
+  progress.textContent = stopped || (found
+    ? `${found} common ${found === 1 ? 'reply isn’t' : 'replies aren’t'} prepared, in the first ${positions.length} positions where your opponent moves. Replies played in at least 5% of games are counted.`
+    : `Every common reply is prepared in the first ${positions.length} positions where your opponent moves.`);
 }
 
 let sounded: { tree: GameTree; node: number } | null = null;

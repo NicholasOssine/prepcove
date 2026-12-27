@@ -33,7 +33,7 @@ export interface Question { card: TrainingCard; reply: TrainingReply }
 function makeCard(tree: GameTree, title: string, position: Chess, node: number, note: (node: number) => Annotation, before?: Chess): TrainingCard | undefined {
   const replies: TrainingReply[] = [];
   for (let child = tree.firstChild[node]; child !== NONE; child = tree.nextSibling[child]) {
-    if (isNullMove(tree, child)) continue;
+    if (isNullMove(tree, child) || note(child).notrain) continue;
     const played = child;
     replies.push({
       node: played,
@@ -43,7 +43,7 @@ function makeCard(tree: GameTree, title: string, position: Chess, node: number, 
       shapes: () => note(played).shapes,
       continuation: () => {
         const after = applyNode(tree, played, position);
-        const opponent = tree.childrenOf(played).find((next) => !isNullMove(tree, next));
+        const opponent = tree.childrenOf(played).find((next) => !isNullMove(tree, next) && !note(next).notrain);
         if (opponent === undefined) return { position: after };
         const next = applyNode(tree, opponent, after);
         return { position: next, move: nodeMove(tree, opponent), card: makeCard(tree, title, next, opponent, note, after) };
@@ -77,7 +77,7 @@ export function* trainingCards(tree: GameTree, title: string, side: TrainingSide
   while (stack.length) {
     const { node, position, before } = stack.pop()!;
     const children: number[] = [];
-    for (let child = tree.firstChild[node]; child !== NONE; child = tree.nextSibling[child]) children.push(child);
+    for (let child = tree.firstChild[node]; child !== NONE; child = tree.nextSibling[child]) if (!note(child).notrain) children.push(child);
     const card = position.turn === side ? makeCard(tree, title, position, node, note, before) : undefined;
     if (card) yield card;
     for (let i = children.length - 1; i >= 0; i--) {
