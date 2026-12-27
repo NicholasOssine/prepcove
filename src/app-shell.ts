@@ -71,12 +71,14 @@ let route: Route = 'home';
 let currentCollectionId = localStorage.getItem(ACTIVE_COLLECTION) ?? '';
 let account: Account | null = null;
 let afterAuth: (() => void) | null = null;
+let afterAuthReason = '';
+let afterAuthFrom = '';
 let activeShared: SharedCollection | null = null;
 let sharingRequest = 0;
 let discoverRequest = 0;
-const sharing = createSharing(API_URL, openWorkspace, (resume) => {
+const sharing = createSharing(API_URL, openWorkspace, (resume, reason) => {
   if (account) return true;
-  signInFor(resume);
+  signInFor(resume, Boolean(reason), reason);
   return false;
 });
 let openCollection = '';
@@ -227,8 +229,10 @@ function openWorkspace(id = currentCollectionId): void {
   navigate('workspace', id || localStorage.getItem(ACTIVE_COLLECTION) || 'current');
 }
 
-function signInFor(action: () => void, signup = false): void {
+function signInFor(action: () => void, signup = false, reason = ''): void {
   afterAuth = action;
+  afterAuthReason = reason;
+  afterAuthFrom = location.pathname + location.search;
   navigate(signup ? 'signup' : 'login');
 }
 
@@ -1372,7 +1376,8 @@ let providers: Promise<{ google: boolean; lichess: boolean; recovery?: boolean }
 function renderAuth(kind: 'login' | 'signup'): void {
   const signup = kind === 'signup';
   $('auth-title').textContent = signup ? 'Bring all your theory home.' : 'Welcome back to your cove.';
-  $('auth-intro').textContent = signup ? 'One warm, quiet place for every line you play. Free, with no limits.' : 'Your repertoire is right where you left it.';
+  $('auth-intro').textContent = afterAuth && afterAuthReason ? afterAuthReason
+    : signup ? 'One warm, quiet place for every line you play. Free, with no limits.' : 'Your repertoire is right where you left it.';
   $('auth-handle-field').hidden = !signup;
   $<HTMLInputElement>('auth-handle').required = signup;
   const login = $<HTMLInputElement>('auth-email');
@@ -1389,7 +1394,7 @@ function renderAuth(kind: 'login' | 'signup'): void {
   const error = new URLSearchParams(location.hash.slice(1)).get('error');
   $('auth-message').textContent = error === 'google' ? 'Google sign-in did not finish. Try again, or use email.' : '';
   if (error) history.replaceState({}, '', location.pathname);
-  const next = afterAuth ? location.pathname : '/library';
+  const next = afterAuth ? afterAuthFrom || location.pathname : '/library';
   $<HTMLAnchorElement>('auth-google').href = `${API_URL}/auth/google/start?next=${encodeURIComponent(next === '/login' || next === '/signup' ? '/library' : next)}`;
   providers ??= apiRequest<{ google: boolean; lichess: boolean; recovery?: boolean }>('auth/providers').catch(() => ({ google: false, lichess: true }));
   void providers.then((offered) => { if (offered.recovery === false) $('auth-forgot').hidden = true; });
@@ -1607,16 +1612,35 @@ function lookPicker(): string {
     ? `<div class="look-options look-more" id="look-more"${open ? '' : ' hidden'}>${more.map(card).join('')}</div><button class="text-btn look-more-toggle" type="button" aria-expanded="${open}" aria-controls="look-more" data-look-more>${open ? 'Fewer themes' : 'More themes'}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 7.8 4.5 4.5 4.5-4.5"/></svg></button>` : ''}`;
 }
 
+const MOVE_STYLE_CHOICES: [string, string, string][] = [
+  ['columns', 'Two columns', '<i class="c"><b>1.</b> e4 <em>c5</em></i><i class="c"><b>2.</b> Nf3 <em>d6</em></i><i class="v">2… Nc6 3. d4</i>'],
+  ['inline', 'Inline', '<i>1. e4 c5 2. Nf3 d6</i><i class="v">2… Nc6 3. d4 cxd4</i><i>3. d4 cxd4 4. Nxd4</i>'],
+  ['tree', 'Tree', '<i class="t">1. e4 c5 2. Nf3</i><i class="t k">2… d6 3. d4</i><i class="t k">2… Nc6 3. d4</i>'],
+  ['outline', 'Outline', '<i class="o">▾ 2… d6 <em>4</em></i><i class="o k">▸ 6. Be3 <em>3</em></i><i class="o">▸ 2… Nc6 <em>2</em></i>'],
+];
+
+function movePicker(): string {
+  const saved = localStorage.getItem('prepcove-move-style') ?? 'columns';
+  return `<h3 class="setting-sub">Move list</h3><div class="move-style-options" role="radiogroup" aria-label="Move list">${MOVE_STYLE_CHOICES.map(([id, name, sample]) =>
+    `<button class="move-style-card${saved === id ? ' selected' : ''}" type="button" role="radio" aria-checked="${saved === id}" data-move-style="${id}"><span class="move-style-sample" aria-hidden="true">${sample}</span><strong>${name}</strong></button>`).join('')}</div>`;
+}
+
 async function renderSettings(section: SettingsSection): Promise<void> {
   document.querySelectorAll('.settings-nav button').forEach((button) => button.classList.toggle('active', (button as HTMLElement).dataset.settings === section));
   const content = $('settings-content');
   if (section === 'appearance') {
     const saved = localStorage.getItem('pgnreader-theme') ?? 'system';
-    content.innerHTML = `<div class="setting-head"><h2>Personalization</h2><p>Make the board and pages look the way you like.</p></div>${lookPicker()}${piecePicker()}<h3 class="setting-sub">Mode</h3><div class="theme-options">${['system', 'light', 'dark'].map((value) => `<button class="theme-card${saved === value ? ' selected' : ''}" data-theme-choice="${value}"><span class="theme-preview ${value}"><i></i><b></b><em></em></span><strong>${value[0].toUpperCase() + value.slice(1)}</strong><small>${value === 'system' ? 'Follow this device' : `${value[0].toUpperCase() + value.slice(1)} surfaces`}</small></button>`).join('')}</div>`;
+    content.innerHTML = `<div class="setting-head"><h2>Personalization</h2><p>Make the board and pages look the way you like.</p></div>${lookPicker()}${piecePicker()}${movePicker()}<h3 class="setting-sub">Mode</h3><div class="theme-options">${['system', 'light', 'dark'].map((value) => `<button class="theme-card${saved === value ? ' selected' : ''}" data-theme-choice="${value}"><span class="theme-preview ${value}"><i></i><b></b><em></em></span><strong>${value[0].toUpperCase() + value.slice(1)}</strong><small>${value === 'system' ? 'Follow this device' : `${value[0].toUpperCase() + value.slice(1)} surfaces`}</small></button>`).join('')}</div>`;
     content.querySelectorAll<HTMLElement>('[data-theme-choice]').forEach((button) => button.addEventListener('click', () => {
       const value = button.dataset.themeChoice!;
       document.dispatchEvent(new CustomEvent('prepcove:set-theme', { detail: { theme: value } }));
       content.querySelectorAll('.theme-card').forEach((card) => card.classList.remove('selected')); button.classList.add('selected');
+    }));
+    content.querySelectorAll<HTMLElement>('[data-move-style]').forEach((button) => button.addEventListener('click', () => {
+      const style = button.dataset.moveStyle!;
+      try { localStorage.setItem('prepcove-move-style', style); } catch { }
+      document.dispatchEvent(new CustomEvent('prepcove:set-move-style', { detail: { style } }));
+      content.querySelectorAll('[data-move-style]').forEach((card) => { card.classList.toggle('selected', card === button); card.setAttribute('aria-checked', String(card === button)); });
     }));
     content.querySelector<HTMLButtonElement>('[data-look-more]')?.addEventListener('click', (event) => {
       const toggle = event.currentTarget as HTMLButtonElement;

@@ -61,7 +61,7 @@ const el = {
   boardWrap: $('board-wrap'), board: $('board'), flip: $('flip'), themeToggle: $('theme-toggle'),
   evalBar: $('eval-bar'), evalWhite: $('eval-white'), evalValue: $('eval-value'),
   forks: $('forks'),
-  movesTab: $('moves-tab'), explorerTab: $('explorer-tab'), engineTab: $('engine-tab'), trainTab: $('train-tab'),
+  movesTab: $('moves-tab'), trainTab: $('train-tab'),
   movesView: $('moves-view'), explorerView: $('explorer-view'), engineView: $('engine-view'), trainView: $('training-panel'),
   moveScroll: $('moves-scroll'), moves: $('moves'),
   commentComposer: $<HTMLFormElement>('comment-composer'), commentMove: $('comment-move'),
@@ -380,16 +380,119 @@ const board: Api = Chessground(el.board, {
   drawable: { enabled: true, onChange: () => liveChanged() },
 });
 
-function sizeBoard(): void {
+const BOARD_SIZE_KEY = 'prepcove-board-size';
+const MIN_BOARD = 240;
+let boardCap = Number(localStorage.getItem(BOARD_SIZE_KEY)) || 0;
+const boardGrip = document.createElement('div');
+boardGrip.className = 'board-grip';
+boardGrip.title = 'Drag to resize the board. Double-click to fill the space.';
+boardGrip.setAttribute('aria-hidden', 'true');
+el.boardWrap.append(boardGrip);
+
+function boardFit(): number {
   const r = el.boardWrap.getBoundingClientRect();
   const evalWidth = el.evalBar.hidden ? 0 : 44;
-  const side = Math.max(160, Math.floor(Math.min(r.width - evalWidth, r.height)));
+  return Math.max(160, Math.floor(Math.min(r.width - evalWidth, r.height)));
+}
+
+function sizeBoard(): void {
+  const fit = boardFit();
+  const stacked = window.matchMedia('(max-width: 720px), (max-width: 980px) and (orientation: portrait)').matches;
+  const side = boardCap && !stacked ? Math.max(Math.min(MIN_BOARD, fit), Math.min(boardCap, fit)) : fit;
+  el.boardWrap.classList.toggle('sized', side < fit);
   el.board.style.width = `${side}px`;
   el.board.style.height = `${side}px`;
   el.evalBar.style.height = `${side}px`;
   board.redrawAll();
+  boardGrip.style.left = `${el.board.offsetLeft + side - 18}px`;
+  boardGrip.style.top = `${el.board.offsetTop + side - 18}px`;
 }
 new ResizeObserver(sizeBoard).observe(el.boardWrap);
+{
+  let start: { x: number; y: number; side: number } | null = null;
+  boardGrip.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    start = { x: event.clientX, y: event.clientY, side: el.board.offsetWidth };
+    boardGrip.setPointerCapture(event.pointerId);
+    document.body.classList.add('resizing-board');
+  });
+  boardGrip.addEventListener('pointermove', (event) => {
+    if (!start || !boardGrip.hasPointerCapture(event.pointerId)) return;
+    const grow = Math.max(event.clientX - start.x, event.clientY - start.y);
+    const fit = boardFit();
+    const side = Math.round(start.side + grow);
+    boardCap = side >= fit ? 0 : Math.max(MIN_BOARD, side);
+    sizeBoard();
+  });
+  const end = (event: PointerEvent) => {
+    if (!start) return;
+    start = null;
+    if (boardGrip.hasPointerCapture(event.pointerId)) boardGrip.releasePointerCapture(event.pointerId);
+    document.body.classList.remove('resizing-board');
+    try { if (boardCap) localStorage.setItem(BOARD_SIZE_KEY, String(boardCap)); else localStorage.removeItem(BOARD_SIZE_KEY); } catch { }
+  };
+  boardGrip.addEventListener('pointerup', end);
+  boardGrip.addEventListener('pointercancel', end);
+  boardGrip.addEventListener('dblclick', () => {
+    boardCap = 0;
+    try { localStorage.removeItem(BOARD_SIZE_KEY); } catch { }
+    sizeBoard();
+  });
+}
+
+const MOVES_WIDTH_KEY = 'prepcove-moves-width';
+const movesGrip = document.createElement('div');
+movesGrip.className = 'moves-grip';
+movesGrip.setAttribute('role', 'separator');
+movesGrip.setAttribute('aria-orientation', 'vertical');
+movesGrip.setAttribute('aria-label', 'Drag to widen the moves panel');
+movesGrip.title = 'Drag to widen the moves panel. Double-click to reset.';
+movesGrip.tabIndex = 0;
+$('moves-pane').append(movesGrip);
+const appGrid = $('app');
+const movesDefault = (): number => Math.min(480, Math.max(372, window.innerWidth * 0.31));
+const movesMost = (): number => Math.max(movesDefault(), Math.min(760, window.innerWidth * 0.5));
+function sizeMoves(width: number | null, keep = false): void {
+  if (width === null || width <= movesDefault() + 1) appGrid.style.removeProperty('--moves');
+  else appGrid.style.setProperty('--moves', `${Math.round(Math.min(width, movesMost()))}px`);
+  if (!keep) return;
+  const kept = appGrid.style.getPropertyValue('--moves');
+  try { if (kept) localStorage.setItem(MOVES_WIDTH_KEY, String(parseInt(kept))); else localStorage.removeItem(MOVES_WIDTH_KEY); } catch { }
+}
+{
+  const kept = Number(localStorage.getItem(MOVES_WIDTH_KEY));
+  if (kept) sizeMoves(kept);
+  window.addEventListener('resize', () => { const width = Number(localStorage.getItem(MOVES_WIDTH_KEY)); if (width) sizeMoves(width); });
+  let start: { x: number; width: number } | null = null;
+  movesGrip.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    start = { x: event.clientX, width: $('moves-pane').offsetWidth };
+    movesGrip.setPointerCapture(event.pointerId);
+    document.body.classList.add('resizing-moves');
+  });
+  movesGrip.addEventListener('pointermove', (event) => {
+    if (!start || !movesGrip.hasPointerCapture(event.pointerId)) return;
+    sizeMoves(start.width - (event.clientX - start.x));
+  });
+  const end = (event: PointerEvent) => {
+    if (!start) return;
+    start = null;
+    if (movesGrip.hasPointerCapture(event.pointerId)) movesGrip.releasePointerCapture(event.pointerId);
+    document.body.classList.remove('resizing-moves');
+    sizeMoves($('moves-pane').offsetWidth, true);
+  };
+  movesGrip.addEventListener('pointerup', end);
+  movesGrip.addEventListener('pointercancel', end);
+  movesGrip.addEventListener('dblclick', () => sizeMoves(null, true));
+  movesGrip.addEventListener('keydown', (event) => {
+    const step = event.key === 'ArrowLeft' ? 24 : event.key === 'ArrowRight' ? -24 : 0;
+    if (!step) return;
+    event.preventDefault();
+    sizeMoves($('moves-pane').offsetWidth + step, true);
+  });
+}
 window.addEventListener('orientationchange', () => setTimeout(sizeBoard, 60));
 
 function onBoardMove(from: Key, to: Key): void {
@@ -467,7 +570,7 @@ const trainer = createTrainer({
       const box = mk('div', 'train-database');
       const more = mk('button', 'train-tip', 'i') as HTMLButtonElement;
       more.type = 'button';
-      more.dataset.tip = 'Choose which speeds and ratings to include in the Explorer tab.';
+      more.dataset.tip = 'Choose which speeds and ratings to include in the opening explorer.';
       more.setAttribute('aria-label', more.dataset.tip);
       const offer = () => { more.hidden = explorerSettings.source === 'masters'; };
       offer();
@@ -673,6 +776,165 @@ function continueLine(parent: number, posAt: Chess, out: HTMLElement, depth: num
   }
 }
 
+type MoveStyle = 'columns' | 'inline' | 'tree' | 'outline';
+const MOVE_STYLE_KEY = 'prepcove-move-style';
+const MOVE_STYLES: MoveStyle[] = ['columns', 'inline', 'tree', 'outline'];
+let moveStyle: MoveStyle = (() => {
+  const kept = localStorage.getItem(MOVE_STYLE_KEY) as MoveStyle | null;
+  return kept && MOVE_STYLES.includes(kept) ? kept : 'columns';
+})();
+document.addEventListener('prepcove:set-move-style', (event) => {
+  const style = (event as CustomEvent<{ style?: MoveStyle }>).detail?.style;
+  if (!style || !MOVE_STYLES.includes(style) || style === moveStyle) return;
+  moveStyle = style;
+  try { localStorage.setItem(MOVE_STYLE_KEY, style); } catch { }
+  if (tree && nav) { revealedPath = new Set(nav.path); renderMoveList(nav.root); render(); }
+});
+
+const childrenOfNode = (node: number): number[] => {
+  const kids: number[] = [];
+  for (let c = tree!.firstChild[node]; c !== NONE; c = tree!.nextSibling[c]) kids.push(c);
+  return kids;
+};
+
+function linesBelow(node: number): number {
+  let count = 0;
+  const stack = [node];
+  while (stack.length) {
+    const n = stack.pop()!;
+    const first = tree!.firstChild[n];
+    if (first === NONE) { count++; continue; }
+    for (let c = first; c !== NONE; c = tree!.nextSibling[c]) stack.push(c);
+  }
+  return count;
+}
+
+function writeSegment(first: number, before: Chess, out: HTMLElement): { after: Chess; kids: number[] } {
+  let node = first, p = before, num = true;
+  for (;;) {
+    inlineMove(node, p, num, out);
+    num = false;
+    const note = annotationOf(node).prose;
+    if (note) { out.appendChild(mk('span', 'note-inline', note)); num = true; }
+    const after = applyNode(tree!, node, p);
+    const kids = childrenOfNode(node);
+    if (kids.length !== 1) return { after, kids };
+    node = kids[0];
+    p = after;
+  }
+}
+
+function renderInlineList(root: Chess, frag: DocumentFragment): void {
+  const t = tree!;
+  let para = mk('div', 'inline-main');
+  let n = 0, p = root, num = true;
+  for (;;) {
+    const main = t.firstChild[n];
+    if (main === NONE) break;
+    if ((t.flags[main] & FLAG_FORCE_VARIATION) !== 0) {
+      const block = mk('div', 'var forced-var');
+      emitInline(main, p, block, 1);
+      if (para.childNodes.length) frag.appendChild(para);
+      para = mk('div', 'inline-main');
+      frag.appendChild(block);
+      break;
+    }
+    inlineMove(main, p, num, para);
+    num = false;
+    const note = annotationOf(main).prose;
+    if (note) { para.appendChild(mk('span', 'note-inline', note)); num = true; }
+    const after = applyNode(t, main, p);
+    if (t.nextSibling[main] !== NONE) {
+      if (para.childNodes.length) frag.appendChild(para);
+      for (let sib = t.nextSibling[main]; sib !== NONE; sib = t.nextSibling[sib]) {
+        const block = mk('div', 'var');
+        emitInline(sib, p, block, 1);
+        frag.appendChild(block);
+      }
+      para = mk('div', 'inline-main');
+      num = true;
+    }
+    n = main;
+    p = after;
+  }
+  if (para.childNodes.length) frag.appendChild(para);
+}
+
+let treeDepth = 8;
+
+function treeBranch(first: number, before: Chess, depth: number, main: boolean): HTMLElement {
+  const item = mk('li', 'tree-item');
+  if (depth > treeDepth && !revealedPath.has(first)) {
+    const chip = mk('button', 'more', `+${linesBelow(first)} ${linesBelow(first) === 1 ? 'line' : 'lines'}`) as HTMLButtonElement;
+    chip.type = 'button';
+    chip.title = 'Show these lines';
+    chip.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const saved = treeDepth;
+      treeDepth = Infinity;
+      try { item.replaceWith(treeBranch(first, before, depth, main)); } finally { treeDepth = saved; }
+    });
+    item.append(chip);
+    return item;
+  }
+  const seq = mk('div', 'tree-seq' + (main ? ' main' : ''));
+  item.append(seq);
+  const { after, kids } = writeSegment(first, before, seq);
+  if (kids.length) {
+    const list = mk('ul', 'tree-kids');
+    kids.forEach((kid, i) => list.appendChild(treeBranch(kid, after, depth + 1, main && i === 0)));
+    item.append(list);
+  }
+  return item;
+}
+
+function renderTreeList(root: Chess, frag: DocumentFragment): void {
+  treeDepth = tree!.size > INLINE_BUDGET ? 3 : 8;
+  const list = mk('ul', 'tree-list');
+  childrenOfNode(0).forEach((kid, i) => list.appendChild(treeBranch(kid, root, 0, i === 0)));
+  frag.appendChild(list);
+}
+
+const outlineToggles = new WeakMap<GameTree, Map<number, boolean>>();
+
+function outlineRow(first: number, before: Chess, depth: number, main: boolean, onPath: Set<number>): HTMLElement {
+  const t = tree!;
+  const toggles = outlineToggles.get(t) ?? new Map<number, boolean>();
+  outlineToggles.set(t, toggles);
+  const box = mk('div', 'outline-branch');
+  const row = mk('div', 'outline-row' + (main ? ' main' : ''));
+  const seq = mk('div', 'outline-moves');
+  const { after, kids } = writeSegment(first, before, seq);
+  const lines = linesBelow(first);
+  const caret = mk('button', 'outline-caret') as HTMLButtonElement;
+  caret.type = 'button';
+  row.append(caret, seq, mk('span', 'outline-count', lines > 1 ? String(lines) : ''));
+  box.append(row);
+  if (!kids.length) { caret.disabled = true; caret.setAttribute('aria-hidden', 'true'); return box; }
+  const open = onPath.has(first) || (toggles.get(first) ?? depth === 0);
+  caret.setAttribute('aria-expanded', String(open));
+  caret.setAttribute('aria-label', open ? 'Fold these lines' : 'Show these lines');
+  caret.addEventListener('click', (event) => {
+    event.stopPropagation();
+    toggles.set(first, !open);
+    if (open && nav && onPath.has(first)) nav.goTo(t.parent[first]);
+    if (nav) { revealedPath = new Set(nav.path); renderMoveList(nav.root); render(); }
+  });
+  if (open) {
+    const children = mk('div', 'outline-kids');
+    kids.forEach((kid, i) => children.appendChild(outlineRow(kid, after, depth + 1, main && i === 0, onPath)));
+    box.append(children);
+  }
+  return box;
+}
+
+function renderOutlineList(root: Chess, frag: DocumentFragment): void {
+  const onPath = new Set(nav?.path ?? []);
+  const list = mk('div', 'outline-list');
+  childrenOfNode(0).forEach((kid, i) => list.appendChild(outlineRow(kid, root, 0, i === 0, onPath)));
+  frag.appendChild(list);
+}
+
 function renderMoveList(root: Chess): void {
   const t = tree!;
   elOfNode = new Map();
@@ -682,6 +944,14 @@ function renderMoveList(root: Chess): void {
   const frag = document.createDocumentFragment();
   const rootNote = annotationOf(0).prose;
   if (rootNote) frag.appendChild(noteEl(rootNote, 'note'));
+  el.moves.dataset.style = moveStyle;
+  if (moveStyle !== 'columns') {
+    if (moveStyle === 'inline') renderInlineList(root, frag);
+    else if (moveStyle === 'tree') renderTreeList(root, frag);
+    else renderOutlineList(root, frag);
+    el.moves.replaceChildren(frag);
+    return;
+  }
 
   let n = 0, p = root, pairIndex = 0;
   let row: HTMLElement | null = null;
@@ -1803,6 +2073,7 @@ function selectEntries(entries: Chapter[]): void {
 }
 
 function openGroupContextMenu(x: number, y: number, group: string): void {
+  if (sharedReadOnly) return;
   const members = groupMembers(group);
   const count = members.length;
   const label = group || 'Ungrouped';
@@ -2650,6 +2921,7 @@ function openShortcuts(): void {
     ['Copy / cut / paste entries', ['Ctrl', 'C / X / V']],
     ['Undo the last edit', ['Ctrl', 'Z']],
     ['Next (in Train)', ['Space', 'N']],
+    ['Look back along the line (in Train)', ['←', '→']],
     ['Hint (in Train)', ['h']],
     ['Show opening statistics (in Train)', ['s']],
     ['Show these shortcuts', ['?']],
@@ -2863,7 +3135,8 @@ interface ExplorerResponse {
   recentGames?: ExplorerGame[];
 }
 
-type PositionPane = 'moves' | 'explorer' | 'engine' | 'train';
+type PositionPane = 'moves' | 'train';
+type PositionTool = 'engine' | 'explorer';
 let activePane: PositionPane = 'moves';
 let explorerTimer = 0;
 let explorerRequest: AbortController | null = null;
@@ -3071,32 +3344,133 @@ function scheduleEngine(immediate = false): void {
   }, immediate ? 0 : 140);
 }
 
-function setPositionPane(pane: PositionPane): void {
+const FOLD_KEY = 'prepcove-folded-tools';
+const toolFolded: Record<PositionTool, boolean> = { engine: false, explorer: false };
+try { Object.assign(toolFolded, JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}')); } catch { }
+
+function paintFolds(): void {
+  for (const tool of ['engine', 'explorer'] as const) {
+    (tool === 'engine' ? el.engineView : el.explorerView).hidden = toolFolded[tool];
+    const button = document.querySelector<HTMLButtonElement>(`.tool-bar [data-fold="${tool}"]`)!;
+    button.setAttribute('aria-pressed', String(!toolFolded[tool]));
+    button.title = `${toolFolded[tool] ? 'Show' : 'Hide'} ${tool === 'engine' ? 'engine lines' : 'the opening explorer'}`;
+  }
+}
+
+function foldTool(tool: PositionTool, value: boolean): void {
+  if (toolFolded[tool] === value) return;
+  toolFolded[tool] = value;
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(toolFolded)); } catch { }
+  paintFolds();
+  if (!value && tool === 'explorer') scheduleExplorer(true);
+  if (!value) requestAnimationFrame(() => { const on = el.moves.querySelector<HTMLElement>('.on'); if (on) keepVisible(on); });
+}
+
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-fold]')) {
+  button.addEventListener('click', () => { const tool = button.dataset.fold as PositionTool; foldTool(tool, !toolFolded[tool]); });
+}
+paintFolds();
+
+const EXPLORER_HEIGHT_KEY = 'prepcove-explorer-height';
+const explorerGrip = el.explorerView.querySelector<HTMLElement>('.explorer-grip')!;
+function explorerRoom(): number {
+  const engine = el.engineView.hidden ? 0 : el.engineView.offsetHeight;
+  const bar = el.movesView.querySelector<HTMLElement>('.tool-bar')?.offsetHeight ?? 0;
+  return Math.max(120, el.movesView.clientHeight - engine - bar - 130);
+}
+function sizeExplorer(height: number | null, keep = false): void {
+  if (height === null) { el.explorerView.style.removeProperty('flex'); el.explorerView.style.removeProperty('min-height'); }
+  else {
+    const fitted = Math.round(Math.min(Math.max(height, 72), explorerRoom()));
+    el.explorerView.style.flex = `0 0 ${fitted}px`;
+    el.explorerView.style.minHeight = '0';
+  }
+  if (!keep) return;
+  try {
+    if (height === null) localStorage.removeItem(EXPLORER_HEIGHT_KEY);
+    else localStorage.setItem(EXPLORER_HEIGHT_KEY, String(el.explorerView.offsetHeight));
+  } catch { }
+}
+{
+  const kept = Number(localStorage.getItem(EXPLORER_HEIGHT_KEY));
+  if (kept > 0) requestAnimationFrame(() => sizeExplorer(kept));
+  let start = 0, from = 0;
+  explorerGrip.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    start = event.clientY; from = el.explorerView.offsetHeight;
+    explorerGrip.setPointerCapture(event.pointerId);
+    document.body.classList.add('resizing-explorer');
+  });
+  explorerGrip.addEventListener('pointermove', (event) => {
+    if (!explorerGrip.hasPointerCapture(event.pointerId)) return;
+    sizeExplorer(from - (event.clientY - start));
+  });
+  const end = (event: PointerEvent) => {
+    if (!explorerGrip.hasPointerCapture(event.pointerId)) return;
+    explorerGrip.releasePointerCapture(event.pointerId);
+    document.body.classList.remove('resizing-explorer');
+    sizeExplorer(el.explorerView.offsetHeight, true);
+    const on = el.moves.querySelector<HTMLElement>('.on'); if (on) keepVisible(on);
+  };
+  explorerGrip.addEventListener('pointerup', end);
+  explorerGrip.addEventListener('pointercancel', end);
+  explorerGrip.addEventListener('dblclick', () => sizeExplorer(null, true));
+  explorerGrip.addEventListener('keydown', (event) => {
+    const step = event.key === 'ArrowUp' ? 24 : event.key === 'ArrowDown' ? -24 : 0;
+    if (!step) return;
+    event.preventDefault();
+    sizeExplorer(el.explorerView.offsetHeight + step, true);
+  });
+}
+
+const ratingTip = document.createElement('div');
+ratingTip.className = 'explorer-tip';
+ratingTip.hidden = true;
+document.body.append(ratingTip);
+el.explorerResults.addEventListener('pointerover', (event) => {
+  const share = (event.target as HTMLElement).closest<HTMLElement>('.explorer-share[data-rating]');
+  if (!share) { ratingTip.hidden = true; return; }
+  ratingTip.textContent = `Average rating ${Number(share.dataset.rating).toLocaleString()}`;
+  ratingTip.hidden = false;
+  const box = share.getBoundingClientRect();
+  ratingTip.style.left = `${Math.round(box.left + box.width / 2)}px`;
+  ratingTip.style.top = `${Math.round(box.top - 6)}px`;
+});
+el.explorerResults.addEventListener('pointerleave', () => { ratingTip.hidden = true; });
+el.explorerResults.addEventListener('scroll', () => { ratingTip.hidden = true; }, { passive: true });
+
+function showTool(tool: PositionTool): void {
+  setPositionPane('moves');
+  foldTool(tool, false);
+}
+
+$('engine-config').addEventListener('click', () => {
+  const settings = $('engine-settings');
+  settings.hidden = !settings.hidden;
+  $('engine-config').setAttribute('aria-expanded', String(!settings.hidden));
+});
+
+function setPositionPane(pane: PositionPane | PositionTool): void {
+  if (pane === 'engine' || pane === 'explorer') { showTool(pane); return; }
   activePane = pane;
   el.movesView.hidden = pane !== 'moves';
-  el.explorerView.hidden = pane !== 'explorer';
-  el.engineView.hidden = pane !== 'engine';
   el.movesTab.setAttribute('aria-selected', String(pane === 'moves'));
-  el.explorerTab.setAttribute('aria-selected', String(pane === 'explorer'));
-  el.engineTab.setAttribute('aria-selected', String(pane === 'engine'));
   el.trainView.hidden = pane !== 'train';
   el.trainTab.setAttribute('aria-selected', String(pane === 'train'));
   if (pane === 'train') trainer.open(); else trainer.close();
-  if (pane === 'explorer') scheduleExplorer();
-  if (pane === 'engine') scheduleEngine(true);
+  if (pane === 'moves') scheduleExplorer();
 }
 
 el.movesTab.addEventListener('click', () => setPositionPane('moves'));
-el.explorerTab.addEventListener('click', () => setPositionPane('explorer'));
-el.engineTab.addEventListener('click', () => setPositionPane('engine'));
 el.trainTab.addEventListener('click', () => setPositionPane('train'));
 document.addEventListener('prepcove:set-pane', (event) => {
-  const pane = (event as CustomEvent<{ pane?: PositionPane }>).detail?.pane;
+  const pane = (event as CustomEvent<{ pane?: PositionPane | PositionTool }>).detail?.pane;
   if (pane) setPositionPane(pane);
 });
-el.evalBar.addEventListener('click', () => setPositionPane('engine'));
+el.evalBar.addEventListener('click', () => showTool('engine'));
 el.evalBar.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPositionPane('engine'); }
+  if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); showTool('engine'); }
 });
 el.engineToggle.addEventListener('click', () => {
   engineEnabled = !engineEnabled;
@@ -3118,7 +3492,7 @@ el.engineDepth.addEventListener('change', () => {
 el.engineToggle.setAttribute('aria-checked', String(engineEnabled));
 
 function scheduleExplorer(immediate = false): void {
-  if (activePane !== 'explorer' || !nav) return;
+  if (activePane !== 'moves' || toolFolded.explorer || !nav) return;
   window.clearTimeout(explorerTimer);
   explorerTimer = window.setTimeout(() => void loadExplorer(), immediate ? 0 : 180);
 }
@@ -3162,6 +3536,7 @@ el.explorerTabs.addEventListener('click', (event) => {
   if (!source) return;
   explorerSettings.source = source as 'lichess' | 'masters';
   showExplorerSettings();
+  foldTool('explorer', false);
   scheduleExplorer(true);
 });
 $('explorer-config').addEventListener('click', () => {
@@ -3249,6 +3624,7 @@ function renderExplorer(data: ExplorerResponse): void {
   el.openingName.textContent = data.opening?.name
     ? `${data.opening.eco ? `${data.opening.eco} ` : ''}${data.opening.name}`
     : '';
+  el.openingName.title = el.openingName.textContent ?? '';
   if (!total) {
     el.explorerResults.replaceChildren(mk('p', 'explorer-empty', 'No games here.'));
     return;
@@ -3277,7 +3653,9 @@ function explorerTable(data: ExplorerResponse, white: boolean, marked: (move: Ex
     const name = mk('span', 'explorer-san');
     name.appendChild(sanNode(move.san, white));
     if (marked(move)) { row.classList.add('in-entry'); row.title = 'In this entry'; }
-    row.append(name, mk('span', 'explorer-share', `${Math.round(games / total * 100)}%`), mk('span', 'explorer-number', countText(games)), resultBar(move));
+    const share = mk('span', 'explorer-share', `${Math.round(games / total * 100)}%`);
+    if (move.averageRating) share.dataset.rating = String(move.averageRating);
+    row.append(name, share, mk('span', 'explorer-number', countText(games)), resultBar(move));
     if (pick) row.addEventListener('click', () => pick(move));
     frag.appendChild(row);
   }
@@ -3293,7 +3671,6 @@ function offerLichess(message = 'Lichess asks for an account to use its opening 
   explorerRequest?.abort();
   el.explorerTabs.hidden = true;
   el.explorerFilters.hidden = true;
-  $('explorer-privacy').hidden = true;
   el.openingName.textContent = '';
   const text = mk('p', 'explorer-error', message);
   const button = actionButton('Connect Lichess', 'btn primary');
@@ -3392,11 +3769,10 @@ async function showTrainStats(): Promise<void> {
 }
 
 async function loadExplorer(): Promise<void> {
-  if (!nav || activePane !== 'explorer') return;
+  if (!nav || activePane !== 'moves' || toolFolded.explorer) return;
   const token = lichessToken();
   if (!token) { offerLichess(); return; }
   el.explorerTabs.hidden = false;
-  $('explorer-privacy').hidden = false;
   const url = explorerUrl(makeFen(nav.position.toSetup()));
   const key = url.toString();
   const cached = explorerCache.get(key);

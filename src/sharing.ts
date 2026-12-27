@@ -286,7 +286,7 @@ function snapshotWorkspace(snapshot: CollectionSnapshot, collection: CollectionS
   };
 }
 
-export function createSharing(apiUrl: string, openLocal: (id: string) => void, requireAccount: (resume: () => void) => boolean) {
+export function createSharing(apiUrl: string, openLocal: (id: string) => void, requireAccount: (resume: () => void, reason?: string) => boolean) {
   async function request<T>(path: string, body?: object): Promise<T> {
     const response = await fetch(`${apiUrl}/collections/${path}`, {
       credentials: 'include', cache: 'no-store',
@@ -672,6 +672,8 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
   }
 
   async function saveCopy(shared: SharedCollection, entry = 0): Promise<void> {
+    if (!requireAccount(() => void saveCopy(shared, entry).catch((error) => notice(errorText(error))),
+      'Create a free account to save your own copy of this collection. It takes a few seconds.')) return;
     const { collection, snapshot } = shared;
     const id = crypto.randomUUID();
     await storeWorkspace({
@@ -681,8 +683,11 @@ export function createSharing(apiUrl: string, openLocal: (id: string) => void, r
     openLocal(id);
   }
 
-  const downloadPgn = (shared: SharedCollection) => download(safeName(shared.collection.title) + '.pgn',
+  const downloadPgn = (shared: SharedCollection): void => {
+    if (!requireAccount(() => downloadPgn(shared), 'Create a free account to download this collection as a PGN. It takes a few seconds.')) return;
+    download(safeName(shared.collection.title) + '.pgn',
     new Blob(shared.snapshot.chapters.map((chapter) => chapter.pgn.trimEnd() + '\n\n'), { type: 'application/x-chess-pgn' }));
+  };
 
   function cardActions(me?: string | null): CardActions {
     const fetched = (run: (shared: SharedCollection) => void | Promise<void>) => async (collection: CollectionSummary) => {

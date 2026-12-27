@@ -97,6 +97,12 @@ export function createTrainer(deps: Deps) {
   let statsButton: HTMLButtonElement | null = null;
   let reviews: Map<string, Review> | null = null;
   const owner = new WeakMap<GameTree, Chapter>();
+  let live: { card: TrainingCard; reply?: TrainingReply; marked: string[] } | null = null;
+  let peek: {
+    positions: Chess[]; moves: Key[][]; at: number;
+    saved: { fen: string; turnColor: 'white' | 'black'; lastMove?: Key[]; check: boolean; color?: 'white' | 'black' | 'both'; dests: Map<Key, Key[]>; shapes: DrawShape[] };
+    note: HTMLElement;
+  } | null = null;
 
   function scopes(): Scope[] {
     const all = deps.chapters(), current = deps.current(), picked = deps.selected();
@@ -320,6 +326,69 @@ export function createTrainer(deps: Deps) {
     window.clearInterval(clock);
     proceed = null;
     asking = null;
+    live = null;
+    dropPeek();
+  }
+
+  function dropPeek(): void {
+    peek?.note.remove();
+    peek = null;
+  }
+
+  function lineHistory(card: TrainingCard, reply?: TrainingReply): { positions: Chess[]; moves: Key[][] } {
+    const positions = [rootPosition(card.tree.startFen)];
+    const moves: Key[][] = [[]];
+    for (const node of card.tree.pathTo(card.node).slice(1)) {
+      const before = positions.at(-1)!;
+      positions.push(applyNode(card.tree, node, before));
+      const squares = isNullMove(card.tree, node) ? null : moveSquares(before, makeUci(nodeMove(card.tree, node)));
+      moves.push(squares ? [makeSquare(squares.from), makeSquare(squares.to)] : []);
+    }
+    if (reply) {
+      const { from, to } = moveSquares(card.position, reply.uci);
+      positions.push(afterReply(card, reply));
+      moves.push([makeSquare(from), makeSquare(to)]);
+    }
+    return { positions, moves };
+  }
+
+  function look(step: number | 'start' | 'end'): void {
+    if (!live) return;
+    if (!peek) {
+      if (step === 1 || step === 'end') return;
+      const { positions, moves } = lineHistory(live.card, live.reply);
+      if (positions.length < 2) return;
+      const state = board.state;
+      const note = mk('span', 'train-peek', '');
+      strip.append(note);
+      peek = {
+        positions, moves, at: positions.length - 1, note,
+        saved: {
+          fen: board.getFen(), turnColor: state.turnColor, lastMove: state.lastMove, check: Boolean(state.check),
+          color: state.movable.color, dests: new Map(state.movable.dests ?? []), shapes: [...state.drawable.autoShapes],
+        },
+      };
+    }
+    const last = peek.positions.length - 1;
+    const at = step === 'start' ? 0 : step === 'end' ? last : Math.min(last, Math.max(0, peek.at + step));
+    if (at === last) { returnFromPeek(); return; }
+    peek.at = at;
+    board.setAutoShapes([]);
+    place(peek.positions[at], peek.moves[at]);
+    deps.stats.show(peek.positions[at], []);
+    peek.note.textContent = at === 0 ? 'Start of the line. Press → to go forward.' : 'Looking back. Press → to return.';
+  }
+
+  function returnFromPeek(): void {
+    if (!peek || !live) { dropPeek(); return; }
+    const { saved } = peek;
+    board.set({
+      fen: saved.fen, turnColor: saved.turnColor, lastMove: saved.lastMove, check: saved.check ? saved.turnColor : false,
+      movable: { color: saved.color, dests: saved.dests },
+    });
+    board.setAutoShapes(saved.shapes);
+    deps.stats.show(live.card.position, live.marked);
+    dropPeek();
   }
 
   async function advance(s: Session, outcome: Outcome): Promise<void> {
@@ -454,6 +523,7 @@ export function createTrainer(deps: Deps) {
     if (others.length) yours.append(mk('p', 'train-aside', `Also in this entry: ${others.join(', ')}`));
     frame(s, opponent ? [opponent, yours] : [yours]);
     deps.stats.show(card.position, [reply.san]);
+    live = { card, reply, marked: [reply.san] };
     yours.scrollIntoView({ block: 'nearest' });
     const next = deps.button('Next', 'primary');
     proceed = () => void advance(s, 'next');
@@ -505,10 +575,11 @@ export function createTrainer(deps: Deps) {
     hold.addEventListener('click', () => { off = !off; remember(TIMER_KEY, off); paint(); });
     paint();
     strip.replaceChildren(bar, hint, hold);
+    live = { card, marked: [] };
     let last = performance.now();
     clock = window.setInterval(() => {
       const now = performance.now();
-      if (!off && !document.hidden) left -= (now - last) / 1000;
+      if (!off && !document.hidden && !peek) left -= (now - last) / 1000;
       last = now;
       paint();
       if (left <= 0) void wrong(s, 'Time’s up');
@@ -517,7 +588,7 @@ export function createTrainer(deps: Deps) {
 
   function move(from: Key, to: Key): void {
     const s = session, question = asking;
-    if (!held || !s || !question) return;
+    if (!held || !s || !question || peek) return;
     const { card } = question;
     const [f, t] = [parseSquare(from)!, parseSquare(to)!];
     const matching = matchingReplies(card, f, t);
@@ -586,6 +657,7 @@ export function createTrainer(deps: Deps) {
   function help(): void {
     const s = session;
     if (!s || !asking) return;
+    returnFromPeek();
     if (asking.hinted) { void wrong(s, 'Okay'); return; }
     asking.hinted = true;
     const { from } = moveSquares(asking.card.position, asking.reply.uci);
@@ -744,7 +816,10 @@ export function createTrainer(deps: Deps) {
     stop(): void { session = null; summary = null; reviews = null; release(); },
     key(event: KeyboardEvent): void {
       const onButton = (event.target as HTMLElement).closest('button, a, label');
-      if (event.key === 'Escape') { event.preventDefault(); leave(); }
+      if (event.key === 'Escape' && peek) { event.preventDefault(); returnFromPeek(); }
+      else if (event.key === 'Escape') { event.preventDefault(); leave(); }
+      else if (live && ['ArrowLeft', 'ArrowUp', 'Home'].includes(event.key)) { event.preventDefault(); look(event.key === 'ArrowLeft' ? -1 : 'start'); }
+      else if (peek && ['ArrowRight', 'ArrowDown', 'End'].includes(event.key)) { event.preventDefault(); look(event.key === 'ArrowRight' ? 1 : 'end'); }
       else if ([' ', 'Enter', 'ArrowRight', 'n'].includes(event.key)) {
         if (onButton && [' ', 'Enter'].includes(event.key)) return;
         event.preventDefault();

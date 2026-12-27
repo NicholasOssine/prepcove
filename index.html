@@ -378,8 +378,6 @@
     <aside id="moves-pane">
       <div class="pane-tabs" role="tablist" aria-label="Position tools">
         <button id="moves-tab" type="button" role="tab" aria-selected="true">Moves</button>
-        <button id="explorer-tab" type="button" role="tab" aria-selected="false">Explorer</button>
-        <button id="engine-tab" type="button" role="tab" aria-selected="false">Engine</button>
         <button id="train-tab" type="button" role="tab" aria-selected="false">Train</button>
       </div>
 
@@ -400,6 +398,30 @@
       </form>
 
       <div id="moves-view" class="pane-view">
+        <section id="engine-view" class="tool-section" aria-label="Engine">
+          <div class="engine-head">
+            <button id="engine-toggle" class="engine-switch" type="button" role="switch" aria-checked="true" aria-label="Engine on or off" title="Engine on or off"><span></span></button>
+            <div class="engine-title">
+              <strong>Stockfish 18</strong>
+              <span id="engine-status">Local analysis</span>
+            </div>
+            <button id="engine-config" class="icon-btn" type="button" aria-label="Engine settings" title="Engine settings" aria-expanded="false" aria-controls="engine-settings"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6h7M14.5 6h2M3.5 14h2M9.5 14h7"/><circle cx="12.5" cy="6" r="2"/><circle cx="7.5" cy="14" r="2"/></svg></button>
+          </div>
+          <div id="engine-settings" class="engine-settings" hidden>
+            <label>Lines
+              <select id="engine-lines" aria-label="Engine lines">
+                <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
+              </select>
+            </label>
+            <label>Depth
+              <select id="engine-depth" aria-label="Engine depth">
+                <option value="12">Quick</option><option value="16" selected>Balanced</option><option value="20">Deep</option>
+              </select>
+            </label>
+          </div>
+          <div id="engine-lines-list" class="vscroll" aria-live="polite"></div>
+        </section>
+
         <div id="welcome">
           <h1>PrepCove</h1>
           <p>Open a PGN, or move a piece to begin.</p>
@@ -411,43 +433,27 @@
           <p class="fineprint">Your PGNs stay in this browser.</p>
         </div>
         <div id="moves-scroll" class="vscroll"><div id="moves"></div></div>
-      </div>
 
-      <div id="explorer-view" class="pane-view" hidden>
-        <div class="explorer-head">
-          <div id="explorer-tabs" role="group" aria-label="Database">
-            <button type="button" data-source="masters" aria-pressed="false"><b>Masters</b><span> database</span></button>
-            <button type="button" data-source="lichess" aria-pressed="true"><b>Lichess</b><span> database</span></button>
-            <button id="explorer-config" class="icon-btn" type="button" aria-label="Choose speeds and ratings" title="Speeds and ratings" aria-expanded="false" aria-controls="explorer-filters"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6h7M14.5 6h2M3.5 14h2M9.5 14h7"/><circle cx="12.5" cy="6" r="2"/><circle cx="7.5" cy="14" r="2"/></svg></button>
+        <section id="explorer-view" class="tool-section" aria-label="Opening explorer">
+          <div class="explorer-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the opening explorer" title="Drag to resize. Double-click to reset." tabindex="0"></div>
+          <div class="explorer-head">
+            <div id="explorer-tabs" role="group" aria-label="Database">
+              <button type="button" data-source="masters" aria-pressed="false"><b>Masters</b><span> database</span></button>
+              <button type="button" data-source="lichess" aria-pressed="true"><b>Lichess</b><span> database</span></button>
+            </div>
+            <span id="opening-name"></span>
+            <button id="explorer-config" class="icon-btn" type="button" aria-label="Choose speeds and ratings" title="Speeds and ratings" aria-expanded="false" aria-controls="explorer-filters"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.4h2l.5 2 1.5.6 1.8-1 1.4 1.4-1 1.8.6 1.5 2 .5v2l-2 .5-.6 1.5 1 1.8-1.4 1.4-1.8-1-1.5.6-.5 2H9l-.5-2-1.5-.6-1.8 1-1.4-1.4 1-1.8-.6-1.5-2-.5v-2l2-.5.6-1.5-1-1.8L5.2 4l1.8 1 1.5-.6.5-2Z"/><circle cx="10" cy="10" r="2.7"/></svg></button>
           </div>
-          <span id="opening-name"></span>
-        </div>
-        <div id="explorer-filters" hidden></div>
-        <div id="explorer-results" class="vscroll"></div>
-        <p class="explorer-privacy" id="explorer-privacy">Positions are sent to Lichess.</p>
-      </div>
+          <div id="explorer-body" class="explorer-body">
+            <div id="explorer-filters" hidden></div>
+            <div id="explorer-results" class="vscroll"></div>
+          </div>
+        </section>
 
-      <div id="engine-view" class="pane-view" hidden>
-        <div class="engine-head">
-          <div>
-            <strong>Stockfish 18</strong>
-            <span id="engine-status">Local analysis</span>
-          </div>
-          <button id="engine-toggle" class="engine-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle engine"><span></span></button>
+        <div class="tool-bar" role="toolbar" aria-label="Analysis tools">
+          <button class="icon-btn" type="button" data-fold="engine" aria-pressed="true" aria-controls="engine-view" aria-label="Engine lines" title="Engine lines"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="5.5" width="9" height="9" rx="1.6"/><rect x="8.2" y="8.2" width="3.6" height="3.6" rx=".5"/><path d="M8 5.5V3.2M12 5.5V3.2M8 16.8v-2.3M12 16.8v-2.3M5.5 8H3.2M5.5 12H3.2M16.8 8h-2.3M16.8 12h-2.3"/></svg></button>
+          <button class="icon-btn" type="button" data-fold="explorer" aria-pressed="true" aria-controls="explorer-view" aria-label="Opening explorer" title="Opening explorer"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5.5C8.4 4.4 6.3 4 3.5 4v11c2.8 0 4.9.4 6.5 1.5 1.6-1.1 3.7-1.5 6.5-1.5V4c-2.8 0-4.9.4-6.5 1.5Zm0 0v11"/></svg></button>
         </div>
-        <div class="engine-settings">
-          <label>Lines
-            <select id="engine-lines" aria-label="Engine lines">
-              <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option>
-            </select>
-          </label>
-          <label>Depth
-            <select id="engine-depth" aria-label="Engine depth">
-              <option value="12">Quick</option><option value="16" selected>Balanced</option><option value="20">Deep</option>
-            </select>
-          </label>
-        </div>
-        <div id="engine-lines-list" class="vscroll" aria-live="polite"></div>
       </div>
 
       <section id="training-panel" class="pane-view" hidden aria-label="Train"></section>
