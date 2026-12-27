@@ -368,7 +368,7 @@ const server = createServer(async (request, response) => {
         if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
           throw Object.assign(new Error('JSON is required.'), { status: 415 });
         }
-        return readBody(request, path === '/api/collections/publish' ? SHARE_BODY_LIMIT : undefined);
+        return readBody(request, path === '/api/collections/publish' || path.endsWith('/patch') ? SHARE_BODY_LIMIT : undefined);
       };
       const result = await share(request.method, url, user, read);
       return send(response, 200, result, origin);

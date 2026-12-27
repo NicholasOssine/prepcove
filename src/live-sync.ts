@@ -61,6 +61,11 @@ class Session {
       if (status !== 401) document.dispatchEvent(new Event('prepcove:account-check'));
       return;
     }
+    if (status === 413) {
+      this.stop();
+      this.report('stopped', 'This collection no longer fits in your online storage, so changes are saved on this device only.');
+      return;
+    }
     this.report('offline');
     if (!this.stopped) this.schedule(5000);
   }
